@@ -42,6 +42,7 @@ ORIGENS = {
     "planilha": "Histórico da planilha",
     "legado": "Conciliação Manual (legado)",
     "nup_grupo": "NF do grupo (NUP do processo agrupador no portal)",
+    "nup_processo": "NF do processo (NUP do processo no portal)",
 }
 
 
