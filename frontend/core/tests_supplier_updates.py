@@ -134,7 +134,7 @@ class MenuRenegociacaoTests(TestCase):
         session = self.client.session
         session['api_access_token'] = 'test'
         session['api_user'] = {'id': 7, 'nome': 'Financeiro', 'perfil': 'usuario',
-                               'telas_permitidas': ['contas_pagar_gestao']}
+                               'telas_permitidas': ['contas_pagar_gestao', 'contas_pagar_nfse_regras']}
         session.save()
 
     @patch('core.supplier_updates.api_get')
@@ -148,5 +148,8 @@ class MenuRenegociacaoTests(TestCase):
         self.assertIn('2. Confirmação de pagamentos', submenu)
         self.assertNotIn('5. Comunicações aos fornecedores', html)
         self.assertNotIn('6. Confirmação de pagamentos', html)
+        # Logo depois de "4. Extratos e baixa" e antes de "Lançamento de Serviços".
+        self.assertLess(html.index('4. Extratos e baixa'), html.index('5. Renegociação'))
+        self.assertLess(html.index('5. Renegociação'), html.index('Lançamento de Serviços'))
         # Aberto ao entrar numa tela de fornecedores.
         self.assertIn("renegotiationOpen = ['supplier_updates'", html)
