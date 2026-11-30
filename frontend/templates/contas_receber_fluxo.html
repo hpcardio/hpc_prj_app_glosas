@@ -272,6 +272,7 @@
               {% if item.nfse.valor %}<span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>{% if item.nf_compartilhada %}VALOR TOTAL DA NFS{% else %}VALOR DA NFS{% endif %}</small><strong>R$ {{ item.nfse.valor|br_currency }}</strong></span>{% endif %}
               {% if item.nf_compartilhada %}<span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>PARTE DESTA REMESSA</small><strong title="NF de grupo: cobre {{ item.nf_rateio.remessas_na_nf }} remessas; a parte desta remessa segue o valor liberado do processo">R$ {{ item.nf_rateio.valor|br_currency }}</strong></span>{% endif %}
               <span class="follow-up-glosa-card-field"><small>ORIGEM</small><strong>{{ item.nfse.origem_label }}</strong></span>
+              {% if item.nfse.prestador_cnpj and item.nfse.numero %}<span class="follow-up-glosa-card-field"><small>DOCUMENTO</small><a class="btn btn-outline-secondary btn-sm cr-ver-nfse" href="{% url 'contas_receber_nfse_pdf' item.nfse.prestador_cnpj item.nfse.numero %}" target="_blank" rel="noopener" title="Abre o PDF oficial da NFS no ISS Fortaleza">Ver NFS {{ item.nfse.numero }}</a></span>{% endif %}
               {% else %}
               <span class="follow-up-glosa-card-field"><small>NFS</small><strong>Não vinculada</strong></span>
               {% endif %}
@@ -301,7 +302,7 @@
               <table class="table align-middle account-table cr-tabela cr-tabela-nf">
                 <thead><tr><th>NFS</th><th>EMISSÃO</th><th class="col-desc">TOMADOR</th><th>VALOR</th><th>LÍQUIDO</th><th class="col-desc">JÁ VINCULADA A</th><th></th></tr></thead>
                 <tbody>{% for n in busca_nf.notas %}<tr class="item-row">
-                  <td><strong>{{ n.numero_nfse }}</strong>{% if n.prestador_cnpj != '08711085000128' %}<span class="cr-sub">PA</span>{% endif %}</td>
+                  <td><strong>{{ n.numero_nfse }}</strong>{% if n.prestador_cnpj != '08711085000128' %}<span class="cr-sub">PA</span>{% endif %} <a class="cr-ver-nfse" href="{% url 'contas_receber_nfse_pdf' n.prestador_cnpj n.numero_nfse %}" target="_blank" rel="noopener" title="Abre o PDF oficial da NFS">ver</a></td>
                   <td>{{ n.data_emissao|api_date }}</td>
                   <td class="col-desc" title="{{ n.discriminacao }}">{{ n.tomador }}</td>
                   <td class="cr-direita">{% if n.valor is not None %}R$ {{ n.valor|br_currency }}{% else %}—{% endif %}</td>

@@ -1,5 +1,5 @@
 """Contas a Receber · Fluxo do recebimento (entrega 1: leitura)."""
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
 
@@ -598,3 +598,71 @@ class AvisoGuiasTests(TestCase):
 
         dados["guias_carregando"] = False
         self.assertNotContains(self.client.get(URL), "Carregando do MV as guias das remessas")
+
+
+class VerNfseTests(TestCase):
+    """Pedido de 30/11/2026: NFS emitidas disponíveis em botão para visualização."""
+
+    PDF_URL = "/financeiro/contas-a-receber/nfse/08711085000128/30496/pdf/"
+
+    def setUp(self):
+        FluxoTests.setUp(self)
+
+    def _com_nf(self, **nfse):
+        dados = payload()
+        for item in dados["itens"]:
+            item["nfse"] = None
+        dados["itens"][0]["nfse"] = {"numero": "30496", "data_emissao": "2026-11-27", "valor": "131.06",
+                                     "valor_liquido": "125.56", "origem": "nup_processo", **nfse}
+        return dados
+
+    @patch("core.contas_receber.api_get")
+    def test_card_tem_botao_ver_nfs(self, api_get):
+        api_get.return_value = self._com_nf(prestador_cnpj="08711085000128")
+        response = self.client.get(URL)
+        self.assertContains(response, f'href="{self.PDF_URL}"')
+        self.assertContains(response, "Ver NFS 30496")
+        self.assertContains(response, 'target="_blank"')
+
+    @patch("core.contas_receber.api_get")
+    def test_nf_sem_cnpj_do_prestador_nao_tem_botao(self, api_get):
+        api_get.return_value = self._com_nf(prestador_cnpj=None)
+        response = self.client.get(URL)
+        self.assertNotContains(response, "Ver NFS 30496")
+
+    @patch("core.contas_receber.api_get_stream")
+    def test_pdf_abre_no_navegador(self, api_get_stream):
+        upstream = MagicMock()
+        upstream.iter_content.return_value = [b"%PDF-1.4 ", b"nota"]
+        api_get_stream.return_value = upstream
+
+        response = self.client.get(self.PDF_URL)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"%PDF-1.4 nota")
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn("inline", response["Content-Disposition"])
+        api_get_stream.assert_called_once_with(
+            "/app_glosas/financeiro/contas-a-receber/nfse/08711085000128/30496/pdf")
+        upstream.close.assert_called_once()
+
+    @patch("core.contas_receber.api_get_stream")
+    def test_nf_de_fornecedor_nao_e_servida(self, api_get_stream):
+        response = self.client.get("/financeiro/contas-a-receber/nfse/12345678000199/1/pdf/")
+        self.assertEqual(response.status_code, 404)
+        api_get_stream.assert_not_called()
+
+    @patch("core.contas_receber.api_get_stream", side_effect=ApiError('{"detail":"O portal do ISS Fortaleza não respondeu"}', 502))
+    def test_iss_fora_mostra_mensagem(self, _api):
+        response = self.client.get(self.PDF_URL)
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("O portal do ISS Fortaleza não respondeu", response.content.decode())
+
+    @patch("core.contas_receber.api_get_stream")
+    def test_sem_acesso_a_tela_nao_ve_o_pdf(self, api_get_stream):
+        session = self.client.session
+        session["api_user"] = {**session["api_user"], "telas_permitidas": ["follow_up_glosas"]}
+        session.save()
+        response = self.client.get(self.PDF_URL)
+        self.assertNotEqual(response.status_code, 200)
+        api_get_stream.assert_not_called()
