@@ -281,7 +281,7 @@
               <span class="follow-up-glosa-card-field"><small>RECEBIMENTO</small><strong>Sem lançamento de extrato</strong></span>
               {% endfor %}
             </div>
-            {% if item.nfse and item.nfse.origem != 'nup_grupo' %}
+            {% if item.nfse and item.nfse.origem != 'nup_grupo' and item.nfse.origem != 'nup_processo' %}
             <form method="post" class="cr-acoes" onsubmit="return confirm('Desvincular a NFS {{ item.nfse.numero }} desta remessa?')">{% csrf_token %}{% include "partials/contas_receber_filtros_post.html" %}
               <input type="hidden" name="acao" value="nfse_remover"><input type="hidden" name="cd_remessa" value="{{ item.cd_remessa }}">
               <button class="btn-glosar cf-botao" type="submit">Desvincular NFS</button>

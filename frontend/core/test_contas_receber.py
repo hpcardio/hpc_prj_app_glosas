@@ -423,6 +423,28 @@ class OrigemNupGrupoTests(TestCase):
         self.assertIn("NUP do processo agrupador", ORIGENS["nup_grupo"])
 
 
+class OrigemNupProcessoTests(TestCase):
+    """Pedido de 30/11/2026: NF achada pelo NUP do próprio processo (remessa 21013)."""
+
+    def setUp(self):
+        FluxoTests.setUp(self)
+
+    @patch("core.contas_receber.api_get")
+    def test_nf_do_nup_do_processo_tem_rotulo_e_nao_pode_ser_desvinculada(self, api_get):
+        dados = payload()
+        for item in dados["itens"]:
+            item["nfse"] = None
+        dados["itens"][0]["nfse"] = {"numero": "30496", "prestador_cnpj": "08711085000128",
+                                     "data_emissao": "2026-11-27", "valor": "131.06",
+                                     "valor_liquido": "125.56", "origem": "nup_processo"}
+        api_get.return_value = dados
+
+        response = self.client.get(URL)
+
+        self.assertContains(response, "NF do processo (NUP do processo no portal)")
+        self.assertNotContains(response, "Desvincular a NFS 30496")
+
+
 class ExplicacaoRetencaoTests(TestCase):
     def test_title_mostra_os_impostos_da_configuracao(self):
         from core.contas_receber import valores_do_card
