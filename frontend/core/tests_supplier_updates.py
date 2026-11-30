@@ -125,3 +125,28 @@ class SupplierViewsTests(TestCase):
         client = Client(enforce_csrf_checks=True)
         response = client.generic('POST','/fornecedor/atualizacao/',b'',CONTENT_LENGTH=str(27*1024*1024))
         self.assertEqual(response.status_code,413)
+
+
+class MenuRenegociacaoTests(TestCase):
+    """Pedido de 30/11/2026: as duas telas ficam no submenu "5. Renegociação"."""
+
+    def setUp(self):
+        session = self.client.session
+        session['api_access_token'] = 'test'
+        session['api_user'] = {'id': 7, 'nome': 'Financeiro', 'perfil': 'usuario',
+                               'telas_permitidas': ['contas_pagar_gestao']}
+        session.save()
+
+    @patch('core.supplier_updates.api_get')
+    def test_submenu_renegociacao_agrupa_as_telas_de_fornecedores(self, api):
+        api.return_value = {'items': [], 'total': 0, 'counts': {}, 'companies': [], 'can_send': False}
+        html = self.client.get(BASE).content.decode()
+        inicio = html.index('5. Renegociação')
+        fim = html.index('</div>', html.index('x-show="renegotiationOpen"'))
+        submenu = html[inicio:fim]
+        self.assertIn('1. Comunicações aos fornecedores', submenu)
+        self.assertIn('2. Confirmação de pagamentos', submenu)
+        self.assertNotIn('5. Comunicações aos fornecedores', html)
+        self.assertNotIn('6. Confirmação de pagamentos', html)
+        # Aberto ao entrar numa tela de fornecedores.
+        self.assertIn("renegotiationOpen = ['supplier_updates'", html)

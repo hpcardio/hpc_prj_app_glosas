@@ -1361,7 +1361,8 @@ class DashboardIndicadoresTests(TestCase):
         self.assertIn('overflow-y: auto;', regra)
         self.assertIn('min-height: 0;', regra)
         base = Path(settings.BASE_DIR, 'templates', 'base.html').read_text()
-        self.assertEqual(base.count("scrollIntoView({ block: 'nearest', behavior: 'smooth' })"), 8)
+        # 9 grupos: inclui o submenu "5. Renegociação" do Contas a Pagar.
+        self.assertEqual(base.count("scrollIntoView({ block: 'nearest', behavior: 'smooth' })"), 9)
 
     def test_acoes_dos_filtros_permanecem_dentro_do_painel(self):
         css = Path(finders.find('css/app.css')).read_text()
