@@ -1,20 +1,23 @@
 """Contas a Receber · Fluxo do recebimento (remessa → protocolo → NFS → recebimento)."""
 
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 
 from .contas_receber_export import build_contas_receber_workbook
-from .services import ApiError, api_delete, api_get, api_put
+from .services import ApiError, api_delete, api_get, api_get_stream, api_put
 
 CR_PATH = "/app_glosas/financeiro/contas-a-receber"
 FLUXO_PATH = f"{CR_PATH}/fluxo"
+# NFS emitidas pelo hospital e pelo pronto atendimento (botão "Ver NFS").
+PRESTADORES_HOSPITAL = ("08711085000128", "05613278000158")
 POR_PAGINA = 10
 TIMEOUT = 60
 EXPORT_TIMEOUT = 110
@@ -407,5 +410,29 @@ def fluxo(request):
         "busca_nf": busca_nf,
         "filtros_post": {k: v for k, v in {**filtros, "page": page}.items() if v},
     })
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@require_GET
+def nfse_pdf(request, cnpj, numero):
+    """PDF oficial (DANFSe) da NFS emitida pelo hospital/PA, aberto no navegador."""
+    if cnpj not in PRESTADORES_HOSPITAL or not re.fullmatch(r"[0-9A-Za-z]{1,30}", numero or ""):
+        raise Http404("NFS inválida.")
+    try:
+        upstream = api_get_stream(f"{CR_PATH}/nfse/{cnpj}/{numero}/pdf")
+    except ApiError as exc:
+        if exc.status_code == 404:
+            raise Http404(_erro_api(exc)) from exc
+        return HttpResponse(
+            f"PDF da NFS {numero}: {_erro_api(exc)}", status=502, content_type="text/plain; charset=utf-8"
+        )
+    try:
+        conteudo = b"".join(chunk for chunk in upstream.iter_content(chunk_size=64 * 1024) if chunk)
+    finally:
+        upstream.close()
+    response = HttpResponse(conteudo, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="nfse-{numero}.pdf"'
+    response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response

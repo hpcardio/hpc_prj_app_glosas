@@ -224,6 +224,11 @@ urlpatterns = [
         name="contas_receber_fluxo",
     ),
     path(
+        "financeiro/contas-a-receber/nfse/<str:cnpj>/<str:numero>/pdf/",
+        contas_receber.nfse_pdf,
+        name="contas_receber_nfse_pdf",
+    ),
+    path(
         "administrativo/fornecedores-criticos/",
         views.fornecedores_criticos,
         name="fornecedores_criticos",
