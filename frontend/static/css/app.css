@@ -16018,8 +16018,29 @@ a.collapse-action { text-decoration: none; }
   }
 }
 
-/* Configuração por Convênio: empresa (CNPJ) do cabeçalho do PDF de recurso. */
+/* Configuração por Convênio: empresa (CNPJ) do cabeçalho do PDF de recurso.
+   A tabela é table-layout: fixed; com a coluna nova o CNPJ é a 5ª coluna e
+   Habilitado a 6ª, então cada uma recebe a própria largura (o select não pode
+   transbordar sobre o toggle). */
+.admin-table.admin-table--prazos {
+  min-width: 1120px;
+}
+.admin-table--prazos th:nth-child(5),
+.admin-table--prazos td:nth-child(5) {
+  width: 300px;
+  text-align: left;
+}
+.admin-table--prazos th:nth-child(6),
+.admin-table--prazos td:nth-child(6) {
+  width: 110px;
+  text-align: center;
+}
 .admin-empresa-select {
-  min-width: 260px;
-  max-width: 360px;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
