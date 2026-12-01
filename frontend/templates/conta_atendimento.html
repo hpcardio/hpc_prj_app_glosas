@@ -2,6 +2,7 @@
 {% load core_extras %}
 {% block breadcrumb_label %}Receita Certa &gt; NÚCLEO GESTOR DE GLOSAS{% endblock %}
 {% block page_title %}Triagem{% endblock %}
+{% block content_class %}triagem-compact{% endblock %}
 {% block content %}
 {% now "Y-m-d" as data_atual %}
 
@@ -11,7 +12,7 @@
   {% endfor %}
 </datalist>
 
-<section class="panel filter-panel" x-data="{
+<section class="panel filter-panel triagem-page" x-data="{
   loading: false,
   searchError: false,
   submitSearch(event) {
@@ -105,7 +106,7 @@
   </form>
 </section>
 
-<section class="panel results-summary-panel">
+<section class="panel results-summary-panel triagem-results">
   <div class="panel-header">
     <div class="results-heading">
       <div>

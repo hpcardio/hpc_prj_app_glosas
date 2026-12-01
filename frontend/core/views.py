@@ -6496,16 +6496,21 @@ def prazos_recurso_convenio(request):
                 errors.append(convenio or cd_convenio)
                 continue
 
-            payload.append(
-                {
-                    "cd_convenio": int(cd_convenio),
-                    "convenio": convenio,
-                    "dias_para_recurso": dias,
-                    "habilitado": (
-                        request.POST.get(f"habilitado_{cd_convenio}") == "true"
-                    ),
-                }
-            )
+            item = {
+                "cd_convenio": int(cd_convenio),
+                "convenio": convenio,
+                "dias_para_recurso": dias,
+                "habilitado": (
+                    request.POST.get(f"habilitado_{cd_convenio}") == "true"
+                ),
+            }
+            # CNPJ do cabeçalho do PDF de recurso; vazio = CNPJ padrão do hospital.
+            campo_empresa = f"empresa_emissora_{cd_convenio}"
+            if campo_empresa in request.POST:
+                item["empresa_emissora_id"] = as_positive_int(
+                    request.POST.get(campo_empresa), None
+                )
+            payload.append(item)
 
         if errors:
             messages.error(
@@ -6527,9 +6532,11 @@ def prazos_recurso_convenio(request):
                     format_api_error(exc, "Configuração por convênio"),
                 )
 
+    empresas = []
     try:
         payload = api_get(PRAZOS_RECURSO_CONVENIO_PATH)
         convenios = payload.get("convenios", [])
+        empresas = payload.get("empresas", [])
         for convenio in convenios:
             if convenio.get("habilitado") is None:
                 convenio["habilitado"] = True
@@ -6554,6 +6561,7 @@ def prazos_recurso_convenio(request):
         "prazos_recurso_convenio.html",
         {
             "convenios": convenios,
+            "empresas": empresas,
             "resumo": resumo,
             "retencoes": retencoes,
             "impostos_retencao": (("iss", "ISS"), ("ir", "IR"), ("pis", "PIS"), ("cofins", "COFINS"), ("csll", "CSLL")),

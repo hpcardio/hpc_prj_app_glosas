@@ -15892,3 +15892,134 @@ a.collapse-action { text-decoration: none; }
 .cf-modal-layer { position: fixed; inset: 0; z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .cf-modal-fundo { position: absolute; inset: 0; background: rgba(16, 42, 58, 0.45); backdrop-filter: blur(1px); }
 .cf-modal-layer .cf-modal { position: relative; width: min(1100px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; margin: 0; box-shadow: 0 18px 48px rgba(16, 42, 58, 0.35); }
+
+/* Triagem: mesma configuração compacta da Follow-Up de Glosas (filtros em
+   duas linhas, cabeçalho/resumo e cards-registro compactos) para a lista de
+   Contas faturadas ganhar altura e mostrar mais cards. */
+.content.triagem-compact {
+  padding: 8px 14px;
+  gap: 6px;
+}
+.triagem-compact .topbar {
+  min-height: 40px;
+}
+.triagem-compact .topbar h1 {
+  font-size: 20px;
+  margin: 0;
+}
+.triagem-compact .topbar-account {
+  padding: 3px 6px 3px 8px;
+}
+.triagem-compact .topbar-account-mark {
+  width: 28px;
+  height: 28px;
+  flex-basis: 28px;
+}
+.triagem-compact .panel {
+  margin-bottom: 0;
+}
+.triagem-page {
+  padding: 8px 12px;
+}
+.triagem-page .remessa-filters .filter-row.triagem-filter-grid {
+  /* 11 filtros + ações (3 células) = duas linhas completas de 7. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px 10px;
+  align-items: end;
+}
+.triagem-page .filter-group {
+  min-width: 0;
+  gap: 2px;
+}
+.triagem-page .remessa-filters :is(.form-control, .form-select) {
+  height: 32px;
+  min-height: 32px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 13px;
+}
+.triagem-page .triagem-filter-grid .filter-actions {
+  grid-column: span 3;
+  justify-content: flex-end;
+}
+.triagem-page .filter-actions .btn {
+  height: 32px;
+  min-height: 32px;
+  padding: 4px 14px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+}
+.triagem-compact .triagem-results {
+  padding: 8px 10px;
+}
+.triagem-compact .triagem-results .panel-header {
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.triagem-compact .results-heading .panel-title,
+.triagem-compact .results-heading .results-subtitle {
+  display: inline;
+}
+.triagem-compact .results-heading .results-subtitle {
+  margin: 0 0 0 10px;
+}
+.triagem-compact .collapse-action {
+  padding: 3px 9px;
+}
+.triagem-compact .results-toolbar {
+  padding: 4px 6px;
+}
+.triagem-compact .results-totals {
+  gap: 6px;
+}
+.triagem-compact .result-total {
+  min-height: 34px;
+  padding: 3px 9px;
+}
+.triagem-compact .result-total strong {
+  font-size: 15px;
+}
+.triagem-results .pac-card {
+  margin-bottom: 6px;
+}
+.triagem-results .pac-header,
+.triagem-results .pac-header-toggle {
+  min-height: 36px;
+}
+.triagem-results .pac-header-toggle {
+  padding: 6px 6px 6px 10px;
+}
+.triagem-results .rem-header {
+  padding: 6px 12px 6px 14px;
+}
+.triagem-results .rem-body {
+  padding: 6px 10px 8px 12px;
+}
+@media (max-width: 1199px) {
+  .triagem-page .remessa-filters .filter-row.triagem-filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .triagem-page .triagem-filter-grid .filter-actions {
+    grid-column: span 1;
+  }
+}
+@media (max-width: 767px) {
+  .triagem-page .remessa-filters .filter-row.triagem-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .triagem-page .remessa-filters .filter-row.triagem-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .triagem-page .triagem-filter-grid .filter-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Configuração por Convênio: empresa (CNPJ) do cabeçalho do PDF de recurso. */
+.admin-empresa-select {
+  min-width: 260px;
+  max-width: 360px;
+}
