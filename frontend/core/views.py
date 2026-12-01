@@ -3412,9 +3412,36 @@ def canonical_glosa_status(registro):
     return normalize_flag(registro.get("sn_glosado"))
 
 
+# Filtros que delimitam a busca dos registros de glosa (sem eles a consulta
+# traria registros de qualquer remessa).
+FILTROS_DELIMITAM_REGISTROS_GLOSA = {"cd_remessa", "cd_atendimento", "cd_reg", "nr_guia"}
+
+
+def _processos_com_recurso(registros):
+    """Processos originais com recurso registrado (os que geram PDF na Triagem)."""
+    processos = []
+    vistos = set()
+    for registro in registros:
+        if not isinstance(registro, dict) or not registro.get("id"):
+            continue
+        if is_acato_registro(registro) or not is_recurso_registro(registro):
+            continue
+        processo = str(registro.get("processo_controle_fatura_gab") or "").strip()
+        if processo and processo.casefold() not in vistos:
+            vistos.add(processo.casefold())
+            processos.append(processo)
+    return processos
+
+
 def attach_registros_glosa(contas, filtros):
+    """Associa os registros de glosa às linhas e devolve os processos com recurso.
+
+    Os registros vêm do filtro inteiro (não só da página). Quando o filtro
+    delimita a busca (remessa, atendimento, conta ou guia), devolve os processos
+    com recurso de todas as páginas, para o botão "PDF do processo".
+    """
     if not contas:
-        return
+        return []
 
     params = {
         key: value
@@ -3435,6 +3462,11 @@ def attach_registros_glosa(contas, filtros):
         params,
     )
     registros = payload.get("glosas", []) if isinstance(payload, dict) else []
+    processos_filtro = (
+        _processos_com_recurso(registros)
+        if FILTROS_DELIMITAM_REGISTROS_GLOSA & set(params)
+        else []
+    )
 
     registros_por_linha = {}
     registros_por_linha_sem_guia = {}
@@ -3502,6 +3534,7 @@ def attach_registros_glosa(contas, filtros):
                 conta["registro_acato"] = registro
             else:
                 conta["registro_recusa"] = registro
+    return processos_filtro
 
 
 def build_registro_glosa_payload(data):
@@ -8008,6 +8041,7 @@ def conta_atendimento(request):
     api_filtros["offset"] = offset
     consulta_indisponivel = False
     total_pacientes = 0
+    processos_pdf_filtro = []
     tiss_motivos = []
     convenios = []
     try:
@@ -8041,7 +8075,9 @@ def conta_atendimento(request):
             else:
                 total_pacientes = len(_group_contas(contas))
             try:
-                attach_registros_glosa(contas, api_filtros)
+                processos_pdf_filtro = attach_registros_glosa(
+                    contas, api_filtros
+                ) or []
             except ApiError as exc:
                 messages.error(
                     request,
@@ -8078,6 +8114,8 @@ def conta_atendimento(request):
             for grupo in grupos
             for processo in grupo.get("processos_pdf", [])
         ]
+        # Processos com recurso nas outras páginas do mesmo filtro.
+        + processos_pdf_filtro
     ):
         processo_pdf = str(processo_pdf or "").strip()
         processo_chave = processo_pdf.casefold()
