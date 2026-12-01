@@ -11,7 +11,7 @@
   <form method="post" class="admin-panel">
     {% csrf_token %}
     <div class="admin-panel-head admin-panel-head--actions-only">
-      <button type="submit" class="btn btn-primary">Salvar prazos</button>
+      <button type="submit" class="btn btn-primary">Salvar configurações</button>
     </div>
 
     <div class="admin-table-wrap">
@@ -22,6 +22,7 @@
             <th>Convênio</th>
             <th>Base de cálculo</th>
             <th>Dias para recurso</th>
+            <th title="CNPJ que aparece no cabeçalho do PDF de recurso de glosa">CNPJ no recurso</th>
             <th>Habilitado</th>
             <th>Status</th>
           </tr>
@@ -56,6 +57,22 @@
                 </label>
               </td>
               <td>
+                {% if empresas %}
+                  <select
+                    class="form-select form-select-sm admin-empresa-select"
+                    name="empresa_emissora_{{ convenio.cd_convenio }}"
+                    aria-label="CNPJ do recurso de {{ convenio.convenio }}"
+                  >
+                    <option value="">Padrão (08.711.085/0001-28)</option>
+                    {% for empresa in empresas %}
+                      <option value="{{ empresa.id }}" {% if convenio.empresa_emissora_id == empresa.id %}selected{% endif %}>{{ empresa.cnpj }} · {{ empresa.razao_social }}</option>
+                    {% endfor %}
+                  </select>
+                {% else %}
+                  <span class="admin-base-chip">Padrão (08.711.085/0001-28)</span>
+                {% endif %}
+              </td>
+              <td>
                 <label class="admin-enabled-toggle">
                   <input
                     type="checkbox"
@@ -77,7 +94,7 @@
             </tr>
           {% empty %}
             <tr>
-              <td colspan="6">Nenhum convênio ativo encontrado.</td>
+              <td colspan="7">Nenhum convênio ativo encontrado.</td>
             </tr>
           {% endfor %}
         </tbody>
