@@ -9852,7 +9852,7 @@ def _contas_pagar_nfse_setor_post(request):
         else:
             messages.success(request, f"Boleto anexado e conferido. A NFS-e {numero} foi para o financeiro e saiu de \"A lançar\" (veja em \"Prontas para o financeiro\").")
         # A nota sai do filtro "A lançar": volta para a lista sem o card dela aberto.
-        retorno = {k: v for k, v in request.POST.items() if k in {"situacao", "cd_setor", "cd_oficina", "desde"} and v}
+        retorno = {k: v for k, v in request.POST.items() if k in {"situacao", "cd_setor", "cd_oficina", "desde", "fornecedor"} and v}
         destino = reverse("contas_pagar_nfse_setor")
         return f"{destino}?{urlencode(retorno)}" if retorno else destino
     elif acao == "importar_mv":
@@ -9895,6 +9895,24 @@ def _contas_pagar_nfse_setor_post(request):
     return None
 
 
+def _cp_nfse_cnpj_fornecedor(item):
+    return re.sub(r"\D", "", str(item.get("prestador_cnpj") or ""))
+
+
+def _cp_nfse_fornecedores(itens):
+    """Fornecedores das notas do filtro (opções do filtro de fornecedor), por nome."""
+    grupos = {}
+    for item in itens:
+        cnpj = _cp_nfse_cnpj_fornecedor(item)
+        if not cnpj:
+            continue
+        grupo = grupos.setdefault(cnpj, {"cnpj": cnpj, "nome": item.get("prestador") or cnpj, "quantidade": 0, "valor": Decimal("0")})
+        grupo["quantidade"] += 1
+        valor = item.get("valor_liquido") if item.get("valor_liquido") is not None else item.get("valor_servicos")
+        grupo["valor"] += _cp_nfse_decimal(valor)
+    return sorted(grupos.values(), key=lambda g: (str(g["nome"]).upper(), g["cnpj"]))
+
+
 @require_http_methods(["GET", "POST"])
 def contas_pagar_nfse_setor(request):
     """NFS-e recebidas pelas oficinas do usuário que ainda não foram lançadas no MV."""
@@ -9908,7 +9926,7 @@ def contas_pagar_nfse_setor(request):
             messages.error(request, f"Não foi possível salvar {alvo}: {extract_api_error_message(exc)}")
         if destino_especifico:
             return redirect(destino_especifico)
-        retorno = {k: v for k, v in request.POST.items() if k in {"situacao", "cd_setor", "cd_oficina", "desde", "page", "nota"} and v}
+        retorno = {k: v for k, v in request.POST.items() if k in {"situacao", "cd_setor", "cd_oficina", "desde", "fornecedor", "page", "nota"} and v}
         destino = reverse("contas_pagar_nfse_setor")
         return redirect(f"{destino}?{urlencode(retorno)}" if retorno else destino)
 
@@ -9926,13 +9944,25 @@ def contas_pagar_nfse_setor(request):
         "cd_setor": request.GET.get("cd_setor") or "",
         "cd_oficina": request.GET.get("cd_oficina") or "",
         "desde": request.GET.get("desde") or "",
+        # Filtro só da tela: a API devolve todas as notas e a lista é filtrada aqui.
+        "fornecedor": re.sub(r"\D", "", request.GET.get("fornecedor") or ""),
     }
     payload = {}
     try:
-        payload = api_get(f"{CP_NFSE_PATH}/recebidas", filtros, timeout=CP_NFSE_TIMEOUT)
+        payload = api_get(
+            f"{CP_NFSE_PATH}/recebidas",
+            {k: v for k, v in filtros.items() if k != "fornecedor"},
+            timeout=CP_NFSE_TIMEOUT,
+        )
     except ApiError as exc:
         messages.error(request, f"Não foi possível carregar as NFS-e recebidas: {exc}")
     itens = payload.get("itens", [])
+    fornecedores = _cp_nfse_fornecedores(itens)
+    if filtros["fornecedor"] and not any(f["cnpj"] == filtros["fornecedor"] for f in fornecedores):
+        # Fornecedor sem notas nesta situação/período: mostra todos (o select volta a "Todos").
+        filtros["fornecedor"] = ""
+    if filtros["fornecedor"]:
+        itens = [i for i in itens if _cp_nfse_cnpj_fornecedor(i) == filtros["fornecedor"]]
     gestor = user.get("perfil") in CP_NFSE_PERFIS_GESTAO or pode_classificar
     for item in itens:
         item["status_nfse_consultado_em"] = _cp_nfse_hora_local(item.get("status_nfse_consultado_em"))
@@ -10004,6 +10034,7 @@ def contas_pagar_nfse_setor(request):
             "aviso": payload.get("aviso"),
             "desde": payload.get("desde"),
             "oficinas": payload.get("oficinas", []),
+            "fornecedores": fornecedores,
             "itens": itens_pagina,
             "pagination": pagination,
             # Histórico só do MV não tem líquido da NFS-e: usa o valor da entrada.

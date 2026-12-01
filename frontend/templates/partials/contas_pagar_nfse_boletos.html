@@ -28,7 +28,7 @@
             <a class="cf-link" href="{% url 'contas_pagar_boleto_pdf' boleto.id %}" target="_blank" rel="noopener">PDF</a>
             <form method="post" class="d-inline">{% csrf_token %}
               <input type="hidden" name="acao" value="excluir_boleto"><input type="hidden" name="boleto_id" value="{{ boleto.id }}">
-              <input type="hidden" name="situacao" value="{{ filtros.situacao }}"><input type="hidden" name="nota" value="{{ nota_aberta.chave }}">
+              <input type="hidden" name="situacao" value="{{ filtros.situacao }}">{% if filtros.fornecedor %}<input type="hidden" name="fornecedor" value="{{ filtros.fornecedor }}">{% endif %}<input type="hidden" name="nota" value="{{ nota_aberta.chave }}">
               {% if filtros.cd_oficina %}<input type="hidden" name="cd_oficina" value="{{ filtros.cd_oficina }}">{% endif %}
               {% if filtros.desde %}<input type="hidden" name="desde" value="{{ filtros.desde }}">{% endif %}
               <input type="hidden" name="page" value="{{ pagination.page }}">
@@ -50,7 +50,7 @@
   <form method="post" enctype="multipart/form-data" class="remessa-filters ns-anexar">{% csrf_token %}
     <input type="hidden" name="acao" value="anexar_boleto">
     <input type="hidden" name="cnpj" value="{{ nota_aberta.nota.prestador_cnpj }}"><input type="hidden" name="numero" value="{{ nota_aberta.nota.numero_nfse }}">
-    <input type="hidden" name="situacao" value="{{ filtros.situacao }}"><input type="hidden" name="nota" value="{{ nota_aberta.chave }}">
+    <input type="hidden" name="situacao" value="{{ filtros.situacao }}">{% if filtros.fornecedor %}<input type="hidden" name="fornecedor" value="{{ filtros.fornecedor }}">{% endif %}<input type="hidden" name="nota" value="{{ nota_aberta.chave }}">
     {% if filtros.cd_oficina %}<input type="hidden" name="cd_oficina" value="{{ filtros.cd_oficina }}">{% endif %}
     {% if filtros.desde %}<input type="hidden" name="desde" value="{{ filtros.desde }}">{% endif %}
     <input type="hidden" name="page" value="{{ pagination.page }}">
@@ -121,7 +121,7 @@
     <form method="post" class="follow-up-batch-toolbar cp-imp__importar" onsubmit="return confirm('Gravar esta NFS-e no MV de produção com o seu login MV ({{ simulacao.escolhas.usuario_mv }})? A entrada de serviço e o título no Contas a Pagar serão criados agora.')">{% csrf_token %}
       <input type="hidden" name="acao" value="importar_mv"><input type="hidden" name="assinatura" value="{{ simulacao.assinatura }}">
       <input type="hidden" name="cnpj" value="{{ nota_aberta.nota.prestador_cnpj }}"><input type="hidden" name="numero" value="{{ nota_aberta.nota.numero_nfse }}">
-      <input type="hidden" name="situacao" value="{{ filtros.situacao }}"><input type="hidden" name="nota" value="{{ nota_aberta.chave }}">
+      <input type="hidden" name="situacao" value="{{ filtros.situacao }}">{% if filtros.fornecedor %}<input type="hidden" name="fornecedor" value="{{ filtros.fornecedor }}">{% endif %}<input type="hidden" name="nota" value="{{ nota_aberta.chave }}">
       {% if filtros.cd_oficina %}<input type="hidden" name="cd_oficina" value="{{ filtros.cd_oficina }}">{% endif %}
       {% if filtros.desde %}<input type="hidden" name="desde" value="{{ filtros.desde }}">{% endif %}
       <label class="form-check"><input class="form-check-input" type="checkbox" name="conferido" value="1" required> <span class="form-check-label">Conferi fornecedor, oficina, serviço, valores e parcelas abaixo.</span></label>
