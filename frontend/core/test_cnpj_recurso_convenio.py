@@ -77,6 +77,21 @@ class CnpjRecursoConvenioTests(TestCase):
         self.assertNotIn("empresa_emissora_id", payload[0])
 
 
+class LayoutCnpjRecursoTests(TestCase):
+    def test_coluna_cnpj_nao_sobrepoe_o_toggle_habilitado(self):
+        css = Path(finders.find("css/app.css")).read_text()
+        template = (
+            Path(finders.find("css/app.css")).parent.parent.parent
+            / "templates" / "prazos_recurso_convenio.html"
+        ).read_text()
+        bloco = css[css.index("/* Configuração por Convênio: empresa (CNPJ)"):]
+
+        self.assertIn('class="admin-table admin-table--prazos"', template)
+        self.assertIn(".admin-table--prazos td:nth-child(5) {\n  width: 300px;", bloco)
+        self.assertIn(".admin-table--prazos td:nth-child(6) {\n  width: 110px;", bloco)
+        self.assertNotIn("min-width: 260px", bloco)
+
+
 class TriagemCompactaTests(TestCase):
     def test_triagem_usa_a_configuracao_compacta_da_follow_up(self):
         css = Path(finders.find("css/app.css")).read_text()
