@@ -99,6 +99,54 @@ class NfseSetorViewTests(TestCase):
         self.assertContains(response, '<input type="hidden" name="cd_setor" value="43">')
 
     @patch('core.views.api_get')
+    def test_filtra_por_fornecedor_na_tela_sem_mandar_para_a_api(self, api_get):
+        outra = {**NOTA, 'chave': '22222222000122-77', 'prestador_cnpj': '22222222000122',
+                 'prestador': 'Acme Servicos', 'numero_nfse': '77', 'valor_liquido': '50.00'}
+        itens = [{**NOTA, 'numero_nfse': f'5{n}', 'chave': f'11111111000111-5{n}'} for n in range(12)] + [outra]
+        api_get.return_value = {'oficinas': [], 'itens': itens}
+
+        response = self.client.get(
+            '/financeiro/contas-a-pagar/nfse-do-setor/?situacao=lancada&fornecedor=11.111.111/0001-11'
+        )
+
+        # O fornecedor não vai para a API: ela continua devolvendo todas as notas.
+        api_get.assert_called_once_with(
+            '/app_glosas/financeiro/contas-a-pagar/nfse/recebidas',
+            {'situacao': 'lancada', 'cd_setor': '', 'cd_oficina': '', 'desde': ''},
+            timeout=45,
+        )
+        self.assertEqual(response.context['pagination']['total'], 12)
+        self.assertNotContains(response, '<strong title="Acme Servicos">')
+        # Opções por nome, com quantidade e valor; o selecionado fica marcado.
+        self.assertContains(response, '<option value="22222222000122" >Acme Servicos (1 · R$ 50,00)</option>', html=False)
+        self.assertContains(response, '<option value="11111111000111" selected>Software SA (12 · R$ 16.800,00)</option>', html=False)
+        # Totais e paginação respeitam o fornecedor.
+        self.assertEqual(response.context['valor_total'], Decimal('16800.00'))
+        self.assertContains(response, 'href="?situacao=lancada&amp;fornecedor=11111111000111&amp;page=2"')
+
+    @patch('core.views.api_get')
+    def test_fornecedor_sem_notas_no_filtro_mostra_todos(self, api_get):
+        api_get.return_value = {'oficinas': [], 'itens': [NOTA]}
+
+        response = self.client.get('/financeiro/contas-a-pagar/nfse-do-setor/?fornecedor=99999999000199')
+
+        self.assertEqual(response.context['pagination']['total'], 1)
+        self.assertEqual(response.context['filtros']['fornecedor'], '')
+        self.assertContains(response, '<option value="">Todos os fornecedores</option>')
+
+    @patch('core.views.api_post')
+    def test_acao_volta_para_a_lista_com_o_fornecedor(self, api_post):
+        api_post.return_value = {}
+
+        response = self.client.post('/financeiro/contas-a-pagar/nfse-do-setor/', {
+            'acao': 'desfazer_envio', 'cnpj': '11111111000111', 'numero': '123',
+            'situacao': 'pendente', 'fornecedor': '11111111000111',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('fornecedor=11111111000111', response['Location'])
+
+    @patch('core.views.api_get')
     def test_nota_sem_setor_do_mv_mostra_a_oficina(self, api_get):
         api_get.return_value = {'oficinas': [], 'itens': [{**NOTA, 'cd_setor': None, 'nm_setor': None}]}
 

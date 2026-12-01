@@ -22,6 +22,13 @@
           {% for grupo in oficinas %}{% if grupo.cd_setor %}<option value="{{ grupo.cd_setor }}" {% if grupo.cd_setor|stringformat:'s' == filtros.cd_setor %}selected{% endif %} title="{{ grupo.oficinas|join:', ' }}">{{ grupo.nm_setor }}{% if grupo.empresa %} · {{ grupo.empresa }}{% endif %} ({{ grupo.quantidade }} · R$ {{ grupo.valor|br_currency }})</option>{% endif %}{% endfor %}
         </select>
       </div>
+      <div class="filter-group ns-filtro-fornecedor">
+        <label for="ns-fornecedor">Fornecedor</label>
+        <select id="ns-fornecedor" name="fornecedor" class="form-select">
+          <option value="">Todos os fornecedores</option>
+          {% for f in fornecedores %}<option value="{{ f.cnpj }}" {% if f.cnpj == filtros.fornecedor %}selected{% endif %}>{{ f.nome }} ({{ f.quantidade }} · R$ {{ f.valor|br_currency }})</option>{% endfor %}
+        </select>
+      </div>
       <div class="filter-group">
         <label for="ns-desde">Emitidas desde</label>
         <input id="ns-desde" class="form-control" type="date" name="desde" value="{{ filtros.desde }}">
@@ -185,7 +192,7 @@
           {% if item.origem_nfse == 'pdf' and item.situacao == 'pendente' and not item.boletos and item.nfse_manual_id %}
           <form method="post" class="follow-up-batch-toolbar cf-acoes ns-excluir-cadastro" onsubmit="return confirm('Tirar esta NFS-e da fila?')">{% csrf_token %}
             <input type="hidden" name="acao" value="excluir_nfse_pdf"><input type="hidden" name="manual_id" value="{{ item.nfse_manual_id }}">
-            <input type="hidden" name="situacao" value="{{ filtros.situacao }}">{% if filtros.cd_setor %}<input type="hidden" name="cd_setor" value="{{ filtros.cd_setor }}">{% endif %}{% if filtros.cd_oficina %}<input type="hidden" name="cd_oficina" value="{{ filtros.cd_oficina }}">{% endif %}
+            <input type="hidden" name="situacao" value="{{ filtros.situacao }}">{% if filtros.fornecedor %}<input type="hidden" name="fornecedor" value="{{ filtros.fornecedor }}">{% endif %}{% if filtros.cd_setor %}<input type="hidden" name="cd_setor" value="{{ filtros.cd_setor }}">{% endif %}{% if filtros.cd_oficina %}<input type="hidden" name="cd_oficina" value="{{ filtros.cd_oficina }}">{% endif %}
             <span>Cadastrada por PDF por engano ou com dados errados? Exclua o cadastro e envie de novo.</span>
             <div><input class="form-control form-control-sm" name="motivo" maxlength="300" required placeholder="Motivo"><button class="btn-glosar cf-botao" type="submit">Excluir cadastro</button></div>
           </form>
@@ -202,7 +209,7 @@
               <form method="post" class="d-inline" onsubmit="return confirm('Desfazer o envio ao financeiro?\n\nOs boletos desta NFS-e serão excluídos e ela volta para \'A lançar\'.')">{% csrf_token %}
                 <input type="hidden" name="acao" value="desfazer_envio">
                 <input type="hidden" name="cnpj" value="{{ item.prestador_cnpj }}"><input type="hidden" name="numero" value="{{ item.numero_nfse }}">
-                <input type="hidden" name="situacao" value="{{ filtros.situacao }}">
+                <input type="hidden" name="situacao" value="{{ filtros.situacao }}">{% if filtros.fornecedor %}<input type="hidden" name="fornecedor" value="{{ filtros.fornecedor }}">{% endif %}
                 {% if filtros.cd_setor %}<input type="hidden" name="cd_setor" value="{{ filtros.cd_setor }}">{% endif %}
                 {% if filtros.desde %}<input type="hidden" name="desde" value="{{ filtros.desde }}">{% endif %}
                 <input type="hidden" name="page" value="{{ pagination.page }}">
