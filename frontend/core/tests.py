@@ -571,6 +571,72 @@ class ContaAtendimentoRegistroTests(TestCase):
             [10, 20],
         )
 
+    def _triagem_pagina_sem_recurso(self, get_convenio_filter_options, get_cached_api_payload, filtro):
+        session = self.client.session
+        session['api_access_token'] = 'token-seguro'
+        session['api_user'] = {'telas_permitidas': list(SCREEN_KEYS)}
+        session.save()
+        get_convenio_filter_options.return_value = []
+        conta = {
+            **self._conta(),
+            'cd_paciente': 77,
+            'cd_lancamento': 1,
+            'nm_paciente': 'Paciente da Pagina 1',
+            'nm_convenio': 'CAMED',
+            'ds_gru_fat': 'Exames',
+            'vl_total_conta': 10,
+            'qt_lancamento': 1,
+        }
+        # O recurso é de um paciente de outra página (outra conta/atendimento).
+        registro_outra_pagina = {
+            **self._registro('true'),
+            'id': 90,
+            'cd_atendimento': 999001,
+            'conta': 999002,
+            'cd_lancamento': 5,
+            'processo_controle_fatura_gab': '19798588',
+        }
+        get_cached_api_payload.side_effect = [
+            {'itens': []},
+            {'atendimentos': [conta], 'total': 31, 'limit': 10, 'offset': 0},
+            {'glosas': [registro_outra_pagina]},
+        ]
+        return self.client.get('/conta-atendimento/', filtro)
+
+    @patch('core.views.get_cached_api_payload')
+    @patch('core.views.get_convenio_filter_options')
+    def test_pdf_do_processo_aparece_com_recurso_em_outra_pagina_da_remessa(
+        self,
+        get_convenio_filter_options,
+        get_cached_api_payload,
+    ):
+        response = self._triagem_pagina_sem_recurso(
+            get_convenio_filter_options, get_cached_api_payload, {'cd_remessa': '19618'}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'class="pac-action-pdf"')
+        self.assertContains(
+            response,
+            'class="btn btn-outline-secondary triagem-process-pdf-link"',
+            count=1,
+        )
+        self.assertContains(response, 'processo_original=19798588')
+
+    @patch('core.views.get_cached_api_payload')
+    @patch('core.views.get_convenio_filter_options')
+    def test_pdf_do_processo_nao_usa_registros_sem_filtro_delimitador(
+        self,
+        get_convenio_filter_options,
+        get_cached_api_payload,
+    ):
+        response = self._triagem_pagina_sem_recurso(
+            get_convenio_filter_options, get_cached_api_payload, {'nm_paciente': 'Paciente'}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'triagem-process-pdf-link"')
+
     @patch('core.views.get_cached_api_payload')
     @patch('core.views.get_convenio_filter_options')
     def test_triagem_renderiza_pdf_no_card_do_paciente(
