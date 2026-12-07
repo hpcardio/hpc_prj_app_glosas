@@ -3578,6 +3578,58 @@ class FollowUpGlosasTests(TestCase):
 
     @patch('core.views.get_cached_api_payload')
     @patch('core.views.api_get')
+    def test_filtro_de_paciente_chega_ao_detalhe_do_card(
+        self,
+        api_get,
+        get_cached_api_payload,
+    ):
+        # Ao expandir o card, o detalhe deve trazer só o paciente filtrado,
+        # e não todos os pacientes da remessa.
+        payload = self._api_payload()
+        card = payload['cards'][0]
+        card['conciliacao_remessa_id'] = None
+        card['processo']['numero_processo'] = 'P335842/2026'
+        card['cd_remessa'] = 19257
+        api_get.return_value = payload
+        get_cached_api_payload.return_value = {'itens': []}
+        filtros = {
+            'paciente': 'PACIENTE TESTE',
+            'cd_atendimento': '900001',
+            'tipo_atendimento': 'Urgência',
+        }
+
+        response = self.client.get('/follow-up-glosas/', filtros)
+
+        self.assertContains(
+            response,
+            'detalhar_remessa=19257&amp;detalhe_id=',
+        )
+        self.assertContains(
+            response,
+            '&amp;paciente=PACIENTE+TESTE&amp;cd_atendimento=900001'
+            '&amp;tipo_atendimento=Urg%C3%AAncia"',
+        )
+
+        api_get.reset_mock()
+        self.client.get(
+            '/follow-up-glosas/',
+            {
+                **filtros,
+                'detalhar_processo': 'P335842/2026',
+                'detalhar_remessa': '19257',
+            },
+            HTTP_HX_REQUEST='true',
+        )
+        params = api_get.call_args_list[0].kwargs['params']
+        self.assertEqual(params['incluir_detalhes'], 'true')
+        self.assertEqual(params['processo_original'], 'P335842/2026')
+        self.assertEqual(params['cd_remessa'], 19257)
+        self.assertEqual(params['paciente'], 'PACIENTE TESTE')
+        self.assertEqual(params['cd_atendimento'], '900001')
+        self.assertEqual(params['tipo_atendimento'], 'Urgência')
+
+    @patch('core.views.get_cached_api_payload')
+    @patch('core.views.api_get')
     def test_card_cogestao_carrega_detalhes_por_processo_e_remessa(
         self,
         api_get,
