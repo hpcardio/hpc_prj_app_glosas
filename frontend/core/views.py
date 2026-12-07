@@ -132,7 +132,11 @@ ASSOCIACAO_ITEM_CRITERIOS = {
     "lancamento_pro_fat_carteira_valor": (
         "Competência do lançamento, procedimento, carteira e valor"
     ),
+    "guia_carteira_conferencia_manual": (
+        "Mesma guia/senha e carteira; procedimento a conferir"
+    ),
 }
+CRITERIO_ASSOCIACAO_ITEM_CONFERENCIA = "guia_carteira_conferencia_manual"
 CONTAS_BANCARIAS_PATH = "/app_glosas/financeiro/contas-bancarias"
 LANCAMENTOS_EXTRATO_PATH = "/app_glosas/financeiro/lancamentos-extrato"
 CONTAS_PAGAR_PATH = "/app_glosas/financeiro/contas-a-pagar"
@@ -3344,6 +3348,10 @@ def build_association_item_comparison(registro, item):
     item["criterio_busca"] = ASSOCIACAO_ITEM_CRITERIOS.get(
         item.get("criterio_correspondencia"),
         "Combinação segura de dados assistenciais e financeiros",
+    )
+    item["requer_conferencia"] = (
+        item.get("criterio_correspondencia")
+        == CRITERIO_ASSOCIACAO_ITEM_CONFERENCIA
     )
     return item
 

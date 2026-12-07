@@ -176,6 +176,9 @@
                       </span>
                       {% endfor %}
                     </span>
+                    {% if item.requer_conferencia %}
+                    <span class="association-review-warning">Código do procedimento diferente entre o portal IPM e o MV. Confira descrição, data e valor antes de confirmar.</span>
+                    {% endif %}
                     <span class="association-candidate-details">
                       <span><small>DESCRIÇÃO DO LANÇAMENTO</small><strong>{{ item.descricao|default:"Não informado" }}</strong></span>
                       <span><small>CRITÉRIO USADO PARA LOCALIZAR</small><strong>{{ item.criterio_busca }}</strong></span>
@@ -188,7 +191,7 @@
                   </div>
                 </div>
                 {% else %}
-                <div class="association-no-evidence">Nenhum lançamento MV disponível corresponde simultaneamente aos dados de guia, procedimento e beneficiário/carteira.</div>
+                <div class="association-no-evidence">Nenhum lançamento MV disponível com a mesma guia/senha e beneficiário/carteira deste item.</div>
                 {% endif %}
                 </form>
                 {% if registro.associacao %}

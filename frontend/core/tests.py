@@ -4969,6 +4969,76 @@ class AssociacoesRemessasIpmTests(TestCase):
         )
 
     @patch('core.views.api_get')
+    def test_oferece_lancamento_da_mesma_guia_com_codigo_divergente(
+        self, api_get
+    ):
+        api_get.return_value = {
+            'total': 1,
+            'limit': 5,
+            'offset': 0,
+            'processos': [
+                {
+                    'numero_processo': 'P000001/2026',
+                    'competencia_producao': '07/2026',
+                    'convenio': 'IPM',
+                    'nrs': [
+                        {
+                            'nr': '7000001',
+                            'associacoes_itens': 0,
+                            'registros_pendentes': [
+                                {
+                                    'id_registro': 'registro-divergente',
+                                    'data_realizacao': '2026-07-01',
+                                    'numero_guia_senha': '700001',
+                                    'codigo_beneficiario': '1000000001',
+                                    'codigo_servico': '998320762',
+                                    'codigo_glosa': '1707',
+                                    'valor_processado': '0.78',
+                                    'valor_glosa': '0.78',
+                                    'correspondencias_oracle': [
+                                        {
+                                            'cd_remessa': 19001,
+                                            'conta': 400001,
+                                            'cd_lancamento': 7,
+                                            'cd_atendimento': 900001,
+                                            'nm_paciente': 'PACIENTE TESTE',
+                                            'nr_guia': '700001',
+                                            'nr_carteira': '1000000001',
+                                            'cd_pro_fat': '79167772',
+                                            'cd_tuss': '99830762',
+                                            'descricao': 'SERINGA TESTE',
+                                            'dt_atendimento': '2026-07-01',
+                                            'dt_lancamento': '2026-07-01',
+                                            'valor_item': '0.78',
+                                            'criterio_correspondencia': (
+                                                'guia_carteira_'
+                                                'conferencia_manual'
+                                            ),
+                                        }
+                                    ],
+                                }
+                            ],
+                            'associacoes': [],
+                            'remessas': [],
+                        }
+                    ],
+                }
+            ],
+        }
+
+        response = self.client.get('/associacoes-remessas-ipm/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Escolha o lançamento MV')
+        self.assertContains(response, 'name="alvo" value="19001|400001|7"')
+        self.assertContains(response, '4 de 5 critérios coincidem')
+        self.assertContains(
+            response,
+            'Mesma guia/senha e carteira; procedimento a conferir',
+        )
+        self.assertContains(response, 'association-review-warning')
+
+    @patch('core.views.api_get')
     def test_pagina_processos_preservando_filtros(self, api_get):
         api_get.return_value = {
             'total': 21,
