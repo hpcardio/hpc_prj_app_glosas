@@ -5282,6 +5282,17 @@ body:not(.sidebar-collapsed) .indicator-grid {
   white-space: normal;
 }
 
+.association-review-warning {
+  display: block;
+  border-left: 3px solid #d58a00;
+  border-radius: 5px;
+  background: #fff6e0;
+  color: #7a4d00;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .association-no-evidence {
   border-radius: 5px;
   background: #f4f6f7;
