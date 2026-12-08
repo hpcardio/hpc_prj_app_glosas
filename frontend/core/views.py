@@ -10181,7 +10181,7 @@ def _cp_nfse_chave_valida(cnpj, numero):
 
 @require_GET
 def contas_pagar_nfse_ver(request, cnpj, numero):
-    """Espelho da NFS-e recebida, a partir do XML do ISS Fortaleza."""
+    """Espelho da NFS-e recebida: dados do Emissor Nacional, do XML do ISS Fortaleza ou do PDF cadastrado."""
     if not _cp_nfse_chave_valida(cnpj, numero):
         raise Http404("NFS-e inválida.")
     try:
@@ -10219,7 +10219,7 @@ def contas_pagar_nfse_ver(request, cnpj, numero):
 
 @require_GET
 def contas_pagar_nfse_pdf(request, cnpj, numero):
-    """PDF oficial (DANFSe) da NFS-e, como a prefeitura emite."""
+    """PDF da NFS-e: gerado com os dados do Emissor Nacional, o DANFSe do ISS ou o PDF cadastrado (a API decide pela origem)."""
     if not _cp_nfse_chave_valida(cnpj, numero):
         raise Http404("NFS-e inválida.")
     try:
