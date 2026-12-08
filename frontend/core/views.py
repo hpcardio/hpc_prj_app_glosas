@@ -76,8 +76,20 @@ DASHBOARD_FOLLOW_UP_CACHE_SECONDS = 300
 DASHBOARD_FOLLOW_UP_KEEP_SECONDS = 24 * 3600
 DASHBOARD_FOLLOW_UP_LOCK_KEY = "dashboard:follow-up-resumo:atualizando"
 DASHBOARD_FOLLOW_UP_PAGE_SIZE = 1000
+# After a save the summary refreshes on the next visit, but at most once in
+# this window: a burst of recursos/acatos must not trigger one full listing
+# load (two global API preparations) per save.
+DASHBOARD_FOLLOW_UP_MIN_REFRESH_SECONDS = 120
 ACOMPANHAMENTO_GLOSAS_CACHE_KEY = DASHBOARD_GLOSAS_CACHE_KEY
 CONTA_TISS_CACHE_KEY = "conta-atendimento:tiss"
+# Saves bump this version instead of wiping the whole cache: API payload keys
+# from older versions are simply never read again and expire on their own.
+API_CACHE_VERSION_KEY = "api:versao"
+# Reference lists that glosa saves never change keep their cache.
+API_CACHE_NAMESPACES_ESTAVEIS = frozenset({
+    DASHBOARD_CONVENIOS_CACHE_KEY,
+    CONTA_TISS_CACHE_KEY,
+})
 DEFAULT_DASHBOARD_PERIOD_MONTHS = 12
 DASHBOARD_GLOSAS_LIMIT = 25000
 CONCILIACAO_FATURAMENTO_PATH = (
@@ -142,7 +154,11 @@ ASSOCIACAO_ITEM_CRITERIOS = {
     "lancamento_pro_fat_carteira_valor": (
         "Competência do lançamento, procedimento, carteira e valor"
     ),
+    "guia_carteira_conferencia_manual": (
+        "Mesma guia/senha e carteira; procedimento a conferir"
+    ),
 }
+CRITERIO_ASSOCIACAO_ITEM_CONFERENCIA = "guia_carteira_conferencia_manual"
 CONTAS_BANCARIAS_PATH = "/app_glosas/financeiro/contas-bancarias"
 LANCAMENTOS_EXTRATO_PATH = "/app_glosas/financeiro/lancamentos-extrato"
 CONTAS_PAGAR_PATH = "/app_glosas/financeiro/contas-a-pagar"
@@ -3355,6 +3371,10 @@ def build_association_item_comparison(registro, item):
         item.get("criterio_correspondencia"),
         "Combinação segura de dados assistenciais e financeiros",
     )
+    item["requer_conferencia"] = (
+        item.get("criterio_correspondencia")
+        == CRITERIO_ASSOCIACAO_ITEM_CONFERENCIA
+    )
     return item
 
 
@@ -5875,7 +5895,13 @@ def get_dashboard_follow_up_summary(force_refresh=False):
     if not isinstance(entry, dict) or "atualizado_em" not in entry:
         entry = None
     idade = time.time() - entry["atualizado_em"] if entry else None
-    if force_refresh or idade is None or idade > DASHBOARD_FOLLOW_UP_CACHE_SECONDS:
+    obsoleto = bool(entry and entry.get("obsoleto"))
+    if (
+        force_refresh
+        or idade is None
+        or idade > DASHBOARD_FOLLOW_UP_CACHE_SECONDS
+        or (obsoleto and idade > DASHBOARD_FOLLOW_UP_MIN_REFRESH_SECONDS)
+    ):
         threading.Thread(
             target=copy_context().run,
             args=(refresh_dashboard_follow_up_summary,),
@@ -5888,7 +5914,7 @@ def mark_dashboard_follow_up_summary_stale():
     """Keep showing the last summary but refresh it on the next visit."""
     entry = cache.get(DASHBOARD_FOLLOW_UP_CACHE_KEY)
     if isinstance(entry, dict) and "atualizado_em" in entry:
-        entry["atualizado_em"] = 0
+        entry["obsoleto"] = True
         cache.set(
             DASHBOARD_FOLLOW_UP_CACHE_KEY,
             entry,
@@ -6105,6 +6131,10 @@ def get_cached_dashboard_payload(
     return payload
 
 
+def api_cache_version():
+    return as_int_or_zero(cache.get(API_CACHE_VERSION_KEY))
+
+
 def build_api_cache_key(namespace, path, params=None):
     query = urlencode(
         sorted((key, value) for key, value in (params or {}).items() if value),
@@ -6114,7 +6144,9 @@ def build_api_cache_key(namespace, path, params=None):
     digest = sha256(
         f"{api_origin}{path}?{query}".encode("utf-8")
     ).hexdigest()
-    return f"api:{namespace}:{digest}"
+    if namespace in API_CACHE_NAMESPACES_ESTAVEIS:
+        return f"api:{namespace}:{digest}"
+    return f"api:{namespace}:v{api_cache_version()}:{digest}"
 
 
 def get_cached_api_payload(
@@ -6200,7 +6232,18 @@ def clear_dashboard_cache():
 
 
 def clear_filter_caches():
-    cache.clear()
+    """Invalidate data that a save may change, without wiping the cache.
+
+    Wiping everything also dropped the dashboard summary (meant to survive
+    24h), its refresh lock and the reference lists, so every save forced
+    full reloads of all of them on the next page view.
+    """
+    try:
+        cache.incr(API_CACHE_VERSION_KEY)
+    except ValueError:
+        cache.set(API_CACHE_VERSION_KEY, 1, None)
+    cache.delete_many([DASHBOARD_GLOSAS_CACHE_KEY, DASHBOARD_PRAZOS_CACHE_KEY])
+    mark_dashboard_follow_up_summary_stale()
 
 
 def _conciliacao_remessas_cache_context(request):
@@ -8803,6 +8846,12 @@ def conciliacao_faturamento(request):
                 payload,
             )
             clear_filter_caches()
+            # Keys carry the cache version, which the save just advanced.
+            (
+                *_,
+                remessas_cache_key,
+                remessas_snapshot_key,
+            ) = _conciliacao_remessas_cache_context(request)
             _restore_conciliacao_remessas_cache(
                 remessas_cache_key,
                 remessas_snapshot_key,

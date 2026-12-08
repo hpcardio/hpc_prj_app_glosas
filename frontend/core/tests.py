@@ -58,6 +58,65 @@ def triagem_template_text():
         templates_dir / 'partials' / 'triagem_atendimento.html'
     ).read_text()
 
+class InvalidacaoSeletivaCacheTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_gravacao_invalida_consultas_e_preserva_resumo_e_listas(self):
+        from .views import (
+            CONTA_TISS_CACHE_KEY,
+            DASHBOARD_CONVENIOS_CACHE_KEY,
+            DASHBOARD_FOLLOW_UP_CACHE_KEY,
+            DASHBOARD_FOLLOW_UP_LOCK_KEY,
+            clear_filter_caches,
+        )
+
+        chave_glosas = build_api_cache_key('glosas', '/glosas', {'p': 'x'})
+        chave_convenios = build_api_cache_key(
+            DASHBOARD_CONVENIOS_CACHE_KEY, '/convenios'
+        )
+        chave_tiss = build_api_cache_key(
+            CONTA_TISS_CACHE_KEY, '/tiss', {'limit': 600}
+        )
+        cache.set(chave_glosas, {'antigo': True})
+        cache.set(chave_convenios, {'convenios': ['IPM']})
+        cache.set(chave_tiss, {'itens': [1]})
+        cache.set(
+            DASHBOARD_FOLLOW_UP_CACHE_KEY,
+            {'resumo': {'quantidade_glosas': 3}, 'atualizado_em': 1.0},
+        )
+        cache.set(DASHBOARD_FOLLOW_UP_LOCK_KEY, True, 60)
+
+        clear_filter_caches()
+
+        nova_chave_glosas = build_api_cache_key('glosas', '/glosas', {'p': 'x'})
+        self.assertNotEqual(nova_chave_glosas, chave_glosas)
+        self.assertIsNone(cache.get(nova_chave_glosas))
+        self.assertEqual(
+            build_api_cache_key(DASHBOARD_CONVENIOS_CACHE_KEY, '/convenios'),
+            chave_convenios,
+        )
+        self.assertEqual(cache.get(chave_convenios), {'convenios': ['IPM']})
+        self.assertEqual(cache.get(chave_tiss), {'itens': [1]})
+        resumo = cache.get(DASHBOARD_FOLLOW_UP_CACHE_KEY)
+        self.assertEqual(resumo['resumo'], {'quantidade_glosas': 3})
+        self.assertTrue(resumo['obsoleto'])
+        # The refresh lock survives: no second full reload in parallel.
+        self.assertTrue(cache.get(DASHBOARD_FOLLOW_UP_LOCK_KEY))
+
+    def test_versoes_seguidas_geram_chaves_distintas(self):
+        from .views import clear_filter_caches
+
+        chaves = {build_api_cache_key('glosas', '/glosas')}
+        for _ in range(3):
+            clear_filter_caches()
+            chaves.add(build_api_cache_key('glosas', '/glosas'))
+        self.assertEqual(len(chaves), 4)
+
+
 class ContaAtendimentoRegistroTests(TestCase):
     def test_cache_da_api_e_isolado_por_ambiente(self):
         params = {'cd_remessa': 18890, 'limit': 5000}
@@ -1367,6 +1426,7 @@ class DashboardIndicadoresTests(TestCase):
         from .views import (
             DASHBOARD_FOLLOW_UP_CACHE_KEY,
             DASHBOARD_FOLLOW_UP_LOCK_KEY,
+            DASHBOARD_FOLLOW_UP_MIN_REFRESH_SECONDS,
             clear_dashboard_cache,
         )
 
@@ -1385,10 +1445,18 @@ class DashboardIndicadoresTests(TestCase):
         # Fresh cache: served without any refresh.
         self.assertEqual(get_dashboard_follow_up_summary()['quantidade_glosas'], 7)
         self.assertEqual(len(started), 1)
-        # A write marks it stale: still served, refreshed in the background.
+        # A write marks it stale: still served. A burst of writes right
+        # after a refresh does not reload the whole listing again...
         clear_dashboard_cache()
         load.return_value = {'cards': [], 'quantidade_glosas': 9}
         self.assertEqual(get_dashboard_follow_up_summary()['quantidade_glosas'], 7)
+        self.assertEqual(len(started), 1)
+        # ...but once the minimum window passes, it refreshes in background.
+        entry = cache.get(DASHBOARD_FOLLOW_UP_CACHE_KEY)
+        entry['atualizado_em'] -= DASHBOARD_FOLLOW_UP_MIN_REFRESH_SECONDS + 1
+        cache.set(DASHBOARD_FOLLOW_UP_CACHE_KEY, entry)
+        self.assertEqual(get_dashboard_follow_up_summary()['quantidade_glosas'], 7)
+        self.assertEqual(len(started), 2)
         self.assertEqual(get_dashboard_follow_up_summary()['quantidade_glosas'], 9)
         # A refresh in progress (lock held) is not started twice.
         cache.set(DASHBOARD_FOLLOW_UP_CACHE_KEY, {'resumo': {}, 'atualizado_em': clock.time() - 999})
@@ -5019,6 +5087,76 @@ class AssociacoesRemessasIpmTests(TestCase):
             '    font-size: 11px;',
             css,
         )
+
+    @patch('core.views.api_get')
+    def test_oferece_lancamento_da_mesma_guia_com_codigo_divergente(
+        self, api_get
+    ):
+        api_get.return_value = {
+            'total': 1,
+            'limit': 5,
+            'offset': 0,
+            'processos': [
+                {
+                    'numero_processo': 'P000001/2026',
+                    'competencia_producao': '07/2026',
+                    'convenio': 'IPM',
+                    'nrs': [
+                        {
+                            'nr': '7000001',
+                            'associacoes_itens': 0,
+                            'registros_pendentes': [
+                                {
+                                    'id_registro': 'registro-divergente',
+                                    'data_realizacao': '2026-07-01',
+                                    'numero_guia_senha': '700001',
+                                    'codigo_beneficiario': '1000000001',
+                                    'codigo_servico': '998320762',
+                                    'codigo_glosa': '1707',
+                                    'valor_processado': '0.78',
+                                    'valor_glosa': '0.78',
+                                    'correspondencias_oracle': [
+                                        {
+                                            'cd_remessa': 19001,
+                                            'conta': 400001,
+                                            'cd_lancamento': 7,
+                                            'cd_atendimento': 900001,
+                                            'nm_paciente': 'PACIENTE TESTE',
+                                            'nr_guia': '700001',
+                                            'nr_carteira': '1000000001',
+                                            'cd_pro_fat': '79167772',
+                                            'cd_tuss': '99830762',
+                                            'descricao': 'SERINGA TESTE',
+                                            'dt_atendimento': '2026-07-01',
+                                            'dt_lancamento': '2026-07-01',
+                                            'valor_item': '0.78',
+                                            'criterio_correspondencia': (
+                                                'guia_carteira_'
+                                                'conferencia_manual'
+                                            ),
+                                        }
+                                    ],
+                                }
+                            ],
+                            'associacoes': [],
+                            'remessas': [],
+                        }
+                    ],
+                }
+            ],
+        }
+
+        response = self.client.get('/associacoes-remessas-ipm/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Escolha o lançamento MV')
+        self.assertContains(response, 'name="alvo" value="19001|400001|7"')
+        self.assertContains(response, '4 de 5 critérios coincidem')
+        self.assertContains(
+            response,
+            'Mesma guia/senha e carteira; procedimento a conferir',
+        )
+        self.assertContains(response, 'association-review-warning')
 
     @patch('core.views.api_get')
     def test_pagina_processos_preservando_filtros(self, api_get):
