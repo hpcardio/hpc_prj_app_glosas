@@ -102,6 +102,16 @@ CONCILIACOES_GERENCIAMENTO_PATH = (
     f"{CONCILIACAO_FATURAMENTO_PATH}/conciliacoes"
 )
 FOLLOW_UP_GLOSAS_PATH = f"{CONCILIACAO_FATURAMENTO_PATH}/glosas-pendentes"
+# Filtros que também restringem os pacientes e itens dentro de um card.
+# O detalhe carregado ao expandir o card precisa recebê-los, senão a API
+# devolve todos os pacientes da remessa.
+FOLLOW_UP_DETAIL_FILTER_KEYS = (
+    "nr_guia",
+    "numero_lote",
+    "paciente",
+    "cd_atendimento",
+    "tipo_atendimento",
+)
 FOLLOW_UP_RECURSO_PDF_PATH = f"{FOLLOW_UP_GLOSAS_PATH}/recurso.pdf"
 FOLLOW_UP_RECURSO_PDF_TIMEOUT = 120
 TRIAGEM_RECURSO_PDF_PATH = "/app_glosas/glosas/recurso.pdf"
@@ -7057,7 +7067,7 @@ def follow_up_glosas(request):
                     if value and key != "protocolo_petro"
                 }
             )
-        api_params.update({key: filtros[key] for key in ("nr_guia", "numero_lote") if filtros[key]})
+        api_params.update({key: filtros[key] for key in FOLLOW_UP_DETAIL_FILTER_KEYS if filtros[key]})
         if filtros["protocolo_petro"] and not detalhar_card:
             # Only Petrobras records carry the payer protocol.
             response = {"cards": [], "total": 0, "limit": limit, "offset": offset}
@@ -7221,6 +7231,13 @@ def follow_up_glosas(request):
             "cards": cards,
             "processos": processos,
             "filtros": filtros,
+            "filtros_detalhe_query": urlencode(
+                {
+                    key: filtros[key]
+                    for key in FOLLOW_UP_DETAIL_FILTER_KEYS
+                    if filtros[key]
+                }
+            ),
             "convenios": get_convenio_dropdown_options(
                 filtros["convenio"]
             ),
