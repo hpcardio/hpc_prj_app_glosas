@@ -3,7 +3,7 @@
       {% if cadastro_pdf.etapa == 'envio' %}
       <section class="account-group-section">
         <header class="account-group-header"><span class="account-group-title">PDF da NFS-e</span>
-          <span class="ns-resumo-boletos">notas do ISS Fortaleza chegam sozinhas; use para notas de outros municípios</span></header>
+          <span class="ns-resumo-boletos">notas do Emissor Nacional e do ISS Fortaleza chegam sozinhas; use para notas de outros municípios</span></header>
         <form method="post" enctype="multipart/form-data" class="remessa-filters ns-anexar">{% csrf_token %}
           <input type="hidden" name="acao" value="ler_nfse_pdf">
           <div class="filter-row">

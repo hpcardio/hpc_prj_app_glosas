@@ -53,7 +53,7 @@
     </span>
     <div class="ns-outro-municipio__texto">
       <h2 id="ns-outro-municipio-titulo">Cadastro de NFS-e de outro município</h2>
-      <p>As notas do ISS Fortaleza chegam sozinhas. As de outros municípios entram pelo PDF da nota: o Receita Certa lê os dados e você confere antes de a nota entrar na fila.</p>
+      <p>As notas do Emissor Nacional (e as que só estão no ISS Fortaleza) chegam sozinhas. As de outros municípios entram pelo PDF da nota: o Receita Certa lê os dados e você confere antes de a nota entrar na fila.</p>
     </div>
     {% if cadastro_pdf %}
     <div class="ns-outro-municipio__etapa">
@@ -139,11 +139,11 @@
           {% if item.situacao == 'lancada' %}
           <span class="follow-up-glosa-card-field"><small>LANÇADO POR</small><strong title="{% if item.mv.lancado_por_nome %}{{ item.mv.lancado_por_nome }}{% else %}{{ item.mv.lancado_por|join_or_dash }}{% endif %}{% if item.mv.lancado_em %} · lançado no MV em {{ item.mv.lancado_em|api_date }}{% endif %}">{% if item.mv.lancado_por_nome %}{{ item.mv.lancado_por_nome }}{% else %}{{ item.mv.lancado_por|join_or_dash }}{% endif %}</strong></span>
           {% else %}
-          <span class="follow-up-glosa-card-field"><small>{% if item.origem_nfse == 'pdf' %}ORIGEM{% else %}STATUS ISS{% endif %}</small><strong class="{% if item.origem_nfse == 'pdf' %}ns-neutro{% elif item.status_nfse and item.status_nfse != 'NORMAL' %}cf-erro{% elif item.status_nfse %}cf-ok{% else %}ns-neutro{% endif %}">{% if item.origem_nfse == 'pdf' %}Cadastrada por PDF{% elif not item.status_nfse %}Não consultado{% else %}{{ item.status_nfse|lower|capfirst }}{% endif %}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>{% if item.origem_nfse == 'pdf' %}ORIGEM{% elif item.origem_nfse == 'nacional' %}STATUS NFS-e{% else %}STATUS ISS{% endif %}</small><strong class="{% if item.origem_nfse == 'pdf' %}ns-neutro{% elif item.status_nfse and item.status_nfse != 'NORMAL' %}cf-erro{% elif item.status_nfse %}cf-ok{% else %}ns-neutro{% endif %}">{% if item.origem_nfse == 'pdf' %}Cadastrada por PDF{% elif not item.status_nfse %}Não consultado{% else %}{{ item.status_nfse|lower|capfirst }}{% endif %}</strong></span>
           {% endif %}
           <span class="follow-up-glosa-card-field"><small>SITUAÇÃO</small><strong class="ns-situacao">
             {% if item.situacao == 'lancada' %}Lançada no MV
-            {% elif item.situacao == 'cancelada' %}Cancelada no ISS
+            {% elif item.situacao == 'cancelada' %}Cancelada {% if item.origem_nfse == 'nacional' %}no Emissor Nacional{% else %}no ISS{% endif %}
             {% elif item.situacao == 'a_classificar' %}Sem setor
             {% elif item.pronta %}Pronta para o financeiro
             {% elif item.boletos.com_divergencia %}Boleto com divergência
@@ -156,9 +156,9 @@
           <a class="follow-up-glosa-pdf-action ns-boleto-action" href="{% url 'contas_pagar_boleto_pdf' item.boletos.ids.0 %}" target="_blank" rel="noopener" title="Abrir o boleto em outra aba{% if item.boletos.ids|length > 1 %} (1 de {{ item.boletos.ids|length }}; os demais ao expandir a nota){% endif %}" aria-label="Ver boleto da NFS-e {{ item.numero_nfse }}">BOLETO</a>
           {% endif %}{% endif %}
           {% if item.origem_nfse == 'mv' %}
-          <span class="follow-up-glosa-pdf-action ns-pdf-mv" title="Lançada no MV e não capturada nas NFS-e recebidas do Receita Certa (ISS Fortaleza ou PDF): o PDF da nota fica no MV">MV</span>
+          <span class="follow-up-glosa-pdf-action ns-pdf-mv" title="Lançada no MV e não capturada nas NFS-e recebidas do Receita Certa (Emissor Nacional, ISS Fortaleza ou PDF): o PDF da nota fica no MV">MV</span>
           {% else %}
-          <a class="follow-up-glosa-pdf-action" href="{% url 'contas_pagar_nfse_pdf' item.prestador_cnpj item.numero_nfse %}" target="_blank" rel="noopener" title="Abrir o PDF oficial da prefeitura em outra aba" aria-label="Ver NFS-e {{ item.numero_nfse }}">PDF</a>
+          <a class="follow-up-glosa-pdf-action" href="{% url 'contas_pagar_nfse_pdf' item.prestador_cnpj item.numero_nfse %}" target="_blank" rel="noopener" title="{% if item.origem_nfse == 'nacional' %}Abrir em outra aba o PDF gerado com os dados do Emissor Nacional{% elif item.origem_nfse == 'pdf' %}Abrir em outra aba o PDF enviado no cadastro{% else %}Abrir o PDF oficial da prefeitura em outra aba{% endif %}" aria-label="Ver NFS-e {{ item.numero_nfse }}">PDF</a>
           {% endif %}
         </span>
       </div>
@@ -173,7 +173,7 @@
               <span class="follow-up-glosa-card-field"><small>TOMADOR</small><strong>{{ item.empresa|default:item.tomador }}</strong></span>
               {% if item.origem_nfse == 'pdf' %}<span class="follow-up-glosa-card-field"><small>ORIGEM</small><strong>PDF enviado no Receita Certa</strong></span>
               {% elif item.origem_nfse == 'mv' %}<span class="follow-up-glosa-card-field"><small>ORIGEM</small><strong>Histórico de lançamentos do MV</strong></span>
-              {% else %}<span class="follow-up-glosa-card-field"><small>ISS CONSULTADO EM</small><strong>{% if item.status_nfse_consultado_em %}{{ item.status_nfse_consultado_em|api_datetime }}{% else %}—{% endif %}</strong></span>{% endif %}
+              {% else %}<span class="follow-up-glosa-card-field"><small>{% if item.origem_nfse == 'nacional' %}LIDA NO EMISSOR NACIONAL EM{% else %}ISS CONSULTADO EM{% endif %}</small><strong>{% if item.status_nfse_consultado_em %}{{ item.status_nfse_consultado_em|api_datetime }}{% else %}—{% endif %}</strong></span>{% endif %}
               {% if item.situacao == 'lancada' %}<span class="follow-up-glosa-card-field"><small>NO MV</small><strong>{% if item.mv.cd_ent_serv %}Entrada {{ item.mv.cd_ent_serv }}{% endif %}{% if item.mv.cd_con_pag %}{% if item.mv.cd_ent_serv %} · {% endif %}Título {{ item.mv.cd_con_pag }}{% endif %}</strong></span>
               <span class="follow-up-glosa-card-field"><small>LANÇADO POR</small><strong>{% if item.mv.lancado_por_nome %}{{ item.mv.lancado_por_nome }}{% else %}{{ item.mv.lancado_por|join_or_dash }}{% endif %}</strong></span>
               <span class="follow-up-glosa-card-field"><small>LANÇADO EM</small><strong>{% if item.mv.lancado_em %}{{ item.mv.lancado_em|api_date }}{% else %}—{% endif %}</strong></span>{% endif %}

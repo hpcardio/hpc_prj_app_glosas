@@ -198,6 +198,24 @@ class NfseSetorViewTests(TestCase):
         self.assertContains(response, 'ns-card--cancelada')
 
     @patch('core.views.api_get')
+    def test_nota_do_emissor_nacional_mostra_status_e_leitura_do_portal_nacional(self, api_get):
+        normal = {**NOTA, 'origem_nfse': 'nacional', 'status_nfse': 'NORMAL',
+                  'status_nfse_consultado_em': '2026-12-08T15:00:00+00:00'}
+        cancelada = {**NOTA, 'chave': '07530025000146-388581', 'numero_nfse': '388581', 'situacao': 'cancelada',
+                     'origem_nfse': 'nacional', 'status_nfse': 'CANCELADA', 'status_nfse_consultado_em': None}
+        api_get.return_value = {'oficinas': [], 'itens': [normal, cancelada]}
+
+        response = self.client.get('/financeiro/contas-a-pagar/nfse-do-setor/?situacao=todas')
+
+        self.assertContains(response, 'STATUS NFS-e')
+        self.assertNotContains(response, 'STATUS ISS')
+        self.assertContains(response, 'LIDA NO EMISSOR NACIONAL EM')
+        self.assertContains(response, '08/12/2026 12:00')
+        self.assertContains(response, 'Cancelada no Emissor Nacional')
+        self.assertContains(response, 'PDF gerado com os dados do Emissor Nacional')
+        self.assertContains(response, f"/financeiro/contas-a-pagar/nfse/{NOTA['prestador_cnpj']}/{NOTA['numero_nfse']}/pdf/")
+
+    @patch('core.views.api_get')
     def test_status_nao_consultado(self, api_get):
         api_get.return_value = {'oficinas': [], 'itens': [{**NOTA, 'status_nfse': None}]}
 
@@ -861,6 +879,17 @@ class VerNfseTests(TestCase):
         self.assertContains(response, '· 2%')
         self.assertContains(response, '/financeiro/contas-a-pagar/nfse/63554067000198/93125822/xml/')
         self.assertIn('no-store', response['Cache-Control'])
+
+    @patch('core.views.api_get', return_value={**NFSE_COMPLETA, 'origem_nfse': 'nacional', 'codigo_verificacao_nfse': None})
+    def test_espelho_da_nfse_do_emissor_nacional_sem_xml(self, api_get):
+        response = self.client.get('/financeiro/contas-a-pagar/nfse/63554067000198/93125822/')
+        self.assertContains(response, 'a partir dos dados do Emissor Nacional (nfse.gov.br)')
+        self.assertContains(response, 'Emissor Nacional: Normal')
+        self.assertContains(response, 'PDF (dados do Emissor Nacional)')
+        self.assertContains(response, '/financeiro/contas-a-pagar/nfse/63554067000198/93125822/pdf/')
+        self.assertNotContains(response, '/financeiro/contas-a-pagar/nfse/63554067000198/93125822/xml/')
+        self.assertContains(response, 'consulte a NFS-e no Emissor Nacional')
+        self.assertNotContains(response, 'XML do ISS Fortaleza')
 
     @patch('core.views.api_get')
     def test_chave_invalida_nem_chama_a_api(self, api_get):

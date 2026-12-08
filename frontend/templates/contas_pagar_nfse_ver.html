@@ -36,16 +36,22 @@
 </head>
 <body>
   <div class="barra">
+    {% if nfse.origem_nfse == 'nacional' %}
+    <a href="{% url 'contas_pagar_nfse_pdf' cnpj numero %}">PDF (dados do Emissor Nacional)</a>
+    {% elif nfse.origem_nfse == 'pdf' %}
+    <a href="{% url 'contas_pagar_nfse_pdf' cnpj numero %}">PDF enviado no cadastro</a>
+    {% else %}
     <a href="{% url 'contas_pagar_nfse_pdf' cnpj numero %}">PDF oficial da prefeitura</a>
     <a href="{% url 'contas_pagar_nfse_xml' cnpj numero %}">Baixar XML</a>
+    {% endif %}
     <button type="button" onclick="window.print()">Imprimir</button>
   </div>
   <main class="folha">
     <header>
       <div>
         <h1>Nota Fiscal de Serviço Eletrônica</h1>
-        <div class="sub">Espelho gerado pelo Receita Certa a partir do XML do ISS Fortaleza. Não substitui o documento oficial.</div>
-        <div style="margin-top:.4rem">{% if nfse.status_nfse %}<span class="status {% if nfse.status_nfse != 'NORMAL' %}is-cancelada{% endif %}">ISS: {{ nfse.status_nfse|lower|capfirst }}</span>{% else %}<span class="status" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1">ISS: não consultado</span>{% endif %}</div>
+        <div class="sub">Espelho gerado pelo Receita Certa a partir {% if nfse.origem_nfse == 'nacional' %}dos dados do Emissor Nacional (nfse.gov.br){% elif nfse.origem_nfse == 'pdf' %}do PDF cadastrado{% else %}do XML do ISS Fortaleza{% endif %}. Não substitui o documento oficial.</div>
+        <div style="margin-top:.4rem">{% if nfse.status_nfse %}<span class="status {% if nfse.status_nfse != 'NORMAL' %}is-cancelada{% endif %}">{% if nfse.origem_nfse == 'nacional' %}Emissor Nacional{% else %}ISS{% endif %}: {{ nfse.status_nfse|lower|capfirst }}</span>{% else %}<span class="status" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1">{% if nfse.origem_nfse == 'nacional' %}Emissor Nacional{% else %}ISS{% endif %}: não consultado</span>{% endif %}</div>
       </div>
       <div class="numero">
         <small class="sub">Número</small><strong>{{ nfse.numero_nfse }}</strong>
@@ -106,7 +112,7 @@
     </section>
     {% endif %}
 
-    <p class="rodape">Para conferir o documento oficial, consulte a NFS-e no portal do ISS Fortaleza com o número e o código de verificação acima.</p>
+    <p class="rodape">{% if nfse.origem_nfse == 'nacional' %}Para conferir o documento oficial, consulte a NFS-e no Emissor Nacional (www.nfse.gov.br) pela chave de acesso acima.{% else %}Para conferir o documento oficial, consulte a NFS-e no portal do ISS Fortaleza com o número e o código de verificação acima.{% endif %}</p>
   </main>
 </body>
 </html>
