@@ -17,7 +17,7 @@
     <div class="follow-up-glosa-card-header bx-janela-header">
       <span class="follow-up-glosa-card-field"><small>AÇÃO</small><strong id="bx-titulo">Registrar baixa</strong></span>
       <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ p.nm_fornecedor }}">{{ p.nm_fornecedor }}</strong></span>
-      <span class="follow-up-glosa-card-field"><small>NFS-E</small><strong>{{ p.numero_nfse }}</strong></span>
+      <span class="follow-up-glosa-card-field"><small>{% if p.numero_nfse %}NFS-E{% else %}DOCUMENTO{% endif %}</small><strong>{{ p.numero_nfse|default:p.nr_documento|default:'—' }}{% if p.origem == 'receita_certa' %} <em class="bx-rc" title="Lançado pelo Receita Certa">RC</em>{% endif %}</strong></span>
       <span class="follow-up-glosa-card-field"><small>TÍTULO · PARCELA</small><strong>{{ p.cd_con_pag }} · {{ p.nr_parcela }}ª</strong></span>
       <span class="follow-up-glosa-card-field"><small>VENCIMENTO</small><strong>{{ p.dt_vencimento|api_date }}</strong></span>
       <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>SALDO</small><strong>R$ {{ p.saldo|br_currency }}</strong></span>
@@ -36,7 +36,7 @@
       <form method="post" class="bx-form">{% csrf_token %}
         <input type="hidden" name="aba" value="pendentes">
         <input type="hidden" name="cd_itcon_pag" value="{{ f.cd_itcon_pag }}">
-        {% for k, v in filtros.items %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+        {% for k, v in filtros.items %}{% if v or k == 'vencimento_ate' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
 
         <section class="account-group-section">
           <header class="account-group-header">
@@ -140,15 +140,18 @@
     <div class="filter-row">
       {% if aba == 'pendentes' %}
       <div class="filter-group">
-        <label for="bx-empresa">Empresa</label>
-        <select id="bx-empresa" name="empresa" class="form-select">
-          <option value="">Todas</option>
-          {% for cd in empresas %}<option value="{{ cd }}" {% if filtros.empresa == cd|stringformat:'s' %}selected{% endif %}>Empresa {{ cd }}</option>{% endfor %}
-        </select>
+        <label for="bx-vencimento-de">Vencimento de</label>
+        <input id="bx-vencimento-de" class="form-control" type="date" name="vencimento_de" value="{{ filtros.vencimento_de }}">
       </div>
       <div class="filter-group">
-        <label for="bx-vencimento">Vencimento até</label>
-        <input id="bx-vencimento" class="form-control" type="date" name="vencimento_ate" value="{{ filtros.vencimento_ate }}">
+        <label for="bx-vencimento">até</label>
+        <input id="bx-vencimento" class="form-control" type="date" name="vencimento_ate" value="{{ filtros.vencimento_ate }}" title="Vazio = sem limite">
+      </div>
+      <div class="filter-group">
+        <label for="bx-origem">Títulos</label>
+        <select id="bx-origem" name="origem" class="form-select">
+          {% for valor, rotulo in origens %}<option value="{{ valor }}" {% if filtros.origem == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
       </div>
       {% else %}
       <div class="filter-group">
@@ -173,13 +176,17 @@
         </select>
       </div>
       {% endif %}
+      <div class="filter-group bx-filtro-empresa">
+        <label for="bx-empresa">Empresa</label>
+        <input id="bx-empresa" class="form-control" name="empresa" value="{{ filtros.empresa }}" inputmode="numeric" pattern="[0-9]*" placeholder="Todas">
+      </div>
       <div class="filter-group cf-filtro-busca">
         <label for="bx-fornecedor">Fornecedor ou CNPJ</label>
         <input id="bx-fornecedor" class="form-control" name="fornecedor" value="{{ filtros.fornecedor }}" placeholder="Nome ou CNPJ">
       </div>
       <div class="filter-group">
         <label for="bx-documento">Documento ou NFS-e</label>
-        <input id="bx-documento" class="form-control" name="documento" value="{{ filtros.documento }}" placeholder="Número">
+        <input id="bx-documento" class="form-control" name="documento" value="{{ filtros.documento }}" placeholder="Número ou código do título">
       </div>
       <div class="filter-actions">
         <button class="btn btn-primary" :disabled="loading">
@@ -197,7 +204,7 @@
     <div class="results-heading">
       <div>
         <span class="panel-title">{% if aba == 'pendentes' %}Parcelas pendentes de baixa{% else %}Baixas registradas{% endif %}</span>
-        {% if pagination.total %}<span class="results-subtitle">{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} · {% if aba == 'pendentes' %}títulos importados pelo Receita Certa, ordenados pelo vencimento{% else %}títulos importados pelo Receita Certa, mais recentes primeiro{% endif %}</span>{% endif %}
+        {% if pagination.total %}<span class="results-subtitle">{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} · {% if aba == 'pendentes' %}Contas a Pagar do MV, ordenadas pelo vencimento{% else %}Contas a Pagar do MV, mais recentes primeiro{% endif %}</span>{% endif %}
       </div>
     </div>
     <div class="results-toolbar">
@@ -238,9 +245,9 @@
         <div class="follow-up-glosa-card-header bx-card-header">
           <span class="follow-up-glosa-card-field"><small>VENCIMENTO</small>
             <strong>{{ item.dt_vencimento|api_date }}{% if item.dias_para_vencer is not None %}{% if item.dias_para_vencer < 0 %} <em class="cf-dias cf-dias--vencido">vencida</em>{% elif item.dias_para_vencer == 0 %} <em class="cf-dias cf-dias--proximo">hoje</em>{% elif item.dias_para_vencer <= 2 %} <em class="cf-dias cf-dias--proximo">{{ item.dias_para_vencer }}d</em>{% endif %}{% endif %}</strong></span>
-          <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ item.nm_fornecedor }} · {{ item.prestador_cnpj }}">{{ item.nm_fornecedor }}</strong></span>
-          <span class="follow-up-glosa-card-field"><small>NFS-E</small><strong>{{ item.numero_nfse }}</strong></span>
-          <span class="follow-up-glosa-card-field"><small>TÍTULO · PARCELA</small><strong>{{ item.cd_con_pag }} · {{ item.nr_parcela }}ª</strong></span>
+          <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ item.nm_fornecedor }}{% if item.cnpj_fornecedor %} · {{ item.cnpj_fornecedor }}{% endif %}">{{ item.nm_fornecedor }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>{% if item.numero_nfse %}NFS-E{% else %}DOCUMENTO{% endif %}</small><strong title="{{ item.ds_con_pag|default:'' }}">{{ item.numero_nfse|default:item.nr_documento|default:'—' }}{% if item.origem == 'receita_certa' %} <em class="bx-rc" title="Lançado pelo Receita Certa">RC</em>{% endif %}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>TÍTULO · PARCELA</small><strong title="{% if item.cd_tip_doc %}Tipo de documento {{ item.cd_tip_doc }} · {% endif %}Empresa {{ item.cd_multi_empresa }}">{{ item.cd_con_pag }} · {{ item.nr_parcela }}ª</strong></span>
           <span class="follow-up-glosa-card-field"><small>SITUAÇÃO</small><strong class="bx-situacao" title="{{ item.bloqueio|default:'' }}">{% if item.bloqueio %}{{ item.bloqueio }}{% else %}Em aberto no MV{% endif %}</strong></span>
           <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>SALDO</small><strong>R$ {{ item.saldo|br_currency }}</strong></span>
         </div>
@@ -254,8 +261,8 @@
       <div class="follow-up-glosa-card-header-row">
         <div class="follow-up-glosa-card-header bx-card-header bx-card-header--registrada">
           <span class="follow-up-glosa-card-field"><small>PAGAMENTO</small><strong>{{ item.dt_pagamento|api_date }}</strong></span>
-          <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ item.nm_fornecedor }} · {{ item.prestador_cnpj }}">{{ item.nm_fornecedor }}</strong></span>
-          <span class="follow-up-glosa-card-field"><small>NFS-E</small><strong>{{ item.numero_nfse }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ item.nm_fornecedor }}">{{ item.nm_fornecedor }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>{% if item.numero_nfse %}NFS-E{% else %}DOCUMENTO{% endif %}</small><strong>{{ item.numero_nfse|default:item.nr_documento|default:'—' }}{% if item.titulo_receita_certa %} <em class="bx-rc" title="Título lançado pelo Receita Certa">RC</em>{% endif %}</strong></span>
           <span class="follow-up-glosa-card-field"><small>TÍTULO · PARCELA</small><strong title="Venc. {{ item.dt_vencimento|api_date }}">{{ item.cd_con_pag }} · {{ item.nr_parcela }}ª</strong></span>
           <span class="follow-up-glosa-card-field"><small>CONTA · FORMA</small><strong title="{{ item.ds_pagcon_pag }}">{{ item.ds_con_cor|default:item.cd_con_cor|default:'—' }} · {{ item.forma }}</strong></span>
           <span class="follow-up-glosa-card-field"><small>FEITA NO</small><strong>{% if item.origem == 'receita_certa' %}Receita Certa · {{ item.cd_usuario_mv }}{% else %}Soul MV{% endif %}</strong></span>
@@ -268,7 +275,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <p class="cf-vazio">{% if aba == 'pendentes' %}Nenhuma parcela pendente nesta seleção. As parcelas aparecem aqui quando a NFS-e é importada pela Conferência do financeiro.{% else %}Nenhuma baixa no período. Ajuste as datas ou os filtros.{% endif %}</p>
+  <p class="cf-vazio">{% if aba == 'pendentes' %}Nenhuma parcela em aberto no MV nesta seleção. Ajuste o vencimento ou os filtros.{% else %}Nenhuma baixa no período. Ajuste as datas ou os filtros.{% endif %}</p>
   {% endif %}
 </section>
 {% endblock %}

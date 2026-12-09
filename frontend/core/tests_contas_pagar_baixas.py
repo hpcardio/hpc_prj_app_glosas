@@ -1,3 +1,4 @@
+from datetime import date
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -13,10 +14,11 @@ PENDENTES = {
         {'cd_itcon_pag': 500001, 'cd_con_pag': 400001, 'nr_parcela': 1, 'dt_vencimento': '2026-12-08', 'dias_para_vencer': -1,
          'vl_duplicata': 1500.0, 'saldo': 1500.0, 'cd_fornecedor': 9001, 'nm_fornecedor': 'CLINICA EXEMPLO LTDA',
          'nr_documento': '123', 'cd_multi_empresa': 2, 'prestador_cnpj': '11222333000181', 'numero_nfse': '123',
-         'bloqueio': None, 'pode_baixar': True},
-        {'cd_itcon_pag': 500002, 'cd_con_pag': 400001, 'nr_parcela': 2, 'dt_vencimento': '2027-01-08', 'dias_para_vencer': 30,
-         'vl_duplicata': 1500.0, 'saldo': 1500.0, 'cd_fornecedor': 9001, 'nm_fornecedor': 'CLINICA EXEMPLO LTDA',
-         'nr_documento': '123', 'cd_multi_empresa': 2, 'prestador_cnpj': '11222333000181', 'numero_nfse': '123',
+         'origem': 'receita_certa', 'bloqueio': None, 'pode_baixar': True},
+        {'cd_itcon_pag': 600001, 'cd_con_pag': 700001, 'nr_parcela': 2, 'dt_vencimento': '2027-01-08', 'dias_para_vencer': 30,
+         'vl_duplicata': 1500.0, 'saldo': 1500.0, 'cd_fornecedor': 9002, 'nm_fornecedor': 'LABORATORIO EXEMPLO SA',
+         'nr_documento': 'DOC-77', 'cd_multi_empresa': 1, 'prestador_cnpj': None, 'numero_nfse': None, 'origem': 'mv',
+         'cnpj_fornecedor': '44555666000199', 'ds_con_pag': 'ALUGUEL EXEMPLO', 'cd_tip_doc': 3,
          'bloqueio': 'Em lote de pagamento 31: baixe pelo lote no Soul MV.', 'pode_baixar': False},
     ],
 }
@@ -64,6 +66,9 @@ class BaixasTests(TestCase):
                         return_value={'pode_gravar_no_mv': True, 'cd_usuario_mv': 'RH000001', 'origem': 'cas'})
         vinculo.start()
         self.addCleanup(vinculo.stop)
+        hoje = patch('core.contas_pagar_baixas._hoje', return_value=date(2026, 12, 9))
+        hoje.start()
+        self.addCleanup(hoje.stop)
 
     @staticmethod
     def _api_get(path, params=None, **kwargs):
@@ -75,9 +80,15 @@ class BaixasTests(TestCase):
     def test_pendentes_lista_parcelas_e_bloqueio(self, api_get):
         api_get.side_effect = self._api_get
         response = self.client.get(URL, {'empresa': '2', 'fornecedor': 'clinica'})
-        api_get.assert_called_once_with(f'{API}/pendentes', {'fornecedor': 'clinica', 'cd_multi_empresa': '2'}, timeout=45)
+        # sem vencimento na URL: vencidas + próximos 30 dias
+        api_get.assert_called_once_with(f'{API}/pendentes', {'vencimento_ate': '2027-01-08', 'fornecedor': 'clinica',
+                                                             'cd_multi_empresa': '2', 'pagina': 1, 'por_pagina': 20}, timeout=45)
         self.assertContains(response, 'Parcelas pendentes de baixa')
         self.assertContains(response, 'CLINICA EXEMPLO LTDA')
+        self.assertContains(response, 'LABORATORIO EXEMPLO SA')  # título lançado direto no MV
+        self.assertContains(response, 'DOC-77')
+        self.assertContains(response, 'title="Lançado pelo Receita Certa">RC</em>', count=1, html=False)
+        self.assertContains(response, 'Contas a Pagar do MV, ordenadas pelo vencimento')
         self.assertContains(response, 'Registrar baixa')
         self.assertContains(response, 'Em lote de pagamento 31')
         self.assertContains(response, '4. Baixa')
@@ -89,7 +100,7 @@ class BaixasTests(TestCase):
         response = self.client.get(URL, {'aba': 'registradas', 'desde': '2026-12-01', 'conta': '20', 'origem': 'receita_certa',
                                          'documento': '123'})
         api_get.assert_called_once_with(API, {'desde': '2026-12-01', 'documento': '123', 'cd_con_cor': '20',
-                                              'origem': 'receita_certa'}, timeout=45)
+                                              'origem': 'receita_certa', 'pagina': 1, 'por_pagina': 20}, timeout=45)
         self.assertContains(response, 'Receita Certa · RH000001')
         self.assertContains(response, 'Débito em conta')
 
@@ -139,27 +150,60 @@ class BaixasTests(TestCase):
         api_post.assert_called_once_with(API, {'cd_itcon_pag': 500001, 'cd_con_cor': 20, 'dt_pagamento': '2026-12-08',
                                                'vl_acrescimo': '0', 'vl_desconto': '0', 'assinatura': 'abc123def456abc123de'})
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response['Location'], f'{URL}?aba=pendentes&fornecedor=clinica')
+        self.assertEqual(response['Location'], f'{URL}?aba=pendentes&fornecedor=clinica&vencimento_ate=2027-01-08')
 
     @patch('core.contas_pagar_baixas.api_post')
     def test_registrar_exige_confirmacao(self, api_post):
         response = self.client.post(URL, {'acao': 'registrar', 'cd_itcon_pag': '500001', 'cd_con_cor': '20',
-                                          'dt_pagamento': '2026-12-08', 'assinatura': 'abc123def456abc123de'})
+                                          'dt_pagamento': '2026-12-08', 'assinatura': 'abc123def456abc123de',
+                                          'vencimento_ate': ''})
         api_post.assert_not_called()
-        self.assertEqual(response['Location'], f'{URL}?aba=pendentes&baixar=500001')
+        self.assertEqual(response['Location'], f'{URL}?aba=pendentes&vencimento_ate=&baixar=500001')
 
     @patch('core.contas_pagar_baixas.api_post')
     def test_erro_da_api_volta_para_a_janela(self, api_post):
         api_post.side_effect = ApiError('Os dados mudaram desde a simulação.')
         response = self.client.post(URL, {'acao': 'registrar', 'cd_itcon_pag': '500001', 'cd_con_cor': '20',
                                           'dt_pagamento': '2026-12-08', 'assinatura': 'abc123def456abc123de', 'confirmo': '1'})
-        self.assertEqual(response['Location'], f'{URL}?aba=pendentes&baixar=500001')
+        self.assertEqual(response['Location'], f'{URL}?aba=pendentes&vencimento_ate=2027-01-08&baixar=500001')
 
     @patch('core.contas_pagar_baixas.api_post')
     def test_valor_invalido_nao_chega_na_api(self, api_post):
         self.client.post(URL, {'acao': 'simular', 'cd_itcon_pag': '500001', 'cd_con_cor': '20', 'dt_pagamento': '2026-12-08',
                                'vl_acrescimo': 'abc'})
         api_post.assert_not_called()
+
+    @patch('core.contas_pagar_baixas.api_get')
+    def test_pagina_e_total_vem_da_api(self, api_get):
+        api_get.return_value = {**PENDENTES, 'resumo': {**PENDENTES['resumo'], 'quantidade': 45}}
+        response = self.client.get(URL, {'page': '3', 'vencimento_de': '2026-12-01', 'vencimento_ate': '', 'origem': 'mv'})
+        api_get.assert_called_once_with(f'{API}/pendentes', {'vencimento_de': '2026-12-01', 'origem': 'mv',
+                                                             'pagina': 3, 'por_pagina': 20}, timeout=45)
+        self.assertContains(response, '41-42 de 45')
+        self.assertContains(response, '<span>de 3</span>', html=False)
+        self.assertContains(response, 'vencimento_ate=&amp;page=2', html=False)  # "sem limite" segue na paginação
+        self.assertContains(response, 'Lançados no MV')
+
+    @patch('core.contas_pagar_baixas.api_get')
+    def test_pagina_alem_do_fim_volta_para_a_ultima(self, api_get):
+        api_get.return_value = PENDENTES
+        response = self.client.get(URL, {'page': '9', 'vencimento_ate': '2026-12-31'})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], f'{URL}?aba=pendentes&vencimento_ate=2026-12-31&page=1')
+
+    @patch('core.contas_pagar_baixas.api_get')
+    def test_registradas_de_qualquer_forma_e_origem(self, api_get):
+        item = {**REGISTRADAS['itens'][0], 'cd_pagcon_pag': 97002, 'cd_con_pag': 700001, 'forma': 'Desconto Total no Valor Devido',
+                'origem': 'soul_mv', 'cd_usuario_mv': None, 'numero_nfse': None, 'nr_documento': 'DOC-77',
+                'titulo_receita_certa': False}
+        api_get.return_value = {**REGISTRADAS, 'resumo': {'quantidade': 3826, 'valor': 9.0, 'receita_certa': 1, 'soul_mv': 3825},
+                                'itens': [item]}
+        response = self.client.get(URL, {'aba': 'registradas', 'empresa': '1'})
+        self.assertEqual(api_get.call_args.args[1], {'cd_multi_empresa': '1', 'pagina': 1, 'por_pagina': 20})
+        self.assertContains(response, 'Desconto Total no Valor Devido')
+        self.assertContains(response, 'DOC-77')
+        self.assertContains(response, '<span>de 192</span>', html=False)
+        self.assertNotContains(response, '>RC</em>', html=False)
 
     def test_setor_sem_acesso(self):
         session = self.client.session
