@@ -279,14 +279,28 @@ class PayablesExportMvPaymentsTests(SimpleTestCase):
         supplier["titulos"].append(sem_pagamento)
         return load_workbook(BytesIO(build_payables_workbook([supplier])))
 
-    def test_title_row_has_company_and_every_mv_payment(self):
+    def test_title_paid_on_several_days_has_one_row_per_mv_payment(self):
         sheet = self.workbook()["Contas vencidas"]
+        self.assertNotIn("Pagamentos no MV", HEADERS)
+        self.assertEqual(sheet.max_row, 4)  # 2 pagamentos + 1 título sem pagamento
         self.assertEqual(sheet[cell("Empresa", 2)].value, "HOSPITAL EXEMPLO")
-        self.assertEqual(sheet[cell("Pagamentos no MV", 2)].value,
-                         "01/12/2026 R$ 937,50; 02/12/2026 R$ 62,50")
-        self.assertEqual(sheet[cell("Valor Pago", 2)].value, 1000)
-        self.assertIsNone(sheet[cell("Empresa", 3)].value)
-        self.assertIsNone(sheet[cell("Pagamentos no MV", 3)].value)
+        self.assertEqual(sheet[cell("Empresa", 3)].value, "HOSPITAL EXEMPLO")
+        self.assertEqual(sheet[cell("Nr. Documento", 3)].value, "1/2026")
+        self.assertEqual(sheet[cell("Data do Pagamento", 2)].value, datetime(2026, 12, 1))
+        self.assertEqual(sheet[cell("Valor Pago", 2)].value, 937.5)
+        self.assertEqual(sheet[cell("Data do Pagamento", 3)].value, datetime(2026, 12, 2))
+        self.assertEqual(sheet[cell("Valor Pago", 3)].value, 62.5)
+        # Valores do título só na primeira linha: as somas não duplicam.
+        self.assertEqual(sheet[cell("Valor Título", 2)].value, 650000)
+        self.assertIsNone(sheet[cell("Valor Título", 3)].value)
+        self.assertIsNone(sheet[cell("Saldo a pagar", 3)].value)
+        self.assertEqual(sheet[cell("Título", 3)].value, sheet[cell("Título", 2)].value)
+        # Título sem pagamento no MV: uma linha, com a data e o total do título.
+        self.assertIsNone(sheet[cell("Empresa", 4)].value)
+        self.assertEqual(sheet[cell("Valor Pago", 4)].value, 1000)
+        self.assertEqual(sheet[cell("Data do Pagamento", 4)].value, datetime(2026, 12, 2))
+        self.assertEqual(sheet[cell("Valor Título", 4)].value, 650000)
+        self.assertEqual(sheet.auto_filter.ref.split(":")[1][-1], "4")
 
     def test_payments_sheet_has_one_row_per_mv_payment(self):
         sheet = self.workbook()["Pagamentos MV"]
