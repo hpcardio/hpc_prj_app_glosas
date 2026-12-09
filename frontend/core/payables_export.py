@@ -60,6 +60,12 @@ COLUMNS = (
         c["payment"]["valor"] if c["payment"] else t.get("valor_honrado_oracle"))),
     # Empresa do título no MV (CON_PAG.CD_MULTI_EMPRESA).
     ("Empresa", None, 34, lambda s, t, c: t.get("empresa") or ""),
+    # Processo (CON_PAG.CD_PROCESSO) e conta contábil (CON_PAG.CD_REDUZIDO)
+    # do título, como na tela Cadastro de Contas a Pagar do MV.
+    ("Processo", None, 34, lambda s, t, c: _code_description(
+        t.get("codigo_processo"), t.get("processo"))),
+    ("Conta Contábil", None, 40, lambda s, t, c: _code_description(
+        t.get("codigo_conta_contabil"), t.get("conta_contabil"))),
     ("Prioridade", None, 12, lambda s, t, c: c["priority"]),
     ("Código do fornecedor", None, 18, lambda s, t, c: (
         "Sem cadastro no MV" if s.get("sem_cadastro")
@@ -111,6 +117,11 @@ def _money(value):
 
 def _date(value):
     return date.fromisoformat(str(value)[:10]) if value else None
+
+
+def _code_description(code, description):
+    """"15 - Contas a Pagar de Diversos"; só o que existir."""
+    return " - ".join(str(v) for v in (code, description) if v not in (None, ""))
 
 
 def _optional_money(value):

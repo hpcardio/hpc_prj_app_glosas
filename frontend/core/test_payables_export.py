@@ -302,6 +302,23 @@ class PayablesExportMvPaymentsTests(SimpleTestCase):
         self.assertEqual(sheet[cell("Valor Título", 4)].value, 650000)
         self.assertEqual(sheet.auto_filter.ref.split(":")[1][-1], "4")
 
+    def test_title_has_mv_process_and_ledger_account(self):
+        supplier = existing_tests.ContasPagarTests.payload()["fornecedores"][0]
+        title = supplier["titulos"][0]
+        title.update(codigo_processo=15, processo="Contas a Pagar de Diversos",
+                     codigo_conta_contabil=241, conta_contabil="FORNECEDORES DE SERVIÇOS")
+        sem_dados = deepcopy(title)
+        sem_dados.update(codigo_parcela=2, codigo_processo=None, processo=None,
+                         codigo_conta_contabil=241, conta_contabil=None)
+        supplier["titulos"].append(sem_dados)
+        sheet = load_workbook(BytesIO(build_payables_workbook([supplier])))["Contas vencidas"]
+        self.assertEqual(HEADERS[HEADERS.index("Empresa") + 1:HEADERS.index("Empresa") + 3],
+                         ("Processo", "Conta Contábil"))
+        self.assertEqual(sheet[cell("Processo", 2)].value, "15 - Contas a Pagar de Diversos")
+        self.assertEqual(sheet[cell("Conta Contábil", 2)].value, "241 - FORNECEDORES DE SERVIÇOS")
+        self.assertIsNone(sheet[cell("Processo", 3)].value)
+        self.assertEqual(sheet[cell("Conta Contábil", 3)].value, "241")
+
     def test_payments_sheet_has_one_row_per_mv_payment(self):
         sheet = self.workbook()["Pagamentos MV"]
         self.assertEqual(tuple(c.value for c in sheet[1]), PAYMENT_HEADERS)
