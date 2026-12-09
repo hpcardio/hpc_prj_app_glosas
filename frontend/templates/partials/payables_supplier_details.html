@@ -44,7 +44,12 @@
                   {% endif %}
                   <div class="payables-title-description"><small>CLASSIFICAÇÃO DA CONTA</small><strong>{{ titulo.classificacao|default:"Sem classificação" }}</strong></div>
                   <div class="payables-title-description"><small>DESCRIÇÃO</small><strong>{{ titulo.descricao_conta|default:"Sem descrição" }}</strong></div>
+                  {% if titulo.empresa %}<div class="payables-title-description"><small>EMPRESA</small><strong>{{ titulo.empresa }}</strong></div>{% endif %}
+                  {% if titulo.pagamentos_mv %}
+                  <div class="payables-title-description"><small>PAGAMENTOS NO MV</small>{% for pagamento in titulo.pagamentos_mv %}<strong class="d-block">{{ pagamento.data|api_date }} · R$ {{ pagamento.valor|br_currency }}</strong>{% endfor %}</div>
+                  {% else %}
                   <div class="payables-title-description"><small>DATA DO PAGAMENTO (MV)</small><strong>{{ titulo.data_pagamento_mv|api_date }}</strong></div>
+                  {% endif %}
                   <div class="payables-title-description"><small>VALOR PAGO (MV)</small><strong>R$ {{ titulo.valor_honrado_oracle|default:0|br_currency }}</strong></div>
                   <div class="payables-payment-heading"><div><strong>Pagamentos informados</strong><span>Recursos complementares registrados no Receita Certa</span></div></div>
                   <div class="payables-payment-list">
