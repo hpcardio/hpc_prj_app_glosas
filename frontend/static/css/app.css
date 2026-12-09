@@ -16055,3 +16055,38 @@ a.collapse-action { text-decoration: none; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Contas a Pagar · Lançamento de Serviços · Baixa
+   Mesmos cards, campos e totais da Conferência; aqui as abas, a grade e a janela. */
+.bx-abas { display: flex; gap: 4px; flex: 0 0 auto; border-bottom: 1px solid #d7e2e8; }
+.bx-aba { padding: 7px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; color: #476575; font-size: 13px; font-weight: 700; text-decoration: none; }
+.bx-aba:hover { color: #17647d; background: #f2f7f9; }
+.bx-aba.is-active { color: #17647d; background: #fff; border-color: #d7e2e8; margin-bottom: -1px; }
+.bx-card-header {
+  grid-template-columns: minmax(124px, 0.8fr) minmax(190px, 2fr) minmax(76px, 0.6fr) minmax(110px, 0.8fr) minmax(170px, 1.6fr) minmax(104px, 0.85fr);
+  cursor: default;
+}
+.bx-card-header--registrada {
+  grid-template-columns: minmax(96px, 0.7fr) minmax(190px, 2fr) minmax(76px, 0.6fr) minmax(110px, 0.8fr) minmax(150px, 1.3fr) minmax(130px, 1fr) minmax(104px, 0.85fr);
+}
+.bx-janela-header { grid-template-columns: minmax(120px, 0.9fr) minmax(190px, 2fr) minmax(76px, 0.6fr) minmax(110px, 0.8fr) minmax(100px, 0.7fr) minmax(104px, 0.85fr); cursor: default; }
+.bx-card--aberta .follow-up-glosa-card-header { border-left-color: #2d7790; }
+.bx-card--vencida .follow-up-glosa-card-header { border-left-color: #b24d32; }
+.bx-card--bloqueada .follow-up-glosa-card-header { border-left-color: #c9d3da; }
+.bx-card--bloqueada .bx-situacao { color: var(--muted); }
+.bx-card--receita_certa .follow-up-glosa-card-header { border-left-color: #2f8a5f; }
+.bx-card--soul_mv .follow-up-glosa-card-header { border-left-color: #8a9ba8; }
+.bx-card--janela { flex: 0 0 auto; border-color: #b7d3c4; }
+.bx-card--janela .follow-up-glosa-card-header { border-left-color: #2f8a5f; background: #f3faf6; }
+.bx-baixar { white-space: nowrap; }
+.bx-baixar.is-disabled { color: var(--muted); background: #f2f5f7; cursor: not-allowed; }
+.bx-codigo { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.bx-linhas { display: grid; gap: 6px; padding: 10px 14px; }
+.bx-linhas .form-check-label { font-size: 12px; }
+.bx-campos { padding: 10px 0; align-items: flex-end; }
+.bx-gravacoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; padding: 10px 14px; }
+.account-table.bx-tabela td { text-align: left; white-space: normal; font-size: 11px; }
+.account-table.bx-tabela td.bx-campo { width: 42%; color: #476575; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.bx-efeitos { margin: 0; padding: 0 14px 10px 32px; color: var(--muted); font-size: 11px; }
+.cf-card--paga .follow-up-glosa-card-header { border-left-color: #1f6f49; }
+.cf-card--paga .cf-etapa { color: #1f6f49; }
