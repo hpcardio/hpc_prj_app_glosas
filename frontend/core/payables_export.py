@@ -41,20 +41,25 @@ COLUMNS = (
     ("Fornecedor", None, 36, lambda s, t, c: s.get("nome_fornecedor") or ""),
     ("Descrição da Conta", None, 60, lambda s, t, c: t.get("descricao_conta") or ""),
     ("Observação", None, 60, lambda s, t, c: t.get("observacao") or ""),
-    ("Valor Título", MONEY, 18, lambda s, t, c: _money(t.get("valor_total"))),
-    ("Desconto", MONEY, 14, lambda s, t, c: _optional_money(t.get("valor_desconto"))),
-    ("Acréscimo", MONEY, 14, lambda s, t, c: _optional_money(t.get("valor_acrescimo"))),
+    # Title amounts only on the title's first row: a title paid on several
+    # days has one row per payment and the column sums must not repeat them.
+    ("Valor Título", MONEY, 18, lambda s, t, c: (
+        _money(t.get("valor_total")) if c["first"] else None)),
+    ("Desconto", MONEY, 14, lambda s, t, c: (
+        _optional_money(t.get("valor_desconto")) if c["first"] else None)),
+    ("Acréscimo", MONEY, 14, lambda s, t, c: (
+        _optional_money(t.get("valor_acrescimo")) if c["first"] else None)),
     ("Nr. Documento", None, 18, lambda s, t, c: str(t.get("numero_documento") or "")),
-    # Latest MV payment that was not reversed.
-    ("Data do Pagamento", DATE, 14, lambda s, t, c: _date(t.get("data_pagamento_mv"))),
-    # Paid in MV, as in its spreadsheet; manual payments only change
-    # "Saldo a pagar".
-    ("Valor Pago", MONEY, 18, lambda s, t, c: _money(t.get("valor_honrado_oracle"))),
+    # One row per MV payment (PAGCON_PAG.DT_PAGAMENTO and its value), as in
+    # MV's "Pagamentos Realizados". Without payment rows from the API: the
+    # MV date of the title (not reversed) and the total paid in MV. Manual
+    # payments only change "Saldo a pagar".
+    ("Data do Pagamento", DATE, 14, lambda s, t, c: _date(
+        c["payment"]["data"] if c["payment"] else t.get("data_pagamento_mv"))),
+    ("Valor Pago", MONEY, 18, lambda s, t, c: _money(
+        c["payment"]["valor"] if c["payment"] else t.get("valor_honrado_oracle"))),
     # Empresa do título no MV (CON_PAG.CD_MULTI_EMPRESA).
     ("Empresa", None, 34, lambda s, t, c: t.get("empresa") or ""),
-    # Each MV payment with its own date: a title paid on several days shows
-    # every payment, not only the latest date (one row each in "Pagamentos MV").
-    ("Pagamentos no MV", None, 40, lambda s, t, c: _payments_text(t)),
     ("Prioridade", None, 12, lambda s, t, c: c["priority"]),
     ("Código do fornecedor", None, 18, lambda s, t, c: (
         "Sem cadastro no MV" if s.get("sem_cadastro")
@@ -73,7 +78,7 @@ COLUMNS = (
     ("Título", None, 14, lambda s, t, c: str(t.get("codigo_parcela") or "")),
     ("Parcela", None, 10, lambda s, t, c: str(t.get("numero_parcela") or "")),
     ("Dias em atraso", None, 14, lambda s, t, c: c["days"]),
-    ("Saldo a pagar", MONEY, 18, lambda s, t, c: c["balance"]),
+    ("Saldo a pagar", MONEY, 18, lambda s, t, c: c["balance"] if c["first"] else None),
     ("Status", None, 14, lambda s, t, c: _title_status(t, c)),
     ("Nível de criticidade", None, 14, lambda s, t, c: s.get("nivel_criticidade")),
     ("Classificação de criticidade", None, 22, lambda s, t, c: s["criticidade_label"]),
@@ -110,19 +115,6 @@ def _date(value):
 
 def _optional_money(value):
     return None if value in (None, "") else _money(value)
-
-
-def _br_money(value):
-    text = f"{_money(value):,.2f}"
-    return "R$ " + text.replace(",", "_").replace(".", ",").replace("_", ".")
-
-
-def _payments_text(title):
-    return "; ".join(
-        f"{_date(p.get('data')).strftime('%d/%m/%Y') if p.get('data') else 'Sem data'}"
-        f" {_br_money(p.get('valor'))}"
-        for p in title.get("pagamentos_mv") or []
-    )
 
 
 # One row per MV payment, as in MV's "Pagamentos Realizados" report.
@@ -288,21 +280,27 @@ def build_payables_workbook(fornecedores):
     _add_supplier_summary(workbook, formats, header_format, fornecedores)
     sheet = workbook.add_worksheet("Contas vencidas")
     _write_header(sheet, header_format, HEADERS, [width for _, _, width, _ in COLUMNS])
-    total_rows = sum(len(item.get("titulos", [])) for item in fornecedores)
+    total_rows = sum(
+        len(title.get("pagamentos_mv") or [None])
+        for item in fornecedores for title in item.get("titulos", [])
+    )
     sheet.freeze_panes(1, 4)
     sheet.autofilter(0, 0, total_rows, len(COLUMNS) - 1)
     columns = [(formats.get(number_format), value) for _, number_format, _, value in COLUMNS]
     row = 0
     for priority, supplier in enumerate(fornecedores, 1):
         for title in supplier.get("titulos", []):
-            row += 1
-            context = {
-                "priority": priority,
-                "balance": _money(title.get("saldo_a_pagar")),
-                "days": int(title.get("dias_vencidos") or 0),
-            }
-            for column, (cell_format, value) in enumerate(columns):
-                _write(sheet, row, column, value(supplier, title, context), cell_format)
+            for index, payment in enumerate(title.get("pagamentos_mv") or [None]):
+                row += 1
+                context = {
+                    "priority": priority,
+                    "balance": _money(title.get("saldo_a_pagar")),
+                    "days": int(title.get("dias_vencidos") or 0),
+                    "payment": payment,
+                    "first": index == 0,
+                }
+                for column, (cell_format, value) in enumerate(columns):
+                    _write(sheet, row, column, value(supplier, title, context), cell_format)
     _add_mv_payments(workbook, formats, header_format, fornecedores)
     workbook.close()
     return output.getvalue()
