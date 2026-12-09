@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% load core_extras %}
+{% block breadcrumb_label %}Financeiro · Contas a Pagar · Lançamento de Serviços{% endblock %}
+{% block page_title %}Baixa{% endblock %}
+{% block content_class %}follow-up-compact{% endblock %}
+{% block topbar_acoes %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endblock %}
+{% block content %}
+
+{% if janela %}
+{# Registrar baixa em janela pop-up; fechar = sair do ?baixar= #}
+{% with p=janela.parcela f=janela.formulario s=janela.simulacao %}
+<div class="cf-modal-layer" role="dialog" aria-modal="true" aria-labelledby="bx-titulo"
+     x-data @keydown.escape.window="window.location.href = $el.dataset.fechar" data-fechar="?{% querystring baixar='' %}">
+<a class="cf-modal-fundo" href="?{% querystring baixar='' %}" aria-label="Fechar" tabindex="-1"></a>
+<article class="follow-up-glosa-card cf-card bx-card--janela cf-modal" id="baixa">
+  <div class="follow-up-glosa-card-header-row">
+    <div class="follow-up-glosa-card-header bx-janela-header">
+      <span class="follow-up-glosa-card-field"><small>AÇÃO</small><strong id="bx-titulo">Registrar baixa</strong></span>
+      <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ p.nm_fornecedor }}">{{ p.nm_fornecedor }}</strong></span>
+      <span class="follow-up-glosa-card-field"><small>NFS-E</small><strong>{{ p.numero_nfse }}</strong></span>
+      <span class="follow-up-glosa-card-field"><small>TÍTULO · PARCELA</small><strong>{{ p.cd_con_pag }} · {{ p.nr_parcela }}ª</strong></span>
+      <span class="follow-up-glosa-card-field"><small>VENCIMENTO</small><strong>{{ p.dt_vencimento|api_date }}</strong></span>
+      <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>SALDO</small><strong>R$ {{ p.saldo|br_currency }}</strong></span>
+    </div>
+    <span class="follow-up-glosa-pdf-slot"><a class="follow-up-glosa-pdf-action cf-fechar" href="?{% querystring baixar='' %}" aria-label="Fechar">Fechar</a></span>
+  </div>
+  <div class="follow-up-glosa-card-body">
+    <div class="follow-up-glosa-card-content">
+      {% if p.bloqueio %}
+      <div class="cf-mensagem cf-mensagem--bloqueio"><strong>Esta parcela não pode ser baixada por aqui.</strong> {{ p.bloqueio }}</div>
+      {% else %}
+      {% if not mv_vinculo.pode_gravar_no_mv %}
+      <div class="cf-mensagem cf-mensagem--atencao">Entre com o seu login MV (canto superior direito) para simular e registrar a baixa.</div>
+      {% endif %}
+
+      <form method="post" class="bx-form">{% csrf_token %}
+        <input type="hidden" name="aba" value="pendentes">
+        <input type="hidden" name="cd_itcon_pag" value="{{ f.cd_itcon_pag }}">
+        {% for k, v in filtros.items %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+
+        <section class="account-group-section">
+          <header class="account-group-header">
+            <span class="account-group-title">Débito no extrato</span>
+            <strong class="account-group-count">{{ janela.linhas|length }} com o valor da parcela</strong>
+          </header>
+          {% if janela.linhas %}
+          <div class="bx-linhas">
+            <label class="form-check"><input class="form-check-input" type="radio" name="extrato_linha_id" value="" {% if not f.extrato_linha_id %}checked{% endif %}> <span class="form-check-label">Não vincular a uma linha de extrato</span></label>
+            {% for l in janela.linhas %}
+            <label class="form-check"><input class="form-check-input" type="radio" name="extrato_linha_id" value="{{ l.id }}" {% if f.extrato_linha_id == l.id|stringformat:'s' %}checked{% endif %}
+                   data-conta="{{ l.cd_con_cor }}" data-data="{{ l.data|slice:':10' }}"
+                   onchange="if (this.checked) { this.form.cd_con_cor.value = this.dataset.conta; this.form.dt_pagamento.value = this.dataset.data; }">
+              <span class="form-check-label">{{ l.data|api_date }} · {{ l.ds_con_cor }} · R$ {{ l.valor|br_currency }} · {{ l.historico|default:'' }}{% if l.documento %} · doc. {{ l.documento }}{% endif %}
+                <span class="cf-sub">{{ l.nome_arquivo }} · {% if l.dias == 0 %}no vencimento{% elif l.dias > 0 %}{{ l.dias }} dia{{ l.dias|pluralize }} depois do vencimento{% else %}{{ l.dias_antes }} dia{{ l.dias_antes|pluralize }} antes do vencimento{% endif %}</span></span>
+            </label>
+            {% endfor %}
+          </div>
+          {% else %}<p class="cf-vazio">Nenhum débito de R$ {{ p.saldo|br_currency }} nos extratos enviados perto do vencimento. A baixa pode ser feita sem a linha do extrato.</p>{% endif %}
+        </section>
+
+        <div class="filter-row bx-campos">
+          <div class="filter-group">
+            <label for="bx-conta">Conta corrente</label>
+            <select id="bx-conta" name="cd_con_cor" class="form-select" required>
+              {% for c in janela.contas %}<option value="{{ c.cd_con_cor }}" {% if f.cd_con_cor == c.cd_con_cor|stringformat:'s' %}selected{% endif %}>{{ c.cd_con_cor }} · {{ c.ds_con_cor }}{% if c.baixas_recentes %} ({{ c.baixas_recentes }} baixas em 90 dias){% endif %}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="bx-data">Data do pagamento</label>
+            <input id="bx-data" class="form-control" type="date" name="dt_pagamento" value="{{ f.dt_pagamento }}" max="{{ hoje|date:'Y-m-d' }}" required>
+          </div>
+          <div class="filter-group">
+            <label for="bx-acrescimo">Acréscimo (juros/multa)</label>
+            <input id="bx-acrescimo" class="form-control" name="vl_acrescimo" value="{{ f.vl_acrescimo }}" inputmode="decimal" placeholder="0,00">
+          </div>
+          <div class="filter-group">
+            <label for="bx-desconto">Desconto</label>
+            <input id="bx-desconto" class="form-control" name="vl_desconto" value="{{ f.vl_desconto }}" inputmode="decimal" placeholder="0,00">
+          </div>
+          <div class="filter-actions">
+            <button class="btn btn-primary" name="acao" value="simular" {% if not mv_vinculo.pode_gravar_no_mv %}disabled{% endif %}>Simular</button>
+          </div>
+        </div>
+
+        {% if s %}
+        {% if s.pendencias %}
+        <div class="cf-mensagem cf-mensagem--bloqueio"><strong>A baixa não pode ser registrada:</strong><ul>{% for x in s.pendencias %}<li>{{ x }}</li>{% endfor %}</ul></div>
+        {% endif %}
+        {% if s.avisos %}
+        <div class="cf-mensagem cf-mensagem--atencao"><strong>Confira:</strong><ul>{% for x in s.avisos %}<li>{{ x }}</li>{% endfor %}</ul></div>
+        {% endif %}
+        {% if s.apta %}
+        <section class="account-group-section">
+          <header class="account-group-header">
+            <span class="account-group-title">O que será gravado no MV (O_PAG · débito em conta)</span>
+            <strong class="account-group-count">R$ {{ s.valores.vl_pago|br_currency }} na conta {{ s.conta.ds_con_cor }} · login {{ s.usuario_mv }}</strong>
+          </header>
+          <div class="bx-gravacoes">
+            {% for t in s.tabelas %}
+            <div class="table-responsive detail-table-wrap account-group-table-wrap">
+              <table class="table align-middle account-table bx-tabela">
+                <thead><tr><th colspan="2">{{ t.tabela }}</th></tr></thead>
+                <tbody>{% for l in t.linhas %}<tr class="item-row"><td class="bx-campo">{{ l.campo }}</td><td class="col-desc">{{ l.valor }}</td></tr>{% endfor %}</tbody>
+              </table>
+            </div>
+            {% endfor %}
+          </div>
+          <ul class="bx-efeitos">{% for e in s.efeitos_no_mv %}<li>{{ e }}</li>{% endfor %}</ul>
+        </section>
+        {% if s.gravacao_habilitada %}
+        <input type="hidden" name="assinatura" value="{{ s.assinatura }}">
+        <div class="follow-up-batch-toolbar cf-desfazer-toolbar">
+          <label class="form-check"><input class="form-check-input" type="checkbox" name="confirmo" value="1" required> <span class="form-check-label">Conferi o pagamento de R$ {{ s.valores.vl_pago|br_currency }} em {{ f.dt_pagamento|api_date }} na conta {{ s.conta.ds_con_cor }}.</span></label>
+          <div>
+            <a class="collapse-action" href="?{% querystring baixar='' %}">Cancelar</a>
+            <button class="btn-acatar cf-botao" type="submit" name="acao" value="registrar">Registrar baixa no MV</button>
+          </div>
+        </div>
+        {% else %}
+        <div class="cf-mensagem cf-mensagem--atencao">A gravação da baixa no MV está desligada no servidor. A simulação mostra o que seria gravado.</div>
+        {% endif %}
+        {% endif %}
+        {% endif %}
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</article>
+</div>
+{% endwith %}
+{% endif %}
+
+<nav class="bx-abas" aria-label="Visões da baixa">
+  {% for valor, rotulo in abas %}<a class="bx-aba {% if aba == valor %}is-active{% endif %}" href="?aba={{ valor }}" {% if aba == valor %}aria-current="page"{% endif %}>{{ rotulo }}</a>{% endfor %}
+</nav>
+
+<section class="panel filter-panel cf-filtros" x-data="{ loading: false }">
+  <form class="remessa-filters" method="get" @submit="loading = true">
+    <input type="hidden" name="aba" value="{{ aba }}">
+    <div class="filter-row">
+      {% if aba == 'pendentes' %}
+      <div class="filter-group">
+        <label for="bx-empresa">Empresa</label>
+        <select id="bx-empresa" name="empresa" class="form-select">
+          <option value="">Todas</option>
+          {% for cd in empresas %}<option value="{{ cd }}" {% if filtros.empresa == cd|stringformat:'s' %}selected{% endif %}>Empresa {{ cd }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="bx-vencimento">Vencimento até</label>
+        <input id="bx-vencimento" class="form-control" type="date" name="vencimento_ate" value="{{ filtros.vencimento_ate }}">
+      </div>
+      {% else %}
+      <div class="filter-group">
+        <label for="bx-desde">Pagas de</label>
+        <input id="bx-desde" class="form-control" type="date" name="desde" value="{{ filtros.desde }}">
+      </div>
+      <div class="filter-group">
+        <label for="bx-ate">até</label>
+        <input id="bx-ate" class="form-control" type="date" name="ate" value="{{ filtros.ate }}">
+      </div>
+      <div class="filter-group">
+        <label for="bx-conta-filtro">Conta corrente</label>
+        <select id="bx-conta-filtro" name="conta" class="form-select">
+          <option value="">Todas</option>
+          {% for cd, nome in contas_filtro %}<option value="{{ cd }}" {% if filtros.conta == cd|stringformat:'s' %}selected{% endif %}>{{ cd }} · {{ nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="bx-origem">Feita no</label>
+        <select id="bx-origem" name="origem" class="form-select">
+          {% for valor, rotulo in origens %}<option value="{{ valor }}" {% if filtros.origem == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="filter-group cf-filtro-busca">
+        <label for="bx-fornecedor">Fornecedor ou CNPJ</label>
+        <input id="bx-fornecedor" class="form-control" name="fornecedor" value="{{ filtros.fornecedor }}" placeholder="Nome ou CNPJ">
+      </div>
+      <div class="filter-group">
+        <label for="bx-documento">Documento ou NFS-e</label>
+        <input id="bx-documento" class="form-control" name="documento" value="{{ filtros.documento }}" placeholder="Número">
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-primary" :disabled="loading">
+          <span x-show="!loading">Filtrar</span>
+          <span x-show="loading" x-cloak>Buscando...</span>
+        </button>
+        <a href="?aba={{ aba }}" class="btn btn-outline-secondary" :class="{ 'disabled': loading }">Limpar</a>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="panel results-summary-panel follow-up-glosa-results cf-resultados">
+  <div class="panel-header">
+    <div class="results-heading">
+      <div>
+        <span class="panel-title">{% if aba == 'pendentes' %}Parcelas pendentes de baixa{% else %}Baixas registradas{% endif %}</span>
+        {% if pagination.total %}<span class="results-subtitle">{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} · {% if aba == 'pendentes' %}títulos importados pelo Receita Certa, ordenados pelo vencimento{% else %}títulos importados pelo Receita Certa, mais recentes primeiro{% endif %}</span>{% endif %}
+      </div>
+    </div>
+    <div class="results-toolbar">
+      <div class="results-totals">
+        {% if aba == 'pendentes' %}
+        <span class="result-total result-total--value"><span>Pendentes · {{ resumo.quantidade|default:0 }}</span><strong>R$ {{ resumo.valor|default:0|br_currency }}</strong></span>
+        <span class="result-total{% if resumo.vencidas %} cf-total--pendencia{% endif %}"><span>Vencidas · {{ resumo.vencidas|default:0 }}</span><strong>R$ {{ resumo.valor_vencido|default:0|br_currency }}</strong></span>
+        <span class="result-total"><span>Só pelo Soul MV</span><strong>{{ resumo.bloqueadas|default:0 }}</strong></span>
+        {% else %}
+        <span class="result-total result-total--treated"><span>Baixas · {{ resumo.quantidade|default:0 }}</span><strong>R$ {{ resumo.valor|default:0|br_currency }}</strong></span>
+        <span class="result-total"><span>Pelo Receita Certa</span><strong>{{ resumo.receita_certa|default:0 }}</strong></span>
+        <span class="result-total"><span>Pelo Soul MV</span><strong>{{ resumo.soul_mv|default:0 }}</strong></span>
+        {% endif %}
+      </div>
+      {% if pagination.total %}
+      <div class="pagination-control">
+        {% if pagination.has_previous %}<a class="page-step" href="{{ pagination.previous_url }}">Anterior</a>{% else %}<span class="page-step page-step--disabled">Anterior</span>{% endif %}
+        <form method="get" class="page-select-form">
+          {% for key, value in pagination.query.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+          <label for="bx-page-select">Página</label>
+          <select id="bx-page-select" name="page" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for option in pagination.page_options %}<option value="{{ option.number }}" {% if option.selected %}selected{% endif %}>{{ option.number }}</option>{% endfor %}
+          </select>
+          <span>de {{ pagination.total_pages }}</span>
+        </form>
+        {% if pagination.has_next %}<a class="page-step" href="{{ pagination.next_url }}">Próxima</a>{% else %}<span class="page-step page-step--disabled">Próxima</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if itens %}
+  <div class="results-list follow-up-glosa-list">
+    {% for item in itens %}
+    {% if aba == 'pendentes' %}
+    <article class="follow-up-glosa-card cf-card bx-card {% if item.bloqueio %}bx-card--bloqueada{% elif item.dias_para_vencer is not None and item.dias_para_vencer < 0 %}bx-card--vencida{% else %}bx-card--aberta{% endif %}">
+      <div class="follow-up-glosa-card-header-row">
+        <div class="follow-up-glosa-card-header bx-card-header">
+          <span class="follow-up-glosa-card-field"><small>VENCIMENTO</small>
+            <strong>{{ item.dt_vencimento|api_date }}{% if item.dias_para_vencer is not None %}{% if item.dias_para_vencer < 0 %} <em class="cf-dias cf-dias--vencido">vencida</em>{% elif item.dias_para_vencer == 0 %} <em class="cf-dias cf-dias--proximo">hoje</em>{% elif item.dias_para_vencer <= 2 %} <em class="cf-dias cf-dias--proximo">{{ item.dias_para_vencer }}d</em>{% endif %}{% endif %}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ item.nm_fornecedor }} · {{ item.prestador_cnpj }}">{{ item.nm_fornecedor }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>NFS-E</small><strong>{{ item.numero_nfse }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>TÍTULO · PARCELA</small><strong>{{ item.cd_con_pag }} · {{ item.nr_parcela }}ª</strong></span>
+          <span class="follow-up-glosa-card-field"><small>SITUAÇÃO</small><strong class="bx-situacao" title="{{ item.bloqueio|default:'' }}">{% if item.bloqueio %}{{ item.bloqueio }}{% else %}Em aberto no MV{% endif %}</strong></span>
+          <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>SALDO</small><strong>R$ {{ item.saldo|br_currency }}</strong></span>
+        </div>
+        <span class="follow-up-glosa-pdf-slot">
+          {% if item.pode_baixar %}<a class="follow-up-glosa-pdf-action bx-baixar" href="?{% querystring baixar=item.cd_itcon_pag %}#baixa">Registrar baixa</a>{% else %}<span class="follow-up-glosa-pdf-action bx-baixar is-disabled" aria-disabled="true">Soul MV</span>{% endif %}
+        </span>
+      </div>
+    </article>
+    {% else %}
+    <article class="follow-up-glosa-card cf-card bx-card bx-card--{{ item.origem }}">
+      <div class="follow-up-glosa-card-header-row">
+        <div class="follow-up-glosa-card-header bx-card-header bx-card-header--registrada">
+          <span class="follow-up-glosa-card-field"><small>PAGAMENTO</small><strong>{{ item.dt_pagamento|api_date }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ item.nm_fornecedor }} · {{ item.prestador_cnpj }}">{{ item.nm_fornecedor }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>NFS-E</small><strong>{{ item.numero_nfse }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>TÍTULO · PARCELA</small><strong title="Venc. {{ item.dt_vencimento|api_date }}">{{ item.cd_con_pag }} · {{ item.nr_parcela }}ª</strong></span>
+          <span class="follow-up-glosa-card-field"><small>CONTA · FORMA</small><strong title="{{ item.ds_pagcon_pag }}">{{ item.ds_con_cor|default:item.cd_con_cor|default:'—' }} · {{ item.forma }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>FEITA NO</small><strong>{% if item.origem == 'receita_certa' %}Receita Certa · {{ item.cd_usuario_mv }}{% else %}Soul MV{% endif %}</strong></span>
+          <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>PAGO</small><strong title="{% if item.vl_acrescimo %}Acréscimo R$ {{ item.vl_acrescimo|br_currency }} {% endif %}{% if item.vl_desconto %}Desconto R$ {{ item.vl_desconto|br_currency }}{% endif %}">R$ {{ item.vl_pago|br_currency }}</strong></span>
+        </div>
+        <span class="follow-up-glosa-pdf-slot"><span class="bx-codigo" title="PAGCON_PAG · MOV_CONCOR">{{ item.cd_pagcon_pag }}</span></span>
+      </div>
+    </article>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="cf-vazio">{% if aba == 'pendentes' %}Nenhuma parcela pendente nesta seleção. As parcelas aparecem aqui quando a NFS-e é importada pela Conferência do financeiro.{% else %}Nenhuma baixa no período. Ajuste as datas ou os filtros.{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -10297,12 +10297,13 @@ CP_CONF_ETAPAS = (
     ("a_importar", "A importar"),
     ("pendencia", "Com pendência"),
     ("importada", "Importadas"),
+    ("paga", "Pagas"),
     ("lancada_mv", "Lançadas pelo MV"),
     ("cancelada", "Canceladas no ISS"),
 )
 CP_CONF_ROTULOS = dict(CP_CONF_ETAPAS)
 CP_CONF_ROTULO_LINHA = {
-    "a_importar": "A importar", "pendencia": "Com pendência", "importada": "Importada",
+    "a_importar": "A importar", "pendencia": "Com pendência", "importada": "Importada", "paga": "Paga",
     "lancada_mv": "Lançada pelo MV", "cancelada": "Cancelada no ISS",
 }
 CP_CONF_CHAVE = re.compile(r"^(\d{14})-([0-9A-Za-z]{1,30})$")

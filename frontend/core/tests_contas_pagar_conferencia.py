@@ -147,6 +147,23 @@ class ConferenciaTests(TestCase):
         self.assertContains(response, 'ORA-02292')
 
 
+    @patch('core.views.api_get')
+    def test_etapa_paga_e_links_para_a_baixa(self, api_get):
+        paga = {**ITENS[1], 'chave': '11222333000181-123', 'prestador_cnpj': '11222333000181', 'prestador': 'CLINICA EXEMPLO LTDA',
+                'numero_nfse': '123', 'etapa': 'paga', 'pode_desfazer': False,
+                'pagamento': {'parcelas': 1, 'quitadas': 1, 'ultimo_pagamento': '2026-12-08'}}
+        importada = {**ITENS[1], 'pagamento': {'parcelas': 1, 'quitadas': 0, 'ultimo_pagamento': None}}
+        resumo = {**PAYLOAD['resumo'], 'paga': {'quantidade': 1, 'valor_liquido': '2708.73'}}
+        api_get.return_value = {**PAYLOAD, 'itens': [importada, paga], 'resumo': resumo}
+        response = self.client.get(URL)
+        self.assertContains(response, 'Pagas · 1')
+        self.assertContains(response, 'Paga: todas as parcelas estão quitadas no MV.')
+        self.assertContains(response, '1 de 1 · último pagamento 08/12/2026')
+        self.assertContains(response, '/financeiro/contas-a-pagar/baixas/?aba=pendentes&documento=93125822', html=False)
+        self.assertContains(response, '/financeiro/contas-a-pagar/baixas/?aba=registradas&documento=123', html=False)
+        self.assertContains(response, '<option value="paga"', html=False)
+
+
 class ConferenciaAcessoTests(TestCase):
     def test_setor_nao_acessa(self):
         session = self.client.session

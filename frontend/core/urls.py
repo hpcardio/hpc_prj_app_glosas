@@ -4,6 +4,7 @@ from . import views, petrobras, openfinance, contas_receber
 from . import supplier_updates
 from . import supplier_payments
 from . import supplier_bulk
+from . import contas_pagar_baixas
 
 urlpatterns = [
     path('financeiro/contas-a-pagar/envios-em-massa/preparar/',supplier_bulk.create,name='supplier_bulk_create'),
@@ -182,6 +183,11 @@ urlpatterns = [
         "financeiro/contas-a-pagar/conferencia/",
         views.contas_pagar_conferencia,
         name="contas_pagar_conferencia",
+    ),
+    path(
+        "financeiro/contas-a-pagar/baixas/",
+        contas_pagar_baixas.contas_pagar_baixas,
+        name="contas_pagar_baixas",
     ),
     path(
         "financeiro/contas-a-pagar/extratos/",
