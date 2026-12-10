@@ -277,6 +277,7 @@
             data-follow-up-expansion-kind="paciente"
             data-follow-up-expansion-key="{{ atendimento.estado_dom_id }}"
             x-data="followUpBatchTreatment('{{ atendimento.estado_dom_id }}')"
+            data-lote-tratamento
             @expand-follow-up-level-3.window="patientOpen = true"
             @collapse-all-follow-up.window="patientOpen = false"
             @follow-up-select-item.stop="toggleSelection($event.detail.formId, $event.detail.checked)"
@@ -635,7 +636,7 @@
                 <div class="glosa-modal" x-show="batchModal" x-cloak @keydown.escape.window="closeBatch()">
                   <div class="glosa-modal-backdrop" @click="closeBatch()"></div>
                   <div class="glosa-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="follow-up-batch-modal-title-{{ card.detalhe_dom_id }}-{{ atendimento.cd_atendimento }}">
-                    <form method="post" class="glosa-modal-form" data-has-registro="false" data-reload-on-success="true" onsubmit="prepareBatchPayload(); return window.handleGlosaSubmit(this, event);">
+                    <form method="post" class="glosa-modal-form" data-has-registro="false" @submit.prevent="prepareBatchPayload(); window.handleGlosaSubmit($el, $event);" @glosa-operacao-ok="concludeBatch()">
                       {% csrf_token %}
                       <input x-ref="batchItemsInput" type="hidden" name="itens_selecionados" :value="JSON.stringify(batchItems)">
                       <input type="hidden" name="sn_glosado" :value="batchModal === 'acatar' ? 'not' : 'true'">
@@ -815,6 +816,7 @@
       selectionError: '',
       batchModal: '',
       batchItems: [],
+      batchFormIds: [],
       selectedDescriptions: [],
       minimumTreatmentDate: '',
       batchTotals: {
@@ -871,6 +873,9 @@
       prepareBatchPayload() {
         const acato = this.batchModal === 'acatar';
         const forms = this.selectedFormElements();
+        // Ids dos formulários na mesma ordem dos itens: o retorno do lote
+        // atualiza cada linha (botões preenchidos, total tratado) sem recarregar.
+        this.batchFormIds = forms.map((form) => form.id);
         this.batchItems = forms.map((form) => {
           const item = Object.fromEntries(new FormData(form).entries());
           delete item.csrfmiddlewaretoken;
@@ -910,6 +915,13 @@
       closeBatch() {
         this.batchModal = '';
         this.batchItems = [];
+      },
+      // Depois do recurso/acato em lote a tela continua onde estava; só a
+      // seleção é limpa para o usuário marcar os próximos itens.
+      concludeBatch() {
+        this.selectedForms = [];
+        this.closeBatch();
+        this.$nextTick(() => this.updateBatchSelection());
       }
     };
   };
