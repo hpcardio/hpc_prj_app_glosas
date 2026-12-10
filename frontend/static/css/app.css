@@ -15757,6 +15757,11 @@ button.follow-up-glosa-chevron:focus-visible {
 .cf-mensagem ul { margin: 4px 0 0; padding-left: 1.1rem; }
 .cf-mensagem--atencao { border: 1px solid #efcf9b; background: #fff8ed; color: #7a4b00; }
 .cf-mensagem--bloqueio { border: 1px solid #ecc5ba; background: #fdf3f0; color: #8a3a24; }
+/* NFS-e do setor: importação desfeita pelo financeiro (aviso com o motivo). */
+.ns-desfeitas { margin: 0 0 12px; border-left: 5px solid #c8372d; }
+.ns-desfeitas a { color: #8a2a20; font-weight: 800; }
+.ns-desfeita-motivo { font-style: italic; }
+.ns-desfeita { margin-bottom: 10px; }
 .cf-acoes { margin: 0; }
 .cf-botao { display: inline-flex; align-items: center; padding: 5px 10px; text-decoration: none; }
 a.collapse-action { text-decoration: none; }

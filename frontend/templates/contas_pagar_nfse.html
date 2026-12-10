@@ -46,6 +46,17 @@
 
 {% if aviso %}<div class="cf-mensagem cf-mensagem--atencao ns-aviso">{{ aviso }}</div>{% endif %}
 
+{% if notificacoes_desfeitas %}
+<section class="cf-mensagem cf-mensagem--bloqueio ns-desfeitas" role="status" aria-labelledby="ns-desfeitas-titulo">
+  <strong id="ns-desfeitas-titulo">O financeiro desfez a importação de {{ notificacoes_desfeitas|length }} nota{{ notificacoes_desfeitas|length|pluralize }} no MV. Confira o motivo e corrija o que for preciso.</strong>
+  <ul>
+    {% for n in notificacoes_desfeitas %}
+    <li><a href="{{ n.url }}">NFS-e {{ n.numero_nfse }}</a> · {{ n.prestador }}{% if n.nm_setor %} · {{ n.nm_setor }}{% endif %} · desfeita por {{ n.desfeita_por|default:'financeiro' }}{% if n.desfeita_em %} em {{ n.desfeita_em|api_datetime }}{% endif %}: <span class="ns-desfeita-motivo">“{{ n.motivo }}”</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <section id="cadastro" class="panel ns-outro-municipio{% if cadastro_pdf %} is-aberta{% endif %}" aria-labelledby="ns-outro-municipio-titulo">
   <div class="ns-outro-municipio__faixa">
     <span class="ns-outro-municipio__icone" aria-hidden="true">
@@ -181,6 +192,12 @@
             {% if item.discriminacao %}<p class="ns-discriminacao">{{ item.discriminacao }}</p>{% endif %}
           </section>
 
+          {% if item.importacao_desfeita %}
+          <div class="cf-mensagem cf-mensagem--bloqueio ns-desfeita">
+            <strong>Importação desfeita pelo financeiro</strong>{% if item.importacao_desfeita.desfeita_por %} · {{ item.importacao_desfeita.desfeita_por }}{% endif %}{% if item.importacao_desfeita.desfeita_em %} · {{ item.importacao_desfeita.desfeita_em|api_datetime }}{% endif %}
+            <div>Motivo: {{ item.importacao_desfeita.motivo }}</div>
+          </div>
+          {% endif %}
           {% if item.situacao == 'cancelada' %}
           <div class="cf-mensagem cf-mensagem--bloqueio">NFS-e cancelada no ISS. Não anexe boleto: peça ao fornecedor a nota que substitui esta.</div>
           {% elif item.situacao == 'lancada' and item.status_nfse and item.status_nfse != 'NORMAL' %}
