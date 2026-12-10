@@ -10087,16 +10087,6 @@ def contas_pagar_nfse_setor(request):
         )
         if item.get("importacao_desfeita"):
             item["importacao_desfeita"]["desfeita_em"] = _cp_nfse_hora_local(item["importacao_desfeita"].get("desfeita_em"))
-    # Importações desfeitas pelo financeiro: aviso ao setor em qualquer filtro,
-    # com o link para abrir a nota na fila em que ela está agora.
-    notificacoes = []
-    for aviso_desfeita in payload.get("notificacoes") or []:
-        situacao_da_nota = "pronta" if aviso_desfeita.get("pronta") else "pendente"
-        notificacoes.append({
-            **aviso_desfeita,
-            "desfeita_em": _cp_nfse_hora_local(aviso_desfeita.get("desfeita_em")),
-            "url": f"{reverse('contas_pagar_nfse_setor')}?{urlencode({'situacao': situacao_da_nota, 'nota': aviso_desfeita.get('chave') or ''})}#nota-{aviso_desfeita.get('chave') or ''}",
-        })
     base_query = {k: v for k, v in filtros.items() if v}
     total = len(itens)
     total_pages = max(ceil(total / CP_NFSE_POR_PAGINA), 1)
@@ -10156,7 +10146,6 @@ def contas_pagar_nfse_setor(request):
             "filtros": filtros,
             "situacoes": situacoes,
             "aviso": payload.get("aviso"),
-            "notificacoes_desfeitas": notificacoes,
             "desde": payload.get("desde"),
             "oficinas": payload.get("oficinas", []),
             "fornecedores": fornecedores,
@@ -10167,6 +10156,7 @@ def contas_pagar_nfse_setor(request):
             "totais": {
                 "prontas": sum(1 for i in itens if i.get("pronta")),
                 "falta_boleto": sum(1 for i in itens if i.get("situacao") == "pendente" and not i.get("boletos")),
+                "devolvidas": sum(1 for i in itens if i.get("devolvida")),
                 "divergencia": sum(1 for i in itens if (i.get("boletos") or {}).get("com_divergencia") and i.get("situacao") == "pendente"),
                 "fora_do_prazo": sum(1 for i in itens if (i.get("boletos") or {}).get("fora_do_prazo")),
             },
