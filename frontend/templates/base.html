@@ -1179,15 +1179,17 @@
 
     window.applyOperationState = function (form, data) {
       const batchResults = data.payload?.itens;
-      const triagemBatchRoot = form.closest('.atd-block');
-      if (Array.isArray(batchResults) && triagemBatchRoot) {
-        const batchState = window.Alpine?.$data(triagemBatchRoot);
+      // Lote da Triagem (.atd-block) ou do Follow-Up ([data-lote-tratamento]).
+      const batchRoot = form.closest('.atd-block, [data-lote-tratamento]');
+      if (Array.isArray(batchResults) && batchRoot) {
+        const batchState = window.Alpine?.$data(batchRoot);
         const batchItems = Array.isArray(batchState?.batchItems)
           ? batchState.batchItems
           : [];
+        const formIds = Array.isArray(batchState?.batchFormIds) ? batchState.batchFormIds : [];
         const tipo = data.payload?.sn_glosado || data.operationType;
         batchResults.forEach((result, index) => {
-          const itemForm = document.getElementById(batchItems[index]?.formId || '');
+          const itemForm = document.getElementById(formIds[index] || batchItems[index]?.formId || '');
           if (!itemForm) return;
           window.applyOperationState(itemForm, {
             ...data,

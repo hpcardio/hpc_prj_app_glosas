@@ -356,11 +356,11 @@ class ContaAtendimentoRegistroTests(TestCase):
         )
         self.assertIn('const batchResults = data.payload?.itens;', base)
         self.assertIn(
-            "const triagemBatchRoot = form.closest('.atd-block');",
+            "const batchRoot = form.closest('.atd-block, [data-lote-tratamento]');",
             base,
         )
         self.assertIn(
-            'Array.isArray(batchResults) && triagemBatchRoot',
+            'Array.isArray(batchResults) && batchRoot',
             base,
         )
         self.assertIn('window.applyOperationState(itemForm, {', base)
