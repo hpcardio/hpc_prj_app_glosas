@@ -15757,10 +15757,7 @@ button.follow-up-glosa-chevron:focus-visible {
 .cf-mensagem ul { margin: 4px 0 0; padding-left: 1.1rem; }
 .cf-mensagem--atencao { border: 1px solid #efcf9b; background: #fff8ed; color: #7a4b00; }
 .cf-mensagem--bloqueio { border: 1px solid #ecc5ba; background: #fdf3f0; color: #8a3a24; }
-/* NFS-e do setor: importação desfeita pelo financeiro (aviso com o motivo). */
-.ns-desfeitas { margin: 0 0 12px; border-left: 5px solid #c8372d; }
-.ns-desfeitas a { color: #8a2a20; font-weight: 800; }
-.ns-desfeita-motivo { font-style: italic; }
+/* NFS-e do setor: importação desfeita pelo financeiro (motivo no card). */
 .ns-desfeita { margin-bottom: 10px; }
 .cf-acoes { margin: 0; }
 .cf-botao { display: inline-flex; align-items: center; padding: 5px 10px; text-decoration: none; }
@@ -15783,6 +15780,16 @@ a.collapse-action { text-decoration: none; }
 .ns-card--pendente .follow-up-glosa-card-header { border-left: 5px solid #c8372d; background: #fdf0ee; }
 .ns-card--pendente .follow-up-glosa-card-header-row { background: #fdf0ee; } /* inclui a área do PDF/BOLETO */
 .ns-card--pronta .follow-up-glosa-card-header { border-left-color: #2f8a5f; }
+/* Devolvida pelo financeiro (importação desfeita): volta para "A lançar" com tom próprio. */
+.ns-card--devolvida { border-color: #cdb8ef; box-shadow: 0 1px 4px rgba(94, 53, 177, 0.14); }
+.ns-card--devolvida .follow-up-glosa-card-header { border-left: 5px solid #6a3fb5; background: #f5f0fd; }
+.ns-card--devolvida .follow-up-glosa-card-header-row { background: #f5f0fd; }
+.ns-card--devolvida .ns-situacao { color: #57309a; }
+.ns-devolvida { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
+.ns-devolvida::before { content: "↩"; font-size: 12px; line-height: 1; }
+.ns-card--devolvida .ns-desfeita { border-color: #cdb8ef; background: #f5f0fd; color: #45267a; }
+.result-total.ns-total--devolvida { background: #f5f0fd; border-color: #cdb8ef; box-shadow: inset 4px 0 0 #6a3fb5; }
+.result-total.ns-total--devolvida strong { color: #57309a; }
 .ns-card--divergencia .follow-up-glosa-card-header { border-left-color: #b24d32; }
 .ns-card--a_classificar .follow-up-glosa-card-header { border-left-color: #d98c2b; }
 .ns-card--lancada .follow-up-glosa-card-header { border-left-color: #8a9ba8; }

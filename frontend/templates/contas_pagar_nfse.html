@@ -46,17 +46,6 @@
 
 {% if aviso %}<div class="cf-mensagem cf-mensagem--atencao ns-aviso">{{ aviso }}</div>{% endif %}
 
-{% if notificacoes_desfeitas %}
-<section class="cf-mensagem cf-mensagem--bloqueio ns-desfeitas" role="status" aria-labelledby="ns-desfeitas-titulo">
-  <strong id="ns-desfeitas-titulo">O financeiro desfez a importação de {{ notificacoes_desfeitas|length }} nota{{ notificacoes_desfeitas|length|pluralize }} no MV. Confira o motivo e corrija o que for preciso.</strong>
-  <ul>
-    {% for n in notificacoes_desfeitas %}
-    <li><a href="{{ n.url }}">NFS-e {{ n.numero_nfse }}</a> · {{ n.prestador }}{% if n.nm_setor %} · {{ n.nm_setor }}{% endif %} · desfeita por {{ n.desfeita_por|default:'financeiro' }}{% if n.desfeita_em %} em {{ n.desfeita_em|api_datetime }}{% endif %}: <span class="ns-desfeita-motivo">“{{ n.motivo }}”</span></li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
-
 <section id="cadastro" class="panel ns-outro-municipio{% if cadastro_pdf %} is-aberta{% endif %}" aria-labelledby="ns-outro-municipio-titulo">
   <div class="ns-outro-municipio__faixa">
     <span class="ns-outro-municipio__icone" aria-hidden="true">
@@ -97,6 +86,7 @@
       <div class="results-totals">
         <span class="result-total"><span>Notas</span><strong>{{ pagination.total }}</strong></span>
         <span class="result-total result-total--value"><span>Valor líquido</span><strong>R$ {{ valor_total|br_currency }}</strong></span>
+        {% if totais.devolvidas %}<span class="result-total ns-total--devolvida"><span>Devolvidas</span><strong>{{ totais.devolvidas }}</strong></span>{% endif %}
         <span class="result-total"><span>Falta boleto</span><strong>{{ totais.falta_boleto }}</strong></span>
         <span class="result-total result-total--treated"><span>Prontas p/ financeiro</span><strong>{{ totais.prontas }}</strong></span>
         <span class="result-total{% if totais.divergencia %} cf-total--pendencia{% endif %}"><span>Com divergência</span><strong>{{ totais.divergencia }}</strong></span>
@@ -136,7 +126,7 @@
     {% for item in itens %}
     {% with aberta=nota_aberta.chave|default:''|stringformat:'s' %}
     <article id="nota-{{ item.chave }}"
-             class="follow-up-glosa-card cf-card ns-card--{% if item.situacao == 'pendente' %}{% if item.pronta %}pronta{% elif item.boletos.com_divergencia %}divergencia{% else %}pendente{% endif %}{% else %}{{ item.situacao }}{% endif %}{% if aberta == item.chave %} is-aberta{% endif %}"
+             class="follow-up-glosa-card cf-card ns-card--{% if item.situacao == 'pendente' %}{% if item.devolvida %}devolvida{% elif item.pronta %}pronta{% elif item.boletos.com_divergencia %}divergencia{% else %}pendente{% endif %}{% else %}{{ item.situacao }}{% endif %}{% if aberta == item.chave %} is-aberta{% endif %}"
              x-data="{ open: {% if aberta == item.chave %}true{% else %}false{% endif %} }"
              {% if aberta == item.chave and not simulacao %}x-init="$nextTick(() => $el.scrollIntoView({ block: 'start' }))"{% endif %}
              @cf-expandir.window="open = true" @cf-colapsar.window="open = false">
@@ -156,6 +146,7 @@
             {% if item.situacao == 'lancada' %}Lançada no MV
             {% elif item.situacao == 'cancelada' %}Cancelada {% if item.origem_nfse == 'nacional' %}no Emissor Nacional{% else %}no ISS{% endif %}
             {% elif item.situacao == 'a_classificar' %}Sem setor
+            {% elif item.devolvida %}<span class="ns-devolvida" title="Importação desfeita pelo financeiro: {{ item.importacao_desfeita.motivo }}">Devolvida pelo financeiro</span>
             {% elif item.pronta %}Pronta para o financeiro
             {% elif item.boletos.com_divergencia %}Boleto com divergência
             {% else %}<span class="ns-falta-boleto">A lançar · falta boleto</span>{% endif %}{% if item.boletos.fora_do_prazo %} <em class="cf-dias cf-dias--proximo" title="Boleto fora do prazo de 3 dias úteis, com justificativa">atraso</em>{% endif %}</strong></span>
@@ -194,8 +185,9 @@
 
           {% if item.importacao_desfeita %}
           <div class="cf-mensagem cf-mensagem--bloqueio ns-desfeita">
-            <strong>Importação desfeita pelo financeiro</strong>{% if item.importacao_desfeita.desfeita_por %} · {{ item.importacao_desfeita.desfeita_por }}{% endif %}{% if item.importacao_desfeita.desfeita_em %} · {{ item.importacao_desfeita.desfeita_em|api_datetime }}{% endif %}
+            <strong>{% if item.devolvida %}Devolvida pelo financeiro: a importação no MV foi desfeita{% else %}Importação desfeita pelo financeiro{% endif %}</strong>{% if item.importacao_desfeita.desfeita_por %} · {{ item.importacao_desfeita.desfeita_por }}{% endif %}{% if item.importacao_desfeita.desfeita_em %} · {{ item.importacao_desfeita.desfeita_em|api_datetime }}{% endif %}
             <div>Motivo: {{ item.importacao_desfeita.motivo }}</div>
+            {% if item.devolvida %}<div>Corrija o que foi apontado e envie o boleto de novo (anexe um boleto ou desfaça o envio e anexe outra vez): a nota volta para o financeiro.</div>{% endif %}
           </div>
           {% endif %}
           {% if item.situacao == 'cancelada' %}
