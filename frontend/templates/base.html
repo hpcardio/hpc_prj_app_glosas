@@ -958,13 +958,14 @@
       });
     };
 
+    // Depois de "Desfazer", limpa só a tratativa (recurso/acato). O cabeçalho
+    // "Processo original" (processo, data da glosa, pagamento e motivo) é a
+    // origem da glosa e não muda: apagá-lo deixava o modal vazio e impedia
+    // registrar de novo o mesmo item no Follow-Up (campos somente leitura) e
+    // obrigava a redigitar na Triagem.
     window.clearGlosaFormFields = function (form) {
       if (!form) return;
       const fieldNames = [
-        'processo_controle_fatura_gab',
-        'data_glosa',
-        'dt_pagamento',
-        'motivo_glosa',
         'processo_recurso',
         'numero_lote',
         'dt_recurso',
