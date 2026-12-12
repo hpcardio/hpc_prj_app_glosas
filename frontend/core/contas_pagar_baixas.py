@@ -1,12 +1,14 @@
 """Contas a Pagar · Lançamento de Serviços · 4. Baixa.
 
 Duas abas:
-- Pendentes de baixa: parcelas em aberto no MV dos títulos importados pelo
-  Receita Certa. "Registrar baixa" abre a janela com conta corrente, data,
+- Pendentes de baixa: todas as parcelas em aberto no Contas a Pagar do MV,
+  lançadas pelo Receita Certa ou direto no MV. "Registrar baixa" abre a janela com conta corrente, data,
   acréscimo e desconto. Se houver débito no extrato, ele é sugerido. A
   simulação mostra o que será gravado e a gravação usa o login MV do operador.
-- Baixas registradas: pesquisa das baixas desses títulos, feitas pelo Receita
+- Baixas registradas: todas as baixas do MV no período, feitas pelo Receita
   Certa ou pelo Soul MV.
+
+A paginação é feita pela API (no Oracle); a tela só pede a página.
 """
 
 import re
@@ -35,8 +37,9 @@ BAIXAS_PATH = f"{CP_NFSE_PATH}/financeiro/baixas"
 POR_PAGINA = 20
 ABAS = (("pendentes", "Pendentes de baixa"), ("registradas", "Baixas registradas"))
 ORIGENS = (("todas", "Todas"), ("receita_certa", "Receita Certa"), ("soul_mv", "Soul MV"))
-FILTROS_PENDENTES = ("empresa", "vencimento_ate", "fornecedor", "documento")
-FILTROS_REGISTRADAS = ("desde", "ate", "fornecedor", "documento", "conta", "origem")
+ORIGENS_PENDENTES = (("todas", "Todos"), ("receita_certa", "Lançados pelo Receita Certa"), ("mv", "Lançados no MV"))
+DIAS_VENCIMENTO_PADRAO = 30
+MAX_PAGINAS_NO_SELETOR = 500
 RE_DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 RE_VALOR = re.compile(r"^\d{1,13}([.,]\d{1,2})?$")
 CAMPOS_PAGAMENTO = ("cd_itcon_pag", "cd_con_cor", "dt_pagamento", "vl_acrescimo", "vl_desconto", "extrato_linha_id")
@@ -65,53 +68,74 @@ def _valor(texto):
         return None
 
 
+def _numero(texto):
+    return texto if (texto or "").isdigit() else ""
+
+
 def _filtros(request, aba):
     fonte = request.POST if request.method == "POST" else request.GET
+    comuns = {
+        "empresa": _numero(fonte.get("empresa")),
+        "fornecedor": (fonte.get("fornecedor") or "").strip()[:120],
+        "documento": (fonte.get("documento") or "").strip()[:60],
+    }
     if aba == "pendentes":
+        origem = fonte.get("origem") or "todas"
+        # Sem o campo na URL (primeira visita ou "Limpar"): vencidas + próximos 30 dias.
+        # Campo enviado vazio: sem limite.
+        if "vencimento_ate" in fonte:
+            vencimento_ate = _data(fonte.get("vencimento_ate")) or "sem"
+        else:
+            vencimento_ate = str(_hoje() + timedelta(days=DIAS_VENCIMENTO_PADRAO))
         return {
-            "empresa": fonte.get("empresa") or "",
-            "vencimento_ate": _data(fonte.get("vencimento_ate")),
-            "fornecedor": (fonte.get("fornecedor") or "").strip()[:120],
-            "documento": (fonte.get("documento") or "").strip()[:60],
+            **comuns,
+            "vencimento_de": _data(fonte.get("vencimento_de")),
+            "vencimento_ate": "" if vencimento_ate == "sem" else vencimento_ate,
+            "origem": origem if origem in dict(ORIGENS_PENDENTES) else "todas",
         }
     origem = fonte.get("origem") or "todas"
     return {
+        **comuns,
         "desde": _data(fonte.get("desde")),
         "ate": _data(fonte.get("ate")),
-        "fornecedor": (fonte.get("fornecedor") or "").strip()[:120],
-        "documento": (fonte.get("documento") or "").strip()[:60],
-        "conta": fonte.get("conta") if (fonte.get("conta") or "").isdigit() else "",
+        "conta": _numero(fonte.get("conta")),
         "origem": origem if origem in dict(ORIGENS) else "todas",
     }
 
 
-def _params_api(aba, filtros):
+def _query(aba, filtros):
+    """Filtros na URL; vencimento_ate vai sempre (vazio = sem limite) para não voltar ao padrão."""
+    query = {"aba": aba, **{k: v for k, v in filtros.items() if v and not (k == "origem" and v == "todas")}}
     if aba == "pendentes":
-        params = {k: filtros[k] for k in ("vencimento_ate", "fornecedor", "documento") if filtros[k]}
-        if filtros["empresa"].isdigit():
-            params["cd_multi_empresa"] = filtros["empresa"]
-        return params
-    params = {k: filtros[k] for k in ("desde", "ate", "fornecedor", "documento") if filtros[k]}
-    if filtros["conta"]:
+        query["vencimento_ate"] = filtros["vencimento_ate"]
+    return query
+
+
+def _params_api(aba, filtros, pagina):
+    chaves = ("vencimento_de", "vencimento_ate") if aba == "pendentes" else ("desde", "ate")
+    params = {k: filtros[k] for k in (*chaves, "fornecedor", "documento") if filtros[k]}
+    if filtros["empresa"]:
+        params["cd_multi_empresa"] = filtros["empresa"]
+    if filtros.get("conta"):
         params["cd_con_cor"] = filtros["conta"]
     if filtros["origem"] != "todas":
         params["origem"] = filtros["origem"]
-    return params
+    return {**params, "pagina": pagina, "por_pagina": POR_PAGINA}
 
 
-def _paginar(request, itens, base_query):
-    total = len(itens)
+def _paginacao(page, total, quantidade_na_pagina, base_query):
     total_pages = max(ceil(total / POR_PAGINA), 1)
-    page = min(as_positive_int(request.GET.get("page"), 1), total_pages)
     offset = (page - 1) * POR_PAGINA
-    pagina = itens[offset:offset + POR_PAGINA]
-    return pagina, {
+    inicio = max(1, min(page - MAX_PAGINAS_NO_SELETOR // 2, total_pages - MAX_PAGINAS_NO_SELETOR + 1))
+    return {
         "page": page, "total_pages": total_pages,
-        "page_options": [{"number": n, "selected": n == page} for n in range(1, total_pages + 1)],
+        "page_options": [{"number": n, "selected": n == page}
+                         for n in range(inicio, min(inicio + MAX_PAGINAS_NO_SELETOR, total_pages + 1))],
         "has_previous": page > 1, "has_next": page < total_pages,
         "previous_url": f"?{urlencode({**base_query, 'page': page - 1})}" if page > 1 else "",
         "next_url": f"?{urlencode({**base_query, 'page': page + 1})}" if page < total_pages else "",
-        "start": offset + 1 if pagina else 0, "end": offset + len(pagina), "total": total, "query": base_query,
+        "start": offset + 1 if quantidade_na_pagina else 0, "end": offset + quantidade_na_pagina, "total": total,
+        "query": base_query,
     }
 
 
@@ -168,7 +192,7 @@ def _janela(request, cd_itcon_pag, formulario=None, simulacao=None):
 
 
 def _retorno(request, aba, filtros, **extra):
-    query = {"aba": aba, **{k: v for k, v in filtros.items() if v and not (k == "origem" and v == "todas")}, **extra}
+    query = {**_query(aba, filtros), **extra}
     return redirect(f"{reverse('contas_pagar_baixas')}?{urlencode(query)}")
 
 
@@ -200,10 +224,11 @@ def contas_pagar_baixas(request):
                 messages.error(request, f"A baixa não foi registrada: {extract_api_error_message(exc)}")
                 return _retorno(request, aba, filtros, baixar=dados["cd_itcon_pag"])
             nfse = resultado.get("nfse") or {}
+            documento = f"NFS-e {nfse['numero_nfse']}" if nfse.get("numero_nfse") else f"parcela {resultado.get('cd_itcon_pag', '')}"
             messages.success(
                 request,
                 f"Baixa registrada no MV por {resultado.get('cd_usuario_mv')}: pagamento {resultado.get('cd_pagcon_pag')} "
-                f"de {_cp_valor_mv('vl_pago', resultado.get('vl_pago'))} (NFS-e {nfse.get('numero_nfse', '')}).",
+                f"de {_cp_valor_mv('vl_pago', resultado.get('vl_pago'))} ({documento}).",
             )
             return _retorno(request, aba, filtros)
         try:
@@ -215,30 +240,36 @@ def contas_pagar_baixas(request):
     elif (request.GET.get("baixar") or "").isdigit():
         janela = _janela(request, int(request.GET["baixar"]))
 
+    page = as_positive_int(request.GET.get("page"), 1)
     payload = {}
     try:
         payload = api_get(BAIXAS_PATH if aba == "registradas" else f"{BAIXAS_PATH}/pendentes",
-                          _params_api(aba, filtros), timeout=CP_NFSE_TIMEOUT)
+                          _params_api(aba, filtros, page), timeout=CP_NFSE_TIMEOUT)
     except ApiError as exc:
         messages.error(request, f"Não foi possível carregar as baixas: {extract_api_error_message(exc)}")
+    resumo = payload.get("resumo") or {}
+    total = int(resumo.get("quantidade") or 0)
+    ultima = max(ceil(total / POR_PAGINA), 1)
+    if page > ultima and total:
+        # Página além do fim (filtro mudou): volta para a última.
+        return redirect(f"{reverse('contas_pagar_baixas')}?{urlencode({**_query(aba, filtros), 'page': ultima})}")
     itens = payload.get("itens") or []
     if aba == "registradas" and not filtros["desde"]:
         filtros["desde"] = str(payload.get("desde") or (_hoje() - timedelta(days=30)))
         filtros["ate"] = filtros["ate"] or str(payload.get("ate") or _hoje())
-    empresas = sorted({i["cd_multi_empresa"] for i in itens if i.get("cd_multi_empresa")})
-    contas = sorted({(i.get("cd_con_cor"), i.get("ds_con_cor")) for i in itens if i.get("cd_con_cor")}, key=lambda c: c[0])
-    base_query = {"aba": aba, **{k: v for k, v in filtros.items() if v and not (k == "origem" and v == "todas")}}
-    pagina, pagination = _paginar(request, itens, base_query)
+    contas = {(i.get("cd_con_cor"), i.get("ds_con_cor")) for i in itens if i.get("cd_con_cor")}
+    if filtros.get("conta") and not any(str(cd) == filtros["conta"] for cd, _ in contas):
+        contas.add((int(filtros["conta"]), ""))
+    pagination = _paginacao(page, total, len(itens), _query(aba, filtros))
     response = render(request, "contas_pagar_baixas.html", {
         "aba": aba,
         "abas": ABAS,
-        "origens": ORIGENS,
+        "origens": ORIGENS if aba == "registradas" else ORIGENS_PENDENTES,
         "filtros": filtros,
-        "resumo": payload.get("resumo") or {},
-        "itens": pagina,
+        "resumo": resumo,
+        "itens": itens,
         "pagination": pagination,
-        "empresas": empresas,
-        "contas_filtro": contas,
+        "contas_filtro": sorted(contas, key=lambda c: c[0]),
         "janela": janela,
         "hoje": _hoje(),
         "mv_vinculo": _mv_vinculo(),
