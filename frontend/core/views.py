@@ -9740,7 +9740,6 @@ CP_NFSE_PERFIS_GESTAO = {"ti", "administrador"}
 CP_NFSE_SITUACOES = (
     ("pendente", "A lançar"),
     ("pronta", "Prontas para o financeiro"),
-    ("a_classificar", "Sem setor"),
     ("lancada", "Já lançadas no MV"),
     ("cancelada", "Canceladas no ISS"),
     ("todas", "Todas"),
@@ -9846,25 +9845,26 @@ def _cp_valor_form(campo, valor):
 
 
 def _cp_nfse_manual_post(request, acao):
-    destino = reverse("contas_pagar_nfse_setor")
+    # Cadastro por PDF tem menu próprio; a nota confirmada abre na "NFS-e do setor".
+    destino = reverse("contas_pagar_nfse_cadastro")
     manual_id = as_int_or_none(request.POST.get("manual_id"))
     if acao == "ler_nfse_pdf":
         arquivo = request.FILES.get("arquivo_nfse")
         if arquivo is None:
             messages.error(request, "Selecione o PDF da NFS-e.")
-            return f"{destino}?cadastrar=1"
+            return destino
         if arquivo.size > 10 * 1024 * 1024:
             messages.error(request, "O PDF da NFS-e deve ter até 10 MB.")
-            return f"{destino}?cadastrar=1"
+            return destino
         try:
             resultado = api_post_files(f"{CP_NFSE_PATH}/recebidas/manual/leitura",
                                        {"arquivo": (arquivo.name, arquivo.read(), "application/pdf")}, {})
         except ApiError as exc:
             messages.error(request, f"Não foi possível ler o PDF: {extract_api_error_message(exc)}")
-            return f"{destino}?cadastrar=1"
+            return destino
         if resultado.get("reconhecido"):
             messages.success(request, "PDF lido. Confira os dados antes de confirmar.")
-        return f"{destino}?conferir={resultado['id']}#cadastro"
+        return f"{destino}?conferir={resultado['id']}"
     if not manual_id:
         messages.error(request, "Cadastro inválido.")
         return destino
@@ -9888,27 +9888,27 @@ def _cp_nfse_manual_post(request, acao):
         request.session[CP_NFSE_MANUAL_FORM_KEY] = {"id": manual_id, "dados": dados}
         for erro in _cp_erros_api(exc):
             messages.error(request, erro)
-        return f"{destino}?conferir={manual_id}#cadastro"
+        return f"{destino}?conferir={manual_id}"
     request.session.pop(CP_NFSE_MANUAL_FORM_KEY, None)
     chave = resultado.get("chave")
     messages.success(request, f"NFS-e {resultado.get('numero_nfse')} cadastrada. Anexe o boleto para enviar ao financeiro.")
-    return f"{destino}?{urlencode({'situacao': 'todas', 'nota': chave})}#nota-{chave}"
+    lista = reverse("contas_pagar_nfse_setor")
+    return f"{lista}?{urlencode({'situacao': 'todas', 'nota': chave})}#nota-{chave}"
 
 
 def _cp_nfse_manual_contexto(request):
-    """Card de cadastro (envio do PDF) ou de conferência do rascunho."""
-    if request.GET.get("cadastrar") == "1":
-        return {"etapa": "envio"}
+    """Etapa do cadastro: envio do PDF ou conferência do rascunho (?conferir=<id>)."""
+    envio = {"etapa": "envio"}
     manual_id = as_int_or_none(request.GET.get("conferir"))
     if not manual_id:
-        return None
+        return envio
     try:
         rascunho = api_get(f"{CP_NFSE_PATH}/recebidas/manual/{manual_id}")
     except ApiError as exc:
         messages.error(request, f"Não foi possível abrir o cadastro: {extract_api_error_message(exc)}")
-        return None
+        return envio
     if rascunho.get("status") != "rascunho":
-        return None
+        return envio
     lidos = rascunho.get("dados") or {}
     salvo = request.session.get(CP_NFSE_MANUAL_FORM_KEY) or {}
     editados = salvo.get("dados") if salvo.get("id") == manual_id else None
@@ -10028,6 +10028,44 @@ def _cp_nfse_fornecedores(itens):
 @require_http_methods(["GET", "POST"])
 def contas_pagar_nfse_setor(request):
     """NFS-e recebidas pelas oficinas do usuário que ainda não foram lançadas no MV."""
+    if request.method == "GET":
+        # Links antigos: o cadastro por PDF e as notas sem setor ganharam menus próprios.
+        if request.GET.get("cadastrar") == "1" or request.GET.get("conferir"):
+            conferir = as_int_or_none(request.GET.get("conferir"))
+            destino = reverse("contas_pagar_nfse_cadastro")
+            return redirect(f"{destino}?conferir={conferir}" if conferir else destino)
+        user = request.session.get("api_user") or {}
+        if request.GET.get("situacao") == "a_classificar" and can_access_screen(user, "contas_pagar_nfse_regras"):
+            return redirect("contas_pagar_nfse_sem_setor")
+    return _cp_nfse_lista(request, sem_setor=False)
+
+
+@require_http_methods(["GET", "POST"])
+def contas_pagar_nfse_sem_setor(request):
+    """NFS-e de fornecedores ainda sem setor definido (para o financeiro classificar)."""
+    return _cp_nfse_lista(request, sem_setor=True)
+
+
+@require_http_methods(["GET", "POST"])
+def contas_pagar_nfse_cadastro(request):
+    """Cadastro de NFS-e de outro município pelo PDF da nota (envio e conferência)."""
+    if request.method == "POST":
+        try:
+            destino = _cp_nfse_manual_post(request, request.POST.get("acao"))
+        except ApiError as exc:
+            destino = None
+            messages.error(request, f"Não foi possível salvar o cadastro: {extract_api_error_message(exc)}")
+        return redirect(destino or reverse("contas_pagar_nfse_cadastro"))
+    response = render(request, "contas_pagar_nfse_cadastro.html", {
+        "cadastro_pdf": _cp_nfse_manual_contexto(request),
+        "mv_vinculo": _mv_vinculo(),
+    })
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def _cp_nfse_lista(request, sem_setor):
+    rota = "contas_pagar_nfse_sem_setor" if sem_setor else "contas_pagar_nfse_setor"
     if request.method == "POST":
         try:
             destino_especifico = _contas_pagar_nfse_setor_post(request)
@@ -10039,16 +10077,18 @@ def contas_pagar_nfse_setor(request):
         if destino_especifico:
             return redirect(destino_especifico)
         retorno = {k: v for k, v in request.POST.items() if k in {"situacao", "cd_setor", "cd_oficina", "desde", "fornecedor", "page", "nota"} and v}
-        destino = reverse("contas_pagar_nfse_setor")
+        destino = reverse(rota)
         return redirect(f"{destino}?{urlencode(retorno)}" if retorno else destino)
 
     user = request.session.get("api_user") or {}
     pode_classificar = can_access_screen(user, "contas_pagar_nfse_regras")
-    situacoes = CP_NFSE_SITUACOES if pode_classificar else tuple(
-        item for item in CP_NFSE_SITUACOES if item[0] != "a_classificar"
-    )
+    if sem_setor and not pode_classificar:
+        return redirect("contas_pagar_nfse_setor")
+    situacoes = CP_NFSE_SITUACOES
     situacao = request.GET.get("situacao") or "pendente"
-    if situacao not in {valor for valor, _ in situacoes}:
+    if sem_setor:
+        situacao = "a_classificar"
+    elif situacao not in {valor for valor, _ in situacoes}:
         situacao = "pendente"
     # O setor é o do MV (OFICINA.CD_SETOR -> SETOR); cd_oficina segue aceito para links antigos.
     filtros = {
@@ -10117,12 +10157,12 @@ def contas_pagar_nfse_setor(request):
             # A nota saiu do filtro (ex.: importada no MV ou enviada ao financeiro):
             # volta para a lista do filtro, sem o card dela.
             retorno = {k: v for k, v in request.GET.items() if k not in {"nota", "simular", "page"} and v}
-            destino = reverse("contas_pagar_nfse_setor")
+            destino = reverse(rota)
             return redirect(f"{destino}?{urlencode(retorno)}" if retorno else destino)
         pagina_da_nota = chaves.index(chave) // CP_NFSE_POR_PAGINA + 1
         if pagina_da_nota != page:
             retorno = {k: v for k, v in request.GET.items() if k != "page" and v}
-            return redirect(f"{reverse('contas_pagar_nfse_setor')}?{urlencode({**retorno, 'page': pagina_da_nota})}#nota-{chave}")
+            return redirect(f"{reverse(rota)}?{urlencode({**retorno, 'page': pagina_da_nota})}#nota-{chave}")
     if re.fullmatch(r"\d{14}-[0-9A-Za-z]{1,30}", chave):
         cnpj, numero = chave.split("-", 1)
         try:
@@ -10145,6 +10185,8 @@ def contas_pagar_nfse_setor(request):
         {
             "filtros": filtros,
             "situacoes": situacoes,
+            "sem_setor": sem_setor,
+            "rota": rota,
             "aviso": payload.get("aviso"),
             "desde": payload.get("desde"),
             "oficinas": payload.get("oficinas", []),
@@ -10162,7 +10204,6 @@ def contas_pagar_nfse_setor(request):
             },
             "pode_classificar": pode_classificar,
             "nota_aberta": nota_aberta,
-            "cadastro_pdf": _cp_nfse_manual_contexto(request),
             "nota_aberta_na_pagina": bool(nota_aberta) and any(i.get("chave") == nota_aberta.get("chave") for i in itens_pagina),
             "simulacao": simulacao,
             # Passo a passo técnico da importação (INSERT/UPDATE e função do MV): só TI.

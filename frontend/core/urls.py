@@ -177,6 +177,16 @@ urlpatterns = [
         views.contas_pagar_nfse_setor,
         name="contas_pagar_nfse_setor",
     ),
+    path(
+        "financeiro/contas-a-pagar/nfse-sem-setor/",
+        views.contas_pagar_nfse_sem_setor,
+        name="contas_pagar_nfse_sem_setor",
+    ),
+    path(
+        "financeiro/contas-a-pagar/nfse-de-outro-municipio/",
+        views.contas_pagar_nfse_cadastro,
+        name="contas_pagar_nfse_cadastro",
+    ),
     path("mv/login/", views.mv_login_iniciar, name="mv_login_iniciar"),
     path("mv/login/retorno/", views.mv_login_retorno, name="mv_login_retorno"),
     path(

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load core_extras %}
 {% block breadcrumb_label %}Financeiro · Contas a Pagar · Lançamento de Serviços{% endblock %}
-{% block page_title %}NFS-e do setor{% endblock %}
+{% block page_title %}{% if sem_setor %}NFS-e sem setor{% else %}NFS-e do setor{% endif %}{% endblock %}
 {% block content_class %}follow-up-compact{% endblock %}
 {% block topbar_acoes %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endblock %}
 {% block content %}
@@ -9,6 +9,7 @@
 <section class="panel filter-panel cf-filtros" x-data="{ loading: false }">
   <form class="remessa-filters" method="get" @submit="loading = true">
     <div class="filter-row">
+      {% if not sem_setor %}
       <div class="filter-group">
         <label for="ns-situacao">Situação</label>
         <select id="ns-situacao" name="situacao" class="form-select">
@@ -22,6 +23,7 @@
           {% for grupo in oficinas %}{% if grupo.cd_setor %}<option value="{{ grupo.cd_setor }}" {% if grupo.cd_setor|stringformat:'s' == filtros.cd_setor %}selected{% endif %} title="{{ grupo.oficinas|join:', ' }}">{{ grupo.nm_setor }}{% if grupo.empresa %} · {{ grupo.empresa }}{% endif %} ({{ grupo.quantidade }} · R$ {{ grupo.valor|br_currency }})</option>{% endif %}{% endfor %}
         </select>
       </div>
+      {% endif %}
       <div class="filter-group ns-filtro-fornecedor">
         <label for="ns-fornecedor">Fornecedor</label>
         <select id="ns-fornecedor" name="fornecedor" class="form-select">
@@ -38,7 +40,7 @@
           <span x-show="!loading">Filtrar</span>
           <span x-show="loading" x-cloak>Buscando...</span>
         </button>
-        <a href="{% url 'contas_pagar_nfse_setor' %}" class="btn btn-outline-secondary" :class="{ 'disabled': loading }">Limpar</a>
+        <a href="{% url rota %}" class="btn btn-outline-secondary" :class="{ 'disabled': loading }">Limpar</a>
       </div>
     </div>
   </form>
@@ -46,34 +48,12 @@
 
 {% if aviso %}<div class="cf-mensagem cf-mensagem--atencao ns-aviso">{{ aviso }}</div>{% endif %}
 
-<section id="cadastro" class="panel ns-outro-municipio{% if cadastro_pdf %} is-aberta{% endif %}" aria-labelledby="ns-outro-municipio-titulo">
-  <div class="ns-outro-municipio__faixa">
-    <span class="ns-outro-municipio__icone" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><path d="M12 12v6"></path><path d="M9 15h6"></path></svg>
-    </span>
-    <div class="ns-outro-municipio__texto">
-      <h2 id="ns-outro-municipio-titulo">Cadastro de NFS-e de outro município</h2>
-      <p>As notas do Emissor Nacional (e as que só estão no ISS Fortaleza) chegam sozinhas. As de outros municípios entram pelo PDF da nota: o Receita Certa lê os dados e você confere antes de a nota entrar na fila.</p>
-    </div>
-    {% if cadastro_pdf %}
-    <div class="ns-outro-municipio__etapa">
-      <span><small>Etapa</small><strong>{% if cadastro_pdf.etapa == 'envio' %}1 de 2 · Enviar o PDF{% else %}2 de 2 · Conferir os dados{% endif %}</strong></span>
-      <span><small>{% if cadastro_pdf.etapa == 'envio' %}Formato{% else %}Arquivo{% endif %}</small><strong>{% if cadastro_pdf.etapa == 'envio' %}PDF da NFS-e (DANFSe do padrão nacional){% else %}{{ cadastro_pdf.nome_arquivo }}{% if cadastro_pdf.municipio_emissor %} · {{ cadastro_pdf.municipio_emissor }}{% endif %}{% endif %}</strong></span>
-    </div>
-    <a class="btn btn-outline-secondary btn-sm ns-outro-municipio__acao" href="{% url 'contas_pagar_nfse_setor' %}">Fechar</a>
-    {% else %}
-    <a class="btn btn-primary ns-outro-municipio__acao" href="{% url 'contas_pagar_nfse_setor' %}?cadastrar=1#cadastro">Cadastrar NFS-e</a>
-    {% endif %}
-  </div>
-  {% if cadastro_pdf %}<div class="ns-outro-municipio__corpo">{% include "partials/contas_pagar_nfse_cadastro_pdf.html" %}</div>{% endif %}
-</section>
-
 <section class="panel results-summary-panel follow-up-glosa-results cf-resultados">
   <div class="panel-header">
     <div class="results-heading">
       <div>
-        <span class="panel-title">NFS-e recebidas</span>
-        <span class="results-subtitle">{% if pagination.total %}{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} nota{{ pagination.total|pluralize }} · {% endif %}emitidas desde {% if desde %}{{ desde|api_date }}{% endif %} (ISS Fortaleza automático; outros municípios por PDF) · cada nota aparece para o setor do fornecedor</span>
+        <span class="panel-title">{% if sem_setor %}NFS-e de fornecedores sem setor{% else %}NFS-e recebidas{% endif %}</span>
+        <span class="results-subtitle">{% if pagination.total %}{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} nota{{ pagination.total|pluralize }} · {% endif %}emitidas desde {% if desde %}{{ desde|api_date }}{% endif %} (ISS Fortaleza automático; outros municípios por PDF) · {% if sem_setor %}defina o setor do fornecedor em "Setores dos fornecedores" para a nota ir ao setor{% else %}cada nota aparece para o setor do fornecedor{% endif %}</span>
       </div>
       <div class="collapse-actions cf-cabecalho-acoes">
         {% if itens %}
@@ -86,10 +66,12 @@
       <div class="results-totals">
         <span class="result-total"><span>Notas</span><strong>{{ pagination.total }}</strong></span>
         <span class="result-total result-total--value"><span>Valor líquido</span><strong>R$ {{ valor_total|br_currency }}</strong></span>
+        {% if not sem_setor %}
         {% if totais.devolvidas %}<span class="result-total ns-total--devolvida"><span>Devolvidas</span><strong>{{ totais.devolvidas }}</strong></span>{% endif %}
         <span class="result-total"><span>Falta boleto</span><strong>{{ totais.falta_boleto }}</strong></span>
         <span class="result-total result-total--treated"><span>Prontas p/ financeiro</span><strong>{{ totais.prontas }}</strong></span>
         <span class="result-total{% if totais.divergencia %} cf-total--pendencia{% endif %}"><span>Com divergência</span><strong>{{ totais.divergencia }}</strong></span>
+        {% endif %}
       </div>
       {% if pagination.total %}
       <div class="pagination-control">

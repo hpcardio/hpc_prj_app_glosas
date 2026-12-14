@@ -80,7 +80,7 @@ class BaixasTests(TestCase):
         self.assertContains(response, 'CLINICA EXEMPLO LTDA')
         self.assertContains(response, 'Registrar baixa')
         self.assertContains(response, 'Em lote de pagamento 31')
-        self.assertContains(response, '4. Baixa')
+        self.assertContains(response, '6. Baixa')
         self.assertContains(response, 'vencida')
 
     @patch('core.contas_pagar_baixas.api_get')

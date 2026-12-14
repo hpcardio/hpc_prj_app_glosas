@@ -204,6 +204,8 @@ ROUTE_PERMISSIONS = {
     "contas_pagar_acompanhamento": "contas_pagar_acompanhamento",
     "contas_pagar_gestao": "contas_pagar_gestao",
     "contas_pagar_nfse_setor": ("contas_pagar_nfse_setor", "contas_pagar_nfse_regras"),
+    "contas_pagar_nfse_cadastro": ("contas_pagar_nfse_setor", "contas_pagar_nfse_regras"),
+    "contas_pagar_nfse_sem_setor": "contas_pagar_nfse_regras",
     "contas_pagar_nfse_regras": "contas_pagar_nfse_regras",
     "contas_pagar_conferencia": "contas_pagar_nfse_regras",
     "contas_pagar_baixas": "contas_pagar_nfse_regras",

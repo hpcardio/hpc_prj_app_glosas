@@ -604,7 +604,7 @@ class NfseMenuTests(TestCase):
         html = self.client.get('/financeiro/contas-a-pagar/nfse-do-setor/').content.decode()
 
         self.assertIn('1. NFS-e do setor', html)
-        self.assertNotIn('2. Setores dos fornecedores', html)
+        self.assertNotIn('4. Setores dos fornecedores', html)
         # Lançamento de Serviços fica dentro de Contas a Pagar; o setor vê só ele lá dentro.
         self.assertIn('title="Contas a Pagar"', html)
         self.assertIn('Lançamento de Serviços', html)
@@ -618,7 +618,7 @@ class NfseMenuTests(TestCase):
         html = self.client.get('/financeiro/contas-a-pagar/nfse-do-setor/').content.decode()
 
         self.assertIn('1. NFS-e do setor', html)
-        self.assertIn('2. Setores dos fornecedores', html)
+        self.assertIn('4. Setores dos fornecedores', html)
         self.assertIn('/financeiro/contas-a-pagar/setores-dos-fornecedores/', html)
 
     @patch('core.views.get_cached_api_payload', return_value={'fornecedores': [], 'resumo': {}, 'historico': [], 'opcoes_classificacao': []})
@@ -631,7 +631,7 @@ class NfseMenuTests(TestCase):
 
         self.assertNotIn('Lançamento de Serviços', html)
         self.assertNotIn('1. NFS-e do setor', html)
-        self.assertNotIn('2. Setores dos fornecedores', html)
+        self.assertNotIn('4. Setores dos fornecedores', html)
 
 
 SIMULACAO = {
