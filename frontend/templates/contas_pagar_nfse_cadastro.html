@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load core_extras %}
+{% block breadcrumb_label %}Financeiro · Contas a Pagar · Lançamento de Serviços{% endblock %}
+{% block page_title %}Cadastro de NFS-e de outro município{% endblock %}
+{% block content_class %}follow-up-compact{% endblock %}
+{% block topbar_acoes %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endblock %}
+{% block content %}
+
+<section id="cadastro" class="panel ns-outro-municipio is-aberta" aria-labelledby="ns-outro-municipio-titulo">
+  <div class="ns-outro-municipio__faixa">
+    <span class="ns-outro-municipio__icone" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><path d="M12 12v6"></path><path d="M9 15h6"></path></svg>
+    </span>
+    <div class="ns-outro-municipio__texto">
+      <h2 id="ns-outro-municipio-titulo">NFS-e de outro município</h2>
+      <p>As notas do Emissor Nacional (e as que só estão no ISS Fortaleza) chegam sozinhas na "NFS-e do setor". As de outros municípios entram pelo PDF da nota: o Receita Certa lê os dados e você confere antes de a nota entrar na fila.</p>
+    </div>
+    <div class="ns-outro-municipio__etapa">
+      <span><small>Etapa</small><strong>{% if cadastro_pdf.etapa == 'envio' %}1 de 2 · Enviar o PDF{% else %}2 de 2 · Conferir os dados{% endif %}</strong></span>
+      <span><small>{% if cadastro_pdf.etapa == 'envio' %}Formato{% else %}Arquivo{% endif %}</small><strong>{% if cadastro_pdf.etapa == 'envio' %}PDF da NFS-e (DANFSe do padrão nacional){% else %}{{ cadastro_pdf.nome_arquivo }}{% if cadastro_pdf.municipio_emissor %} · {{ cadastro_pdf.municipio_emissor }}{% endif %}{% endif %}</strong></span>
+    </div>
+  </div>
+  <div class="ns-outro-municipio__corpo">{% include "partials/contas_pagar_nfse_cadastro_pdf.html" %}</div>
+</section>
+{% endblock %}
