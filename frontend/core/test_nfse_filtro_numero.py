@@ -58,3 +58,12 @@ class NfseFiltroNumeroTests(TestCase):
         response = self.client.post(LISTA, {'acao': 'x', 'situacao': 'pendente', 'numero': '4457'})
 
         self.assertIn('numero=4457', response['Location'])
+
+
+class NfseOrdemFiltrosTests(NfseFiltroNumeroTests):
+    @patch('core.views.api_get', return_value=PAYLOAD)
+    def test_ordem_dos_filtros(self, _):
+        html = self.client.get(LISTA).content.decode()
+        ids = ['ns-situacao', 'ns-desde', 'ns-numero', 'ns-fornecedor', 'ns-setor']
+        posicoes = [html.index(f'id="{i}"') for i in ids]
+        self.assertEqual(posicoes, sorted(posicoes))

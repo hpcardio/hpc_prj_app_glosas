@@ -16,6 +16,23 @@
           {% for valor, rotulo in situacoes %}<option value="{{ valor }}" {% if filtros.situacao == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
         </select>
       </div>
+      {% endif %}
+      <div class="filter-group">
+        <label for="ns-desde">Emitidas desde</label>
+        <input id="ns-desde" class="form-control" type="date" name="desde" value="{{ filtros.desde }}">
+      </div>
+      <div class="filter-group filter-group--sm ns-filtro-numero">
+        <label for="ns-numero">Número da NFS-e</label>
+        <input id="ns-numero" class="form-control" type="search" name="numero" value="{{ filtros.numero }}" inputmode="numeric" maxlength="20" placeholder="Ex.: 4457" autocomplete="off">
+      </div>
+      <div class="filter-group ns-filtro-fornecedor">
+        <label for="ns-fornecedor">Fornecedor</label>
+        <select id="ns-fornecedor" name="fornecedor" class="form-select">
+          <option value="">Todos os fornecedores</option>
+          {% for f in fornecedores %}<option value="{{ f.cnpj }}" {% if f.cnpj == filtros.fornecedor %}selected{% endif %}>{{ f.nome }} ({{ f.quantidade }} · R$ {{ f.valor|br_currency }})</option>{% endfor %}
+        </select>
+      </div>
+      {% if not sem_setor %}
       <div class="filter-group ns-filtro-setor">
         <label for="ns-setor">Setor</label>
         <select id="ns-setor" name="cd_setor" class="form-select">
@@ -24,21 +41,6 @@
         </select>
       </div>
       {% endif %}
-      <div class="filter-group ns-filtro-fornecedor">
-        <label for="ns-fornecedor">Fornecedor</label>
-        <select id="ns-fornecedor" name="fornecedor" class="form-select">
-          <option value="">Todos os fornecedores</option>
-          {% for f in fornecedores %}<option value="{{ f.cnpj }}" {% if f.cnpj == filtros.fornecedor %}selected{% endif %}>{{ f.nome }} ({{ f.quantidade }} · R$ {{ f.valor|br_currency }})</option>{% endfor %}
-        </select>
-      </div>
-      <div class="filter-group filter-group--sm ns-filtro-numero">
-        <label for="ns-numero">Número da NFS-e</label>
-        <input id="ns-numero" class="form-control" type="search" name="numero" value="{{ filtros.numero }}" inputmode="numeric" maxlength="20" placeholder="Ex.: 4457" autocomplete="off">
-      </div>
-      <div class="filter-group">
-        <label for="ns-desde">Emitidas desde</label>
-        <input id="ns-desde" class="form-control" type="date" name="desde" value="{{ filtros.desde }}">
-      </div>
       <div class="filter-actions">
         <button class="btn btn-primary" :disabled="loading">
           <span x-show="!loading">Filtrar</span>
