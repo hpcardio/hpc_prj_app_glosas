@@ -57,6 +57,8 @@ class PayablesExportTests(TestCase):
         self.assertEqual(api_get.call_args.kwargs["params"],
                          {**filters, "exportar": "true", "incluir_pagos": "true",
                           "excluir_provisoes_oc": "true"})
+        # A exportação completa passa de 60 s com o MV carregado.
+        self.assertEqual(api_get.call_args.kwargs["timeout"], 90)
 
     def test_literal_text_statuses_and_missing_dates(self):
         supplier = existing_tests.ContasPagarTests.payload()["fornecedores"][0]
