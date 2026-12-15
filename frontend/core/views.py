@@ -10064,6 +10064,12 @@ def contas_pagar_nfse_cadastro(request):
     return response
 
 
+def _cp_nfse_numero(valor):
+    """Número da NFS-e para comparar: só dígitos, sem zeros à esquerda ("0000123" == "123")."""
+    digitos = re.sub(r"\D", "", str(valor or ""))
+    return digitos.lstrip("0") or ("0" if digitos else "")
+
+
 def _cp_nfse_lista(request, sem_setor):
     rota = "contas_pagar_nfse_sem_setor" if sem_setor else "contas_pagar_nfse_setor"
     if request.method == "POST":
@@ -10076,7 +10082,7 @@ def _cp_nfse_lista(request, sem_setor):
             messages.error(request, f"Não foi possível salvar {alvo}: {extract_api_error_message(exc)}")
         if destino_especifico:
             return redirect(destino_especifico)
-        retorno = {k: v for k, v in request.POST.items() if k in {"situacao", "cd_setor", "cd_oficina", "desde", "fornecedor", "page", "nota"} and v}
+        retorno = {k: v for k, v in request.POST.items() if k in {"situacao", "cd_setor", "cd_oficina", "desde", "fornecedor", "numero", "page", "nota"} and v}
         destino = reverse(rota)
         return redirect(f"{destino}?{urlencode(retorno)}" if retorno else destino)
 
@@ -10098,12 +10104,14 @@ def _cp_nfse_lista(request, sem_setor):
         "desde": request.GET.get("desde") or "",
         # Filtro só da tela: a API devolve todas as notas e a lista é filtrada aqui.
         "fornecedor": re.sub(r"\D", "", request.GET.get("fornecedor") or ""),
+        # Número da NFS-e (só dígitos, sem zeros à esquerda): também só da tela.
+        "numero": _cp_nfse_numero(request.GET.get("numero")),
     }
     payload = {}
     try:
         payload = api_get(
             f"{CP_NFSE_PATH}/recebidas",
-            {k: v for k, v in filtros.items() if k != "fornecedor"},
+            {k: v for k, v in filtros.items() if k not in {"fornecedor", "numero"}},
             timeout=CP_NFSE_TIMEOUT,
         )
     except ApiError as exc:
@@ -10115,6 +10123,11 @@ def _cp_nfse_lista(request, sem_setor):
         filtros["fornecedor"] = ""
     if filtros["fornecedor"]:
         itens = [i for i in itens if _cp_nfse_cnpj_fornecedor(i) == filtros["fornecedor"]]
+    if filtros["numero"]:
+        itens = [i for i in itens if _cp_nfse_numero(i.get("numero_nfse")) == filtros["numero"]]
+        if not itens and situacao != "todas" and not sem_setor:
+            messages.info(request, f"Nenhuma NFS-e nº {filtros['numero']} nesta situação. "
+                                   "Para procurar em todas, escolha a situação \"Todas\".")
     gestor = user.get("perfil") in CP_NFSE_PERFIS_GESTAO or pode_classificar
     for item in itens:
         item["status_nfse_consultado_em"] = _cp_nfse_hora_local(item.get("status_nfse_consultado_em"))
