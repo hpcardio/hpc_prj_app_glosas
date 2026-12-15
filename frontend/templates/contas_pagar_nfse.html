@@ -53,7 +53,7 @@
     <div class="results-heading">
       <div>
         <span class="panel-title">{% if sem_setor %}NFS-e de fornecedores sem setor{% else %}NFS-e recebidas{% endif %}</span>
-        <span class="results-subtitle">{% if pagination.total %}{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} nota{{ pagination.total|pluralize }} · {% endif %}emitidas desde {% if desde %}{{ desde|api_date }}{% endif %} (ISS Fortaleza automático; outros municípios por PDF) · {% if sem_setor %}defina o setor do fornecedor em "Setores dos fornecedores" para a nota ir ao setor{% else %}cada nota aparece para o setor do fornecedor{% endif %}</span>
+        <span class="results-subtitle">{% if pagination.total %}{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} nota{{ pagination.total|pluralize }}{% endif %}{% if sem_setor %}{% if pagination.total %} · {% endif %}emitidas desde {% if desde %}{{ desde|api_date }}{% endif %} (ISS Fortaleza automático; outros municípios por PDF) · defina o setor do fornecedor em "Setores dos fornecedores" para a nota ir ao setor{% endif %}</span>
       </div>
       <div class="collapse-actions cf-cabecalho-acoes">
         {% if itens %}
