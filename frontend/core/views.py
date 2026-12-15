@@ -9468,7 +9468,9 @@ def _contas_pagar(request, modo):
             result = api_get(
                 CONTAS_PAGAR_PATH,
                 params={**filtros, "exportar": "true", **params_operacao},
-                timeout=60,
+                # Quase 100 mil títulos: a API leva de 38 a 64 s. O restante
+                # até os 120 s do gunicorn/nginx é para montar a planilha.
+                timeout=90,
             )
             if int(result.get("total_pages") or 1) != 1:
                 raise ApiError("A API de exporta??o precisa ser atualizada.")
