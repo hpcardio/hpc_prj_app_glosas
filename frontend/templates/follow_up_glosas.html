@@ -199,10 +199,10 @@
             {% if processo_card.possui_recurso %}
             <a
               class="follow-up-glosa-pdf-action"
-              href="{% url 'follow_up_glosas_recurso_pdf' %}?processo_original={{ processo_card.processo.numero_processo|urlencode }}"
+              href="{% url 'follow_up_glosas_recurso_pdf' %}?processo_original={{ processo_card.processo.numero_processo|urlencode }}{% if filtros_pdf %}&amp;{{ filtros_pdf }}{% endif %}"
               target="_blank"
               rel="noopener"
-              title="Gerar PDF consolidado do recurso"
+              title="{% if filtros_pdf %}Gerar PDF do recurso somente com os itens filtrados na tela{% else %}Gerar PDF consolidado do recurso{% endif %}"
               aria-label="Gerar PDF dos recursos do processo {{ processo_card.processo.numero_processo }}"
             >PDF</a>
             {% endif %}

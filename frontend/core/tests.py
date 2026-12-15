@@ -3198,6 +3198,54 @@ class FollowUpGlosasTests(TestCase):
 
     @patch('core.views.get_cached_api_payload')
     @patch('core.views.api_get')
+    def test_pdf_do_recurso_leva_os_filtros_da_tela(
+        self,
+        api_get,
+        get_cached_api_payload,
+    ):
+        api_get.return_value = self._api_payload()
+        get_cached_api_payload.return_value = {'itens': []}
+
+        response = self.client.get(
+            '/follow-up-glosas/',
+            {'numero_protocolo': '6913698', 'paciente': 'José & Ana'},
+        )
+
+        self.assertContains(
+            response,
+            '?processo_original=CONC-12&amp;numero_protocolo=6913698'
+            '&amp;paciente=Jos%C3%A9+%26+Ana"',
+        )
+        self.assertContains(response, 'somente com os itens filtrados')
+
+    @patch('core.views.api_get_stream')
+    def test_proxy_do_pdf_repassa_os_filtros(self, api_get_stream):
+        upstream = Mock()
+        upstream.headers = {}
+        upstream.iter_content.return_value = [b'%PDF']
+        api_get_stream.return_value = upstream
+
+        self.client.get(
+            '/follow-up-glosas/recurso-pdf/',
+            {
+                'processo_original': 'CONC-12',
+                'numero_protocolo': '6913698',
+                'paciente': ' ',
+                'outro': 'x',
+            },
+        )
+
+        self.assertEqual(
+            api_get_stream.call_args.args[1],
+            {
+                'numero_protocolo': '6913698',
+                'processo_original': 'CONC-12',
+                'download': 'false',
+            },
+        )
+
+    @patch('core.views.get_cached_api_payload')
+    @patch('core.views.api_get')
     def test_card_sem_recurso_nao_exibe_acao_de_pdf(
         self,
         api_get,

@@ -112,6 +112,13 @@ FOLLOW_UP_DETAIL_FILTER_KEYS = (
     "cd_atendimento",
     "tipo_atendimento",
 )
+# Filtros da tela que reduzem o conteúdo do processo: o PDF do recurso
+# recebe os mesmos, para trazer só o que está sendo exibido.
+FOLLOW_UP_PDF_FILTER_KEYS = (
+    "cd_remessa",
+    "numero_protocolo",
+    *FOLLOW_UP_DETAIL_FILTER_KEYS,
+)
 FOLLOW_UP_RECURSO_PDF_PATH = f"{FOLLOW_UP_GLOSAS_PATH}/recurso.pdf"
 FOLLOW_UP_RECURSO_PDF_TIMEOUT = 120
 TRIAGEM_RECURSO_PDF_PATH = "/app_glosas/glosas/recurso.pdf"
@@ -7231,6 +7238,11 @@ def follow_up_glosas(request):
             "cards": cards,
             "processos": processos,
             "filtros": filtros,
+            "filtros_pdf": urlencode({
+                key: filtros[key]
+                for key in FOLLOW_UP_PDF_FILTER_KEYS
+                if filtros[key]
+            }),
             "filtros_detalhe_query": urlencode(
                 {
                     key: filtros[key]
@@ -7260,10 +7272,16 @@ def follow_up_glosas_recurso_pdf(request):
             status=400,
             content_type="text/plain; charset=utf-8",
         )
+    filtros = {
+        key: value
+        for key in FOLLOW_UP_PDF_FILTER_KEYS
+        if (value := (request.GET.get(key) or "").strip())
+    }
     try:
         upstream = api_get_stream(
             FOLLOW_UP_RECURSO_PDF_PATH,
             {
+                **filtros,
                 "processo_original": processo_original,
                 "download": "false",
             },
