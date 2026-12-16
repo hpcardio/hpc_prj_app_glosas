@@ -94,7 +94,7 @@
     <div class="results-heading">
       <div>
         <span class="panel-title">Remessas{% if filtros.etapa %} · {% for card in funil %}{% if card.ativo %}{{ card.rotulo|lower }}{% endif %}{% endfor %}{% endif %}</span>
-        {% if pagination.total %}<span class="results-subtitle">{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} remessas{% if not filtros.ordenar_por or filtros.ordenar_por == 'parado' %} · as paradas há mais tempo primeiro{% endif %}</span>{% endif %}
+        {% if pagination.total %}<span class="results-subtitle">{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} remessas{% if filtros.ordenar_por == 'parado' %} · as paradas há mais tempo primeiro{% elif not filtros.ordenar_por or filtros.ordenar_por == 'competencia' %} · as competências mais recentes primeiro{% endif %}</span>{% endif %}
         {% if tem_estimativa %}<span class="cr-legenda-estimado">Impostos e líquido <i>pontilhados</i> são estimados pela alíquota das NFs do convênio, até a NF ser vinculada.</span>{% endif %}
       </div>
       <div class="collapse-actions">

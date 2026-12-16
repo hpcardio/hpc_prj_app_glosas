@@ -36,9 +36,10 @@ ETAPAS_FUNIL = (
     ("recebido", "Recebidas", "Pagas pelo convênio e com o crédito do extrato vinculado."),
 )
 SITUACOES_RECEBIDAS = {"recebido", "recebido_sem_conciliacao"}
+# A primeira é a ordem da tela quando nada foi escolhido.
 ORDENACOES = (
-    ("parado", "Mais tempo parado"),
     ("competencia", "Competência mais recente"),
+    ("parado", "Mais tempo parado"),
     ("valor", "Maior valor"),
 )
 ORIGENS = {
@@ -336,6 +337,8 @@ def fluxo(request):
     except ValueError:
         page = 1
     params = {k: v for k, v in filtros.items() if v and k != "a_confirmar"}
+    # O padrão da API é "parado": a ordem da tela vai sempre explícita.
+    params.setdefault("ordenar_por", ORDENACOES[0][0])
     if filtros["convenio"] and not filtros["convenio"].isdigit():
         params.pop("convenio")
     if filtros["a_confirmar"]:
