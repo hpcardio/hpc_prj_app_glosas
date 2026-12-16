@@ -304,6 +304,35 @@ class PayablesExportMvPaymentsTests(SimpleTestCase):
         self.assertEqual(sheet[cell("Valor Título", 4)].value, 650000)
         self.assertEqual(sheet.auto_filter.ref.split(":")[1][-1], "4")
 
+    def test_each_payment_has_its_own_settlement_process(self):
+        supplier = existing_tests.ContasPagarTests.payload()["fornecedores"][0]
+        title = supplier["titulos"][0]
+        title.update(
+            codigo_processo=15, processo="Contas a Pagar de Diversos",
+            pagamentos_mv=[
+                {"data": "2026-12-01", "valor": "937.50",
+                 "codigo_processo": 28, "processo": "Débito C/C"},
+                {"data": "2026-12-02", "valor": "62.50",
+                 "codigo_processo": 31, "processo": "Desconto Total no Valor Devido"},
+                {"data": "2026-12-03", "valor": "1.00"},  # API anterior
+            ],
+        )
+        unpaid = deepcopy(title)
+        unpaid.update(codigo_parcela=2, pagamentos_mv=[])
+        supplier["titulos"].append(unpaid)
+        workbook = load_workbook(BytesIO(build_payables_workbook([supplier])))
+        expected = ["28 - Débito C/C", "31 - Desconto Total no Valor Devido", None]
+        sheet = workbook["Contas vencidas"]
+        self.assertEqual(
+            [sheet[cell("Processo da Baixa", row)].value for row in range(2, 6)],
+            [*expected, None],
+        )
+        # O processo do título continua na coluna própria.
+        self.assertEqual(sheet[cell("Processo", 2)].value, "15 - Contas a Pagar de Diversos")
+        payments = workbook["Pagamentos MV"]
+        column = PAYMENT_HEADERS.index("Processo da Baixa") + 1
+        self.assertEqual([payments.cell(row, column).value for row in range(2, 5)], expected)
+
     def test_title_has_mv_process_and_ledger_account(self):
         supplier = existing_tests.ContasPagarTests.payload()["fornecedores"][0]
         title = supplier["titulos"][0]
