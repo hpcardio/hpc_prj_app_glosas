@@ -58,6 +58,9 @@ COLUMNS = (
         c["payment"]["data"] if c["payment"] else t.get("data_pagamento_mv"))),
     ("Valor Pago", MONEY, 18, lambda s, t, c: _money(
         c["payment"]["valor"] if c["payment"] else t.get("valor_honrado_oracle"))),
+    # Processo com que o pagamento foi baixado (PAGCON_PAG.CD_PROCESSO), o
+    # mesmo filtro de "Pagamentos Realizados" do MV. O do título é "Processo".
+    ("Processo da Baixa", None, 34, lambda s, t, c: _payment_process(c["payment"])),
     # Empresa do título no MV (CON_PAG.CD_MULTI_EMPRESA).
     ("Empresa", None, 34, lambda s, t, c: t.get("empresa") or ""),
     # Processo (CON_PAG.CD_PROCESSO) e conta contábil (CON_PAG.CD_REDUZIDO)
@@ -124,6 +127,11 @@ def _code_description(code, description):
     return " - ".join(str(v) for v in (code, description) if v not in (None, ""))
 
 
+def _payment_process(payment):
+    payment = payment or {}
+    return _code_description(payment.get("codigo_processo"), payment.get("processo"))
+
+
 def _optional_money(value):
     return None if value in (None, "") else _money(value)
 
@@ -143,6 +151,7 @@ PAYMENT_COLUMNS = (
     ("Valor Título", MONEY, 18, lambda s, t, p: _money(t.get("valor_total"))),
     ("Data do Pagamento", DATE, 14, lambda s, t, p: _date(p.get("data"))),
     ("Valor Pago", MONEY, 18, lambda s, t, p: _money(p.get("valor"))),
+    ("Processo da Baixa", None, 34, lambda s, t, p: _payment_process(p)),
     ("Descrição da Conta", None, 60, lambda s, t, p: t.get("descricao_conta") or ""),
 )
 PAYMENT_HEADERS = tuple(column[0] for column in PAYMENT_COLUMNS)
