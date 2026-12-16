@@ -151,6 +151,23 @@ class FluxoTests(TestCase):
         self.assertNotContains(response, "as paradas há mais tempo primeiro")
 
     @patch("core.contas_receber.api_get")
+    def test_nota_da_planilha_fora_do_spu_fica_a_conferir(self, api_get):
+        dados = payload()
+        item = next(i for i in dados["itens"] if i.get("protocolo"))
+        item["nfse"] = None
+        item["etapas"] = [dict(etapa) for etapa in item["etapas"]]
+        item["protocolo"]["nfse_planilha"] = {"numero": "987654", "origem": "planilha"}
+        api_get.return_value = dados
+
+        response = self.client.get(URL)
+
+        self.assertContains(response, "NFS NA PLANILHA")
+        self.assertContains(response, "987654")
+        self.assertContains(response, "fora do SPU")
+        etapa = next(e for e in item["etapas"] if e["chave"] == "nfse")
+        self.assertEqual(etapa["detalhe"], "Planilha: NF 987654 a conferir")
+
+    @patch("core.contas_receber.api_get")
     def test_mais_tempo_parado_continua_disponivel(self, api_get):
         api_get.return_value = payload()
 

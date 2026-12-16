@@ -209,7 +209,11 @@ def _enriquecer(item):
             else f"Planilha: Nº {item['protocolo_planilha']['numero']} a conferir"
             if item.get("protocolo_planilha") else "Sem protocolo"
         ),
-        "nfse": f"NF {nfse['numero']}" if nfse else "Sem NFS",
+        "nfse": (
+            f"NF {nfse['numero']}" if nfse
+            else f"Planilha: NF {protocolo['nfse_planilha']['numero']} a conferir"
+            if protocolo and protocolo.get("nfse_planilha") else "Sem NFS"
+        ),
         "recebimento": (
             "Recebido no extrato" if item.get("recebimentos") else "Sem recebimento"
         ),
