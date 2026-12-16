@@ -445,6 +445,51 @@ class OrigemNupProcessoTests(TestCase):
         self.assertNotContains(response, "Desvincular a NFS 30496")
 
 
+class IpmPeloSpuTests(TestCase):
+    """Empenho, NFS e comprovante do IPM lidos no SPU (dados fictícios)."""
+
+    def setUp(self):
+        FluxoTests.setUp(self)
+
+    def _item(self, **protocolo):
+        dados = payload()
+        item = dados["itens"][0]
+        item["convenio"] = "IPM"
+        item["protocolo"].update({"numero": "P000001/2030", "criterio": "spu", "empenho": {
+            "numero": "1234", "exercicio": 2030, "data": "2030-11-13", "valor": "1000.50"}, "comprovante": None,
+            **protocolo})
+        return dados, item
+
+    @patch("core.contas_receber.api_get")
+    def test_empenho_sem_nota(self, api_get):
+        dados, item = self._item()
+        item["nota_portal"] = None
+        api_get.return_value = dados
+        html = self.client.get(URL).content.decode()
+        self.assertIn("NOTA DE EMPENHO", html)
+        self.assertIn("1234 · 13/11/2030", html)
+        self.assertIn("R$ 1.000,50", html)
+        self.assertIn("Processo do SPU em que o relatório da remessa foi anexado", html)
+        self.assertNotIn("PAGAMENTO DO CONVÊNIO", html)
+
+    @patch("core.contas_receber.api_get")
+    def test_pago_mostra_o_comprovante_e_a_nota_nao_se_desvincula(self, api_get):
+        dados, item = self._item(comprovante={
+            "data_pagamento": "2030-11-17", "ordem_bancaria": "7654321", "valor": "1000.50", "valor_liquido": "958.48"})
+        item["nfse"] = {"numero": "55501", "prestador_cnpj": "00000000000191", "data_emissao": "2030-11-14",
+                        "valor": "1000.50", "valor_liquido": "958.48", "origem": "empenho"}
+        item["nota_portal"] = {"situacao": "paga", "nf_a_enviar": False, "origem": "spu", "valor": None, "nup": None,
+                               "pago_desde": "2030-11-17"}
+        item["situacao_fluxo"] = "recebido_sem_conciliacao"
+        api_get.return_value = dados
+        html = self.client.get(URL).content.decode()
+        self.assertIn("17/11/2030 · OB 7654321", html)
+        self.assertIn("R$ 958,48", html)
+        self.assertIn("NF do empenho do processo (SPU)", html)
+        self.assertNotIn("Desvincular a NFS 55501", html)
+        self.assertNotIn("NOTAS FISCAIS NO PORTAL", html)
+
+
 class ExplicacaoRetencaoTests(TestCase):
     def test_title_mostra_os_impostos_da_configuracao(self):
         from core.contas_receber import valores_do_card
