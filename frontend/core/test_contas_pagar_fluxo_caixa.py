@@ -1,0 +1,134 @@
+"""Tela Contas a Pagar · Fluxo de Caixa, com dados fictícios."""
+
+import csv
+import io
+from pathlib import Path
+from unittest.mock import patch
+
+from django.conf import settings
+from django.test import SimpleTestCase, TestCase
+
+from core.access import RESTRICTED_KEYS, ROUTE_PERMISSIONS, SCREEN_KEYS, allowed_screen_keys
+from core.services import ApiError
+
+URL = "/financeiro/contas-a-pagar/fluxo-de-caixa/"
+API = "/app_glosas/financeiro/contas-a-pagar/fluxo-de-caixa"
+API_GET = "core.contas_pagar_fluxo_caixa.api_get"
+
+
+def _evento(**extra):
+    return {
+        "id": "CP-1", "empresa_nome": "ALFA", "nome": "FORNECEDOR TESTE", "documento": "123", "titulo": 10,
+        "parcela": 1, "data": "2026-12-20", "vencimento": "2026-12-20", "fase": "projetado", "natureza": "Operação",
+        "direcao": "saida", "valor": 123405, "recorrente": True, "acordo": False, "interno": False,
+        "estimado": False, "criterio": "Classificação do MV", "origem": "Contas a pagar · MV", **extra,
+    }
+
+
+class FluxoCaixaTests(TestCase):
+    def _entrar(self, telas=("fluxo_caixa",), perfil="usuario"):
+        session = self.client.session
+        session["api_access_token"] = "token"
+        session["api_user"] = {"id": 4, "nome": "Financeiro", "perfil": perfil, "telas_permitidas": list(telas)}
+        session.save()
+
+    def setUp(self):
+        self._entrar()
+
+    def test_pagina_abre_sem_consultar_a_api(self):
+        with patch(API_GET) as api_get:
+            response = self.client.get(URL)
+        self.assertEqual(response.status_code, 200)
+        api_get.assert_not_called()
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertContains(response, 'id="fluxo-caixa"')
+        self.assertContains(response, f'data-url-dados="{URL}dados/"')
+
+    def test_item_no_menu_contas_a_pagar(self):
+        html = self.client.get(URL).content.decode()
+        self.assertIn('<span class="nav-label">Contas a Pagar</span>', html)
+        self.assertIn('<span class="nav-label">6. Fluxo de Caixa</span>', html)
+        self.assertNotIn("1. Operação", html)
+
+    def test_link_do_extrato_so_para_quem_tem_acesso(self):
+        self.assertNotContains(self.client.get(URL), "data-url-extrato=")
+        self._entrar(("fluxo_caixa", "contas_pagar_nfse_regras"))
+        self.assertContains(self.client.get(URL), "data-url-extrato=")
+
+    def test_tela_restrita_ate_ser_liberada(self):
+        self.assertIn("fluxo_caixa", SCREEN_KEYS)
+        self.assertIn("fluxo_caixa", RESTRICTED_KEYS)
+        self.assertNotIn("fluxo_caixa", allowed_screen_keys({"telas_permitidas": None}))
+        self._entrar(("contas_pagar_operacao",))
+        for rota in ("", "dados/", "matriz/", "lancamentos/", "lancamentos/exportar/", "lancamentos/CP-1/"):
+            with self.subTest(rota=rota), patch(API_GET) as api_get:
+                response = self.client.get(URL + rota)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn("acesso_negado=1", response["Location"])
+                api_get.assert_not_called()
+        self.assertNotContains(self.client.get("/acesso-negado/", follow=True), "6. Fluxo de Caixa", status_code=403)
+
+    def test_todas_as_rotas_exigem_a_permissao(self):
+        rotas = [r for r in ROUTE_PERMISSIONS if r.startswith("contas_pagar_fluxo_caixa")]
+        self.assertEqual(len(rotas), 6)
+        self.assertEqual({ROUTE_PERMISSIONS[r] for r in rotas}, {"fluxo_caixa"})
+
+    def test_dados_repassam_so_os_filtros_conhecidos(self):
+        with patch(API_GET, return_value={"indicadores": {"saldo_inicial": None}}) as api_get:
+            response = self.client.get(f"{URL}dados/", {"empresa": "0", "horizonte": "30", "estimativas": "true", "x": "1"})
+        self.assertEqual(api_get.call_args.args, (API, {"empresa": "0", "horizonte": "30", "estimativas": "true"}))
+        self.assertIsNone(response.json()["indicadores"]["saldo_inicial"])
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_matriz_lancamentos_e_detalhe(self):
+        with patch(API_GET, return_value={}) as api_get:
+            self.client.get(f"{URL}matriz/", {"caminhos": '[["saida"]]'})
+            self.assertEqual(api_get.call_args.args, (f"{API}/matriz", {"caminhos": '[["saida"]]'}))
+            self.client.get(f"{URL}lancamentos/", {"fase": "aberto", "q": "alfa", "page": "2"})
+            self.assertEqual(api_get.call_args.args, (f"{API}/lancamentos", {"fase": "aberto", "q": "alfa", "page": "2"}))
+            self.client.get(f"{URL}lancamentos/CP-1/")
+            self.assertEqual(api_get.call_args.args[0], f"{API}/lancamentos/CP-1")
+
+    def test_erro_da_api_chega_legivel(self):
+        with patch(API_GET, side_effect=ApiError('{"detail": "O MV não respondeu."}', 503)):
+            response = self.client.get(f"{URL}dados/")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["erro"], "O MV não respondeu.")
+
+    def test_queda_da_api_nao_expoe_endereco_interno(self):
+        with patch(API_GET, side_effect=ApiError("tempo limite excedido em http://interno:8000/x")):
+            response = self.client.get(f"{URL}dados/")
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("interno", response.json()["erro"])
+
+    def test_login_vencido_leva_ao_login_e_volta_para_a_tela(self):
+        with patch(API_GET, side_effect=ApiError("{}", 401)), patch(
+            "core.contas_pagar_fluxo_caixa.token_api_recusado", return_value=True,
+        ):
+            response = self.client.get(f"{URL}dados/", headers={"referer": f"http://testserver{URL}?aba=saldos"})
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("/login/?next=%2Ffinanceiro%2Fcontas-a-pagar%2Ffluxo-de-caixa%2F%3Faba%3Dsaldos", response.json()["login"])
+        self.assertNotIn("api_access_token", self.client.session)
+
+    def test_csv_neutraliza_formula_e_usa_virgula(self):
+        itens = [_evento(), _evento(id="CP-2", nome="=HYPERLINK(1)", documento=" +55", direcao="entrada", valor=5)]
+        with patch(API_GET, return_value={"itens": itens}) as api_get:
+            response = self.client.get(f"{URL}lancamentos/exportar/", {"natureza": "Operação", "page": "3"})
+        self.assertEqual(api_get.call_args.args[1], {"natureza": "Operação", "exportar": "true"})
+        self.assertIn("attachment", response["Content-Disposition"])
+        linhas = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
+        self.assertEqual(len(linhas), 3)
+        self.assertEqual(linhas[1][6:12], ["20/12/2026", "20/12/2026", "Projetado", "Operação", "Saída", "1234,05"])
+        self.assertEqual(linhas[2][2:4], ["'=HYPERLINK(1)", "' +55"])
+        self.assertEqual(linhas[2][11], "0,05")
+
+    def test_erro_na_exportacao(self):
+        with patch(API_GET, side_effect=ApiError("{}", 503)):
+            self.assertEqual(self.client.get(f"{URL}lancamentos/exportar/").status_code, 503)
+
+
+class FluxoCaixaScriptTests(SimpleTestCase):
+    def test_textos_do_mv_nunca_entram_como_html(self):
+        script = Path(settings.BASE_DIR, "static/js/fluxo-caixa.js").read_text()
+        for proibido in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
+            self.assertNotIn(proibido, script)

@@ -96,6 +96,11 @@ SCREEN_GROUPS = (
                 "route_name": "contas_pagar_nfse_regras",
             },
             {
+                "key": "fluxo_caixa",
+                "label": "Contas a Pagar · Fluxo de Caixa",
+                "route_name": "contas_pagar_fluxo_caixa",
+            },
+            {
                 "key": "contas_receber_fluxo",
                 "label": "Contas a Receber · Fluxo do recebimento",
                 "route_name": "contas_receber_fluxo",
@@ -144,7 +149,7 @@ SCREEN_GROUPS = (
     },
 )
 
-RESTRICTED_KEYS = {'spu_automacao', 'contas_pagar_nfse_setor', 'contas_pagar_nfse_regras', 'contas_receber_fluxo'}
+RESTRICTED_KEYS = {'spu_automacao', 'contas_pagar_nfse_setor', 'contas_pagar_nfse_regras', 'contas_receber_fluxo', 'fluxo_caixa'}
 SCREEN_GROUPS = SCREEN_GROUPS + ({'label': 'Automação', 'screens': (
     {'key': 'spu_automacao', 'label': 'Desktop SPU', 'route_name': 'spu_recaptcha_viewer'},
 )},)
@@ -210,6 +215,12 @@ ROUTE_PERMISSIONS = {
     "contas_pagar_conferencia": "contas_pagar_nfse_regras",
     "contas_pagar_baixas": "contas_pagar_nfse_regras",
     "contas_pagar_extratos": "contas_pagar_nfse_regras",
+    "contas_pagar_fluxo_caixa": "fluxo_caixa",
+    "contas_pagar_fluxo_caixa_dados": "fluxo_caixa",
+    "contas_pagar_fluxo_caixa_matriz": "fluxo_caixa",
+    "contas_pagar_fluxo_caixa_lancamentos": "fluxo_caixa",
+    "contas_pagar_fluxo_caixa_exportar": "fluxo_caixa",
+    "contas_pagar_fluxo_caixa_lancamento": "fluxo_caixa",
     "contas_receber_fluxo": "contas_receber_fluxo",
     "contas_receber_nfse_pdf": "contas_receber_fluxo",
     "contas_pagar_extrato_arquivo": "contas_pagar_nfse_regras",

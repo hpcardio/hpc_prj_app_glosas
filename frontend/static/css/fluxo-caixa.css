@@ -1,0 +1,100 @@
+/* Contas a Pagar · Fluxo de Caixa */
+.content.fx-content{overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
+.fx-page{flex:0 0 auto;width:100%;min-width:0;padding:0 4px 20px 0;color:var(--ink);font-size:13px}
+.fx-page [hidden]{display:none!important}
+.fx-page h2{font-size:15px;font-weight:700;margin:0}
+.fx-page p{margin:0}
+.fx-page[aria-busy=true] .fx-vista{opacity:.55;transition:opacity .2s .15s}
+.fx-filtros.panel{display:grid;grid-template-columns:1.6fr 1fr 1fr auto auto;gap:12px;align-items:end;padding:12px;margin-bottom:10px}
+.fx-filtros label{font-size:12px;font-weight:600;color:var(--muted);min-width:0}
+.fx-filtros .form-select{margin-top:4px;min-height:40px}
+.fx-filtros .btn{min-height:40px}
+.fx-posicao{padding:0 8px;white-space:nowrap}
+.fx-posicao span{display:block;font-size:12px;color:var(--muted)}
+.fx-abas{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow-x:auto}
+.fx-abas button{border:0;border-bottom:2px solid transparent;background:none;padding:8px 0;color:var(--muted);font-weight:600;white-space:nowrap}
+.fx-abas button[aria-selected=true]{color:var(--primary);border-color:var(--primary)}
+.fx-contador{background:#fdf0d8;color:#85580f;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:3px}
+.fx-estado,.fx-aviso,.fx-erro{padding:9px 12px;border:1px solid #cfe2e9;background:#f1f8fa;border-radius:8px;color:#2d5c72;margin-bottom:12px!important}
+.fx-erro{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff4f2;border-color:#efb8b2;color:#a3281d}
+.fx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.fx-kpi{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:14px;text-align:left;color:inherit;min-width:0}
+button.fx-kpi:hover,.fx-atalho:hover{border-color:var(--primary)}
+.fx-kpi span,.fx-kpi small{display:block;font-size:12px;color:var(--muted)}
+.fx-kpi strong{display:block;font-size:22px;margin:4px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fx-kpi--final{background:#eef6f9;border-color:#cfe2e9}
+.fx-page .fx-negativo{color:#a3281d}
+.fx-page .fx-positivo{color:#19735f}
+.fx-painel.panel{padding:0;margin-bottom:12px;overflow:hidden}
+.fx-painel-topo{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 16px;flex-wrap:wrap}
+.fx-painel-topo p{font-size:12px;color:var(--muted);margin-top:2px}
+.fx-legenda,.fx-acoes{display:flex;gap:16px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.fx-legenda span{display:flex;align-items:center;gap:6px}
+.fx-legenda i{width:10px;height:10px;border-radius:2px}
+.fx-cor-entrada{background:#4b9c8f}.fx-cor-saida{background:#d0a77d}
+.fx-legenda .fx-cor-saldo{height:3px;width:15px;background:#1f6f86}
+.fx-grafico{padding:0 14px 8px;overflow-x:auto}
+.fx-grafico svg{display:block;width:100%;min-width:900px;height:auto}
+.fx-grafico text{font-size:11px;fill:#5d707c}
+.fx-link{border:0;background:none;padding:4px 0;color:var(--primary);font-weight:600;font-size:13px}
+.fx-link:hover{text-decoration:underline}
+.fx-chave{display:flex;align-items:center;gap:8px;padding:0 16px 13px;cursor:pointer}
+.fx-chave input{width:16px;height:16px;accent-color:var(--primary)}
+.fx-chave small{color:var(--muted)}
+.fx-rolagem{overflow:auto;max-height:70vh}
+.fx-page table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+.fx-page th{position:sticky;top:0;z-index:2;background:#f3f7f9;color:#4c616d;font-size:12px;font-weight:600;padding:9px 12px;border-block:1px solid var(--line);white-space:nowrap}
+.fx-page th small{display:block;font-weight:400}
+.fx-page td{padding:8px 12px;border-bottom:1px solid #edf1f4;vertical-align:middle}
+.fx-page .fx-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fx-sub{display:block;font-size:11.5px;color:var(--muted)}
+#fx-matriz th:first-child,#fx-matriz td:first-child{position:sticky;left:0;z-index:1;background:#fff;width:330px;min-width:330px;max-width:330px;border-right:1px solid var(--line)}
+#fx-matriz th:first-child{z-index:3;background:#f3f7f9;text-align:left}
+#fx-matriz .fx-raiz td,#fx-matriz .fx-raiz td:first-child{background:#eef6f9;font-weight:700}
+#fx-matriz .fx-liquido td,#fx-matriz .fx-liquido td:first-child{background:#f7fafb;font-weight:600}
+#fx-matriz .fx-saldo td,#fx-matriz .fx-saldo td:first-child{background:#e4f0f5;font-weight:700}
+#fx-matriz .fx-passado{color:#61737e}
+#fx-matriz .fx-total-col{font-weight:600}
+.fx-no{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:0 0 0 calc(var(--nivel)*14px);color:inherit;font-weight:inherit}
+.fx-no:hover span:nth-child(2){text-decoration:underline}
+.fx-no span:nth-child(2){overflow-wrap:anywhere}
+.fx-expande{flex:0 0 18px;height:18px;display:grid;place-items:center;border:1px solid #bcd5df;border-radius:4px;color:var(--primary);line-height:1}
+.fx-folha .fx-expande{border-color:transparent}
+.fx-no .fx-qtd{margin-left:auto;font-size:11px;font-weight:400;color:var(--muted)}
+.fx-selos{display:flex;gap:4px;flex-wrap:wrap;padding-left:calc(var(--nivel,0)*14px + 26px);margin-top:3px}
+td>.fx-selos{padding-left:0}
+#fx-matriz td>.fx-selos{padding-left:82px}
+.fx-selo{font-size:11px;padding:1px 7px;border-radius:999px;background:#edf1f5;color:#4d5f6b;white-space:nowrap}
+.fx-selo--ok{background:#e3f3ef;color:#17614f}.fx-selo--atencao{background:#fdf0d8;color:#85580f}.fx-selo--estimativa{background:#efebfa;color:#5f4a8f}
+.fx-nota{padding:10px 16px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+.fx-atalhos,.fx-pendencias{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fx-atalho.panel{text-align:left;padding:14px;margin:0;color:inherit}
+.fx-atalho small,.fx-atalho span{display:block;color:var(--muted);font-size:12px}
+.fx-atalho strong{font-size:18px}
+.fx-lanc-filtros{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;padding:0 16px 13px}
+.fx-paginas{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.fx-paginas span{margin-right:auto;color:var(--muted)}
+.fx-vazio{text-align:center;color:var(--muted);padding:32px!important}
+.fx-total{text-align:right}.fx-total small{display:block;color:var(--muted)}.fx-total strong{font-size:18px}
+.fx-pendencia.panel{padding:16px;margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+.fx-pendencia h3{font-size:14px;font-weight:700;margin:0}
+.fx-pendencia p{color:#4d5f6b;line-height:1.5}
+.fx-dialogo{border:1px solid var(--line);border-radius:10px;padding:0;width:min(680px,calc(100vw - 24px));color:var(--ink);box-shadow:0 20px 60px rgba(19,45,69,.3)}
+.fx-dialogo::backdrop{background:rgba(22,42,60,.45)}
+.fx-dialogo header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+#fx-dialogo-corpo{padding:18px;max-height:70vh;overflow:auto;line-height:1.55}
+#fx-dialogo-corpo p{margin-bottom:10px}
+#fx-dialogo-corpo dl{display:grid;grid-template-columns:170px 1fr;gap:8px 12px;margin:0}
+#fx-dialogo-corpo dt{font-weight:500;color:var(--muted)}#fx-dialogo-corpo dd{margin:0;overflow-wrap:anywhere}
+.fx-page :is(button,a,input,select,.fx-rolagem):focus-visible{outline:2px solid #2f8aa5;outline-offset:2px}
+@media(max-width:1100px){.fx-filtros.panel{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fx-filtros label:first-child{grid-column:1/-1}.fx-kpis,.fx-lanc-filtros{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){
+  .fx-filtros.panel,.fx-kpis,.fx-lanc-filtros{grid-template-columns:minmax(0,1fr)}.fx-posicao{padding:0}
+  .fx-kpi{padding:11px 13px}.fx-kpi strong{font-size:19px}
+  .fx-acoes{gap:4px 16px}.fx-chave{flex-wrap:wrap;align-items:flex-start}
+  .fx-atalhos,.fx-pendencias{grid-template-columns:1fr}
+  .fx-abas{gap:16px}
+  #fx-matriz th:first-child,#fx-matriz td:first-child{width:190px;min-width:190px;max-width:190px}
+  .fx-no{padding-left:calc(var(--nivel)*6px)}.fx-no .fx-qtd{display:none}#fx-matriz td>.fx-selos{padding-left:26px}
+  #fx-dialogo-corpo dl{grid-template-columns:1fr;gap:2px}#fx-dialogo-corpo dd{margin-bottom:8px}
+}
