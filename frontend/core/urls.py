@@ -5,6 +5,7 @@ from . import supplier_updates
 from . import supplier_payments
 from . import supplier_bulk
 from . import contas_pagar_baixas
+from . import contas_pagar_fluxo_caixa
 
 urlpatterns = [
     path('financeiro/contas-a-pagar/envios-em-massa/preparar/',supplier_bulk.create,name='supplier_bulk_create'),
@@ -198,6 +199,36 @@ urlpatterns = [
         "financeiro/contas-a-pagar/baixas/",
         contas_pagar_baixas.contas_pagar_baixas,
         name="contas_pagar_baixas",
+    ),
+    path(
+        "financeiro/contas-a-pagar/fluxo-de-caixa/",
+        contas_pagar_fluxo_caixa.pagina,
+        name="contas_pagar_fluxo_caixa",
+    ),
+    path(
+        "financeiro/contas-a-pagar/fluxo-de-caixa/dados/",
+        contas_pagar_fluxo_caixa.dados,
+        name="contas_pagar_fluxo_caixa_dados",
+    ),
+    path(
+        "financeiro/contas-a-pagar/fluxo-de-caixa/matriz/",
+        contas_pagar_fluxo_caixa.matriz,
+        name="contas_pagar_fluxo_caixa_matriz",
+    ),
+    path(
+        "financeiro/contas-a-pagar/fluxo-de-caixa/lancamentos/",
+        contas_pagar_fluxo_caixa.lancamentos,
+        name="contas_pagar_fluxo_caixa_lancamentos",
+    ),
+    path(
+        "financeiro/contas-a-pagar/fluxo-de-caixa/lancamentos/exportar/",
+        contas_pagar_fluxo_caixa.exportar,
+        name="contas_pagar_fluxo_caixa_exportar",
+    ),
+    path(
+        "financeiro/contas-a-pagar/fluxo-de-caixa/lancamentos/<str:evento_id>/",
+        contas_pagar_fluxo_caixa.lancamento,
+        name="contas_pagar_fluxo_caixa_lancamento",
     ),
     path(
         "financeiro/contas-a-pagar/extratos/",
