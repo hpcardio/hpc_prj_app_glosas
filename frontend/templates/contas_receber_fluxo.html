@@ -12,7 +12,7 @@
     <div>
       <span class="cr-eyebrow">Remessa · Protocolo · NFS · Recebimento</span>
       <h2>Onde está o dinheiro dos convênios?</h2>
-      <p>Cada remessa fechada no MV passa por estas situações até o dinheiro aparecer no extrato; no ISSEC, a situação vem de Notas Fiscais (pendentes e pagas) do portal. Clique numa situação para ver as remessas paradas nela.</p>
+      <p>Cada remessa fechada no MV passa por estas situações até o dinheiro aparecer no extrato; no ISSEC, a situação vem de Notas Fiscais (pendentes e pagas) do portal; no IPM, do empenho, da NFS e do comprovante de pagamento no SPU. Clique numa situação para ver as remessas paradas nela.</p>
     </div>
     <div class="cr-hero-total">
       <small>Remessas no filtro</small>
@@ -138,7 +138,7 @@
           <span class="follow-up-glosa-card-field"><small>REMESSA</small><strong>{{ item.cd_remessa }}</strong></span>
           <span class="follow-up-glosa-card-field"><small>CONVÊNIO</small><strong title="{{ item.convenio }}">{{ item.convenio }}</strong></span>
           <span class="follow-up-glosa-card-field"><small>COMPETÊNCIA</small><strong>{{ item.competencia_label }}</strong></span>
-          <span class="follow-up-glosa-card-field"><small>PROTOCOLO</small><strong>{% if item.protocolo %}{{ item.protocolo.numero }}{% if item.protocolo.situacao == 'automatico' %} <em class="cr-tag cr-tag--auto" title="Casado automaticamente com o portal do convênio">auto</em>{% endif %}{% elif item.protocolo_candidatos %}<em class="cr-tag cr-tag--confirmar" title="Casamento com o portal não é único: confirme o protocolo">{{ item.protocolo_candidatos|length }} sugest{{ item.protocolo_candidatos|length|pluralize:"ão,ões" }}</em>{% elif item.protocolo_planilha %}<em class="cr-tag cr-tag--confirmar" title="Planilha DEMO: {{ item.protocolo_planilha.numero }} — {{ item.protocolo_planilha.motivo }}">a conferir</em>{% else %}—{% endif %}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>PROTOCOLO</small><strong>{% if item.protocolo %}{{ item.protocolo.numero }}{% if item.protocolo.situacao == 'automatico' %} <em class="cr-tag cr-tag--auto" title="{% if item.protocolo.criterio == 'spu' %}Processo do SPU em que o relatório da remessa foi anexado{% else %}Casado automaticamente com o portal do convênio{% endif %}">auto</em>{% endif %}{% elif item.protocolo_candidatos %}<em class="cr-tag cr-tag--confirmar" title="Casamento com o portal não é único: confirme o protocolo">{{ item.protocolo_candidatos|length }} sugest{{ item.protocolo_candidatos|length|pluralize:"ão,ões" }}</em>{% elif item.protocolo_planilha %}<em class="cr-tag cr-tag--confirmar" title="Planilha DEMO: {{ item.protocolo_planilha.numero }} — {{ item.protocolo_planilha.motivo }}">a conferir</em>{% else %}—{% endif %}</strong></span>
           <span class="follow-up-glosa-card-field"><small>NFS</small><strong>{% if item.nfse %}{{ item.nfse.numero }}{% else %}—{% endif %}</strong></span>
           <span class="follow-up-glosa-card-field"><small>SITUAÇÃO</small><strong><span class="cr-situacao cr-situacao--{{ item.situacao_fluxo }}" title="{{ item.pendencia }}{% if item.nota_portal %} · portal: {% if item.nota_portal.paga %}paga{% if item.nota_portal.valor %} (R$ {{ item.nota_portal.valor|br_currency }}){% endif %}{% elif item.nota_portal.nf_a_enviar %}pede a NF (ENVIAR){% else %}NF entregue, aguardando pagamento{% endif %}{% endif %}">{{ item.pendencia }}</span></strong></span>
           <span class="follow-up-glosa-card-field"><small>PARADA HÁ</small><strong>{% if item.dias_na_etapa is not None %}<span class="cr-dias cr-dias--{{ item.faixa_dias }}">{{ item.dias_na_etapa }} dia{{ item.dias_na_etapa|pluralize }}</span>{% else %}—{% endif %}</strong></span>
@@ -190,7 +190,11 @@
               {% if p.valor_liberado is not None %}<span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>VALOR LIBERADO</small><strong>R$ {{ p.valor_liberado|br_currency }}</strong></span>{% endif %}
               {% if p.glosa_portal %}<span class="follow-up-glosa-card-field"><small>GLOSADO NO PORTAL</small><strong class="cr-erro">R$ {{ p.glosa_portal|br_currency }}</strong></span>{% endif %}
               {% if p.situacao_portal %}<span class="follow-up-glosa-card-field"><small>SITUAÇÃO NO PORTAL</small><strong>{{ p.situacao_portal }}</strong></span>{% endif %}
-              {% with np=item.nota_portal %}{% if np %}<span class="follow-up-glosa-card-field"><small>NOTAS FISCAIS NO PORTAL</small><strong>{% if np.paga %}Paga{% if np.pago_desde %} · vista em {{ np.pago_desde|api_date }}{% endif %}{% elif np.nf_a_enviar %}Pendente · ENVIAR a NF{% else %}Pendente · NF entregue{% endif %}</strong></span>
+              {% if p.empenho %}<span class="follow-up-glosa-card-field"><small>NOTA DE EMPENHO</small><strong>{{ p.empenho.numero|default:'—' }}{% if p.empenho.data %} · {{ p.empenho.data|api_date }}{% endif %}</strong></span>
+              {% if p.empenho.valor %}<span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>VALOR EMPENHADO</small><strong title="Valor do processo inteiro">R$ {{ p.empenho.valor|br_currency }}</strong></span>{% endif %}{% endif %}
+              {% if p.comprovante %}<span class="follow-up-glosa-card-field"><small>PAGAMENTO DO CONVÊNIO</small><strong>{% if p.comprovante.data_pagamento %}{{ p.comprovante.data_pagamento|api_date }}{% else %}Comprovante no SPU{% endif %}{% if p.comprovante.ordem_bancaria %} · OB {{ p.comprovante.ordem_bancaria }}{% endif %}</strong></span>
+              {% if p.comprovante.valor_liquido %}<span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>LÍQUIDO PAGO NO PROCESSO</small><strong title="Comprovante de pagamento do processo inteiro">R$ {{ p.comprovante.valor_liquido|br_currency }}</strong></span>{% endif %}{% endif %}
+              {% with np=item.nota_portal %}{% if np and np.origem != 'spu' %}<span class="follow-up-glosa-card-field"><small>NOTAS FISCAIS NO PORTAL</small><strong>{% if np.paga %}Paga{% if np.pago_desde %} · vista em {{ np.pago_desde|api_date }}{% endif %}{% elif np.nf_a_enviar %}Pendente · ENVIAR a NF{% else %}Pendente · NF entregue{% endif %}</strong></span>
               {% if np.paga and np.valor %}<span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>VALOR PAGO NO PORTAL</small><strong title="Valor pago informado pelo convênio{% if np.nup %} (NUP {{ np.nup }}){% endif %}">R$ {{ np.valor|br_currency }}</strong></span>{% endif %}{% endif %}{% endwith %}
             </div>
             <div class="cr-acoes">
@@ -236,7 +240,7 @@
             </div>
             {% endwith %}
             {% else %}
-            <p class="cr-vazio">Sem protocolo. {% if item.convenio == 'ISSEC' %}Nenhum processo do portal tem a mesma competência e valor.{% else %}Este convênio não tem coleta automática de protocolos: informe o protocolo abaixo.{% endif %}</p>
+            <p class="cr-vazio">Sem protocolo. {% if item.convenio == 'ISSEC' %}Nenhum processo do portal tem a mesma competência e valor.{% elif item.convenio == 'IPM' %}Nenhum processo do SPU tem o relatório desta remessa: informe o protocolo abaixo, se houver.{% else %}Este convênio não tem coleta automática de protocolos: informe o protocolo abaixo.{% endif %}</p>
             {% include "partials/contas_receber_form_protocolo.html" %}
             {% endif %}
           </section>
@@ -282,7 +286,7 @@
               <span class="follow-up-glosa-card-field"><small>RECEBIMENTO</small><strong>Sem lançamento de extrato</strong></span>
               {% endfor %}
             </div>
-            {% if item.nfse and item.nfse.origem != 'nup_grupo' and item.nfse.origem != 'nup_processo' %}
+            {% if item.nfse and item.nfse.origem != 'nup_grupo' and item.nfse.origem != 'nup_processo' and item.nfse.origem != 'empenho' %}
             <form method="post" class="cr-acoes" onsubmit="return confirm('Desvincular a NFS {{ item.nfse.numero }} desta remessa?')">{% csrf_token %}{% include "partials/contas_receber_filtros_post.html" %}
               <input type="hidden" name="acao" value="nfse_remover"><input type="hidden" name="cd_remessa" value="{{ item.cd_remessa }}">
               <button class="btn-glosar cf-botao" type="submit">Desvincular NFS</button>
