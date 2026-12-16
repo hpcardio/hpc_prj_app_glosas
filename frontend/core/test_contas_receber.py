@@ -136,8 +136,30 @@ class FluxoTests(TestCase):
         params = api_get.call_args.args[1]
         self.assertEqual(params["a_confirmar"], "true")
         self.assertNotIn("etapa", params)
-        self.assertNotIn("ordenar_por", params)
+        self.assertEqual(params["ordenar_por"], "competencia")
         self.assertNotIn("convenio", params)
+
+    @patch("core.contas_receber.api_get")
+    def test_abre_pelas_competencias_mais_recentes(self, api_get):
+        api_get.return_value = payload()
+
+        response = self.client.get(URL, {"competencia_de": "2026-01", "competencia_ate": "2026-10"})
+
+        self.assertEqual(api_get.call_args.args[1]["ordenar_por"], "competencia")
+        self.assertEqual(response.context["ordenacoes"][0], ("competencia", "Competência mais recente"))
+        self.assertContains(response, "as competências mais recentes primeiro")
+        self.assertNotContains(response, "as paradas há mais tempo primeiro")
+
+    @patch("core.contas_receber.api_get")
+    def test_mais_tempo_parado_continua_disponivel(self, api_get):
+        api_get.return_value = payload()
+
+        response = self.client.get(URL, {"ordenar_por": "parado"})
+
+        self.assertEqual(api_get.call_args.args[1]["ordenar_por"], "parado")
+        self.assertContains(response, '<option value="parado" selected>')
+        self.assertContains(response, "as paradas há mais tempo primeiro")
+        self.assertIn("ordenar_por=parado", response.context["export_url"])
 
     @patch("core.contas_receber.api_get")
     def test_erro_da_api_mostra_mensagem(self, api_get):
