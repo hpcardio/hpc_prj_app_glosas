@@ -12,7 +12,6 @@
     <div>
       <span class="cr-eyebrow">Remessa · Protocolo · NFS · Recebimento</span>
       <h2>Onde está o dinheiro dos convênios?</h2>
-      <p>Cada remessa fechada no MV passa por estas situações até o dinheiro aparecer no extrato; no ISSEC, a situação vem de Notas Fiscais (pendentes e pagas) do portal; no IPM, do empenho, da NFS e do comprovante de pagamento no SPU. Clique numa situação para ver as remessas paradas nela.</p>
     </div>
     <div class="cr-hero-total">
       <small>Remessas no filtro</small>
@@ -95,7 +94,6 @@
       <div>
         <span class="panel-title">Remessas{% if filtros.etapa %} · {% for card in funil %}{% if card.ativo %}{{ card.rotulo|lower }}{% endif %}{% endfor %}{% endif %}</span>
         {% if pagination.total %}<span class="results-subtitle">{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} remessas{% if filtros.ordenar_por == 'parado' %} · as paradas há mais tempo primeiro{% elif not filtros.ordenar_por or filtros.ordenar_por == 'competencia' %} · as competências mais recentes primeiro{% endif %}</span>{% endif %}
-        {% if tem_estimativa %}<span class="cr-legenda-estimado">Impostos e líquido <i>pontilhados</i> são estimados pela alíquota das NFs do convênio, até a NF ser vinculada.</span>{% endif %}
       </div>
       <div class="collapse-actions">
         {% if pagination.total %}<a class="collapse-action cr-exportar" href="{{ export_url }}" title="Planilha no layout da DEMO com todas as remessas deste filtro">Exportar Excel</a>{% endif %}
