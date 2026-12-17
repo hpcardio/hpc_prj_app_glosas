@@ -35,7 +35,7 @@
     <label class="filter-group"><span>Criticidade</span><select class="form-select" name="criticidade"><option value="todos">Todos</option><option value="criticos" {% if filtros.criticidade == 'criticos' %}selected{% endif %}>Críticos</option><option value="nao_criticos" {% if filtros.criticidade == 'nao_criticos' %}selected{% endif %}>Não críticos</option></select></label>
     {% endif %}
     <label class="filter-group"><span>Status</span><select class="form-select" name="status"><option value="">Todos</option><option value="PENDENTE" {% if filtros.status == 'PENDENTE' %}selected{% endif %}>Pendente</option><option value="CONTATO" {% if filtros.status == 'CONTATO' %}selected{% endif %}>Contato iniciado</option><option value="NEGOCIACAO" {% if filtros.status == 'NEGOCIACAO' %}selected{% endif %}>Em negociação</option><option value="ACORDADO" {% if filtros.status == 'ACORDADO' %}selected{% endif %}>Acordado</option></select></label>
-    {% if opcoes_classificacao %}<label class="filter-group"><span>Classificação da conta</span><select class="form-select" name="classificacao"><option value="">Todas</option>{% for opcao in opcoes_classificacao %}<option value="{{ opcao.valor }}" {% if filtros.classificacao == opcao.valor %}selected{% endif %}>{{ opcao.nome }}</option>{% endfor %}</select></label>{% endif %}
+    {% if opcoes_classificacao %}{% include "partials/payables_classification_picker.html" %}{% endif %}
     <label class="filter-group"><span>Vencimento de</span><input class="form-control" type="date" name="data_inicio" value="{{ filtros.data_inicio }}"></label>
     <label class="filter-group"><span>Vencimento até</span><input class="form-control" type="date" name="data_fim" value="{{ filtros.data_fim }}"></label>
     {% include "partials/payables_priority_filters.html" %}
@@ -48,9 +48,9 @@
 
   {% if filtros.classificacao %}
   <div class="payables-active-period" role="status">
-    <span>Classificação da conta aplicada</span>
+    <span>{% if selecionados_classificacao|length > 1 %}Classificações da conta aplicadas{% else %}Classificação da conta aplicada{% endif %}</span>
     <strong>{{ classificacao_label }}</strong>
-    <small>Indicadores, fornecedores e títulos abaixo consideram somente contas com esta classificação no MV.</small>
+    <small>Indicadores, fornecedores e títulos abaixo consideram somente contas com {% if selecionados_classificacao|length > 1 %}uma destas classificações{% else %}esta classificação{% endif %} no MV.</small>
   </div>
   {% endif %}
   {% if filtros.data_inicio or filtros.data_fim %}
