@@ -168,6 +168,18 @@ class FluxoTests(TestCase):
         self.assertEqual(etapa["detalhe"], "Planilha: NF 987654 a conferir")
 
     @patch("core.contas_receber.api_get")
+    def test_tela_sem_textos_explicativos(self, api_get):
+        api_get.return_value = payload()
+
+        response = self.client.get(URL)
+
+        self.assertContains(response, "Onde está o dinheiro dos convênios?")
+        self.assertNotContains(response, "Cada remessa fechada no MV")
+        self.assertNotContains(response, "Clique numa situação")
+        self.assertNotContains(response, "são estimados pela alíquota das NFs")
+        self.assertNotIn("tem_estimativa", response.context)
+
+    @patch("core.contas_receber.api_get")
     def test_mais_tempo_parado_continua_disponivel(self, api_get):
         api_get.return_value = payload()
 
@@ -358,7 +370,8 @@ class RetencaoEstimadaTests(TestCase):
         api_get.return_value = dados
         response = self.client.get(URL)
         self.assertContains(response, "R$ 50,00")
-        self.assertContains(response, "são estimados pela alíquota")
+        # Sem a legenda (pedido de 17/12/2026): o valor segue pontilhado.
+        self.assertNotContains(response, "são estimados pela alíquota")
         self.assertContains(response, "is-estimado")
 
 
