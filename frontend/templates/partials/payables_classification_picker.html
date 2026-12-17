@@ -1,0 +1,14 @@
+<div class="filter-group payables-supplier-filter payables-classification-filter" data-supplier-picker data-options-id="classification-picker-options" data-selected-id="classification-picker-selected" data-separator="|" data-noun="classificação(ões)" data-all-label="Todas as classificações." data-empty-label="Nenhuma classificação encontrada. Ajuste a pesquisa." data-show-code="false" data-list-all="true">
+  <label id="classification-picker-label" for="classification-picker-search">Classificação da conta</label>
+  <div class="supplier-picker-field">
+    <div class="supplier-picker-chips" data-supplier-chips>{% for item in selecionados_classificacao %}<span class="supplier-picker-chip">{{ item.nome }}</span>{% endfor %}</div>
+    <input id="classification-picker-search" class="supplier-picker-search" type="search" placeholder="Marcar classificações" autocomplete="off" aria-describedby="classification-picker-help">
+  </div>
+  <input type="hidden" name="classificacao" value="{{ filtros.classificacao }}" data-supplier-ids>
+  <small id="classification-picker-help" class="supplier-picker-assistive">Clique para ver as classificações, pesquise e marque uma ou mais. Remova pelo ×.</small>
+  <div class="supplier-picker-results" data-supplier-results role="group" aria-label="Classificações da conta" hidden></div>
+  <small data-supplier-status class="supplier-picker-assistive" role="status" aria-live="polite"></small>
+  {{ opcoes_classificacao|json_script:"classification-picker-options" }}
+  {{ selecionados_classificacao|json_script:"classification-picker-selected" }}
+  <noscript>Ative o JavaScript para alterar a seleção de classificações.</noscript>
+</div>

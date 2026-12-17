@@ -9459,7 +9459,14 @@ def _contas_pagar(request, modo):
         "data_fim": (request.GET.get("data_fim") or "").strip(),
     }
     filtros.update(extra_filters(request.GET))
-    classificacao = (request.GET.get("classificacao") or "").strip()[:100]
+    # Account classification accepts several values ("A|B", or the
+    # parameter repeated); MV names have no "|".
+    classificacao = "|".join(sorted({
+        nome.strip()
+        for valor in request.GET.getlist("classificacao")
+        for nome in valor.split("|")
+        if nome.strip()
+    }))[:2000]
     if classificacao:
         filtros["classificacao"] = classificacao
     if modo in {"operacao", "gestao"}:
@@ -9576,6 +9583,15 @@ def _contas_pagar(request, modo):
             if codigo.strip()
         )
     ]
+    nomes_classificacao = {
+        item["valor"]: item["nome"]
+        for item in payload.get("opcoes_classificacao", [])
+    }
+    selecionados_classificacao = [
+        {"codigo": valor, "nome": nomes_classificacao.get(valor, valor)}
+        for valor in filtros.get("classificacao", "").split("|")
+        if valor
+    ]
     total_pages = max(int(payload.get("total_pages") or 1), 1)
     if page > total_pages:
         redirect_filters = {**filtros, "page": total_pages}
@@ -9607,11 +9623,13 @@ def _contas_pagar(request, modo):
         {
             "modo": modo,
             "opcoes_fornecedores": opcoes_fornecedores,
-            "opcoes_classificacao": payload.get("opcoes_classificacao", []),
-            "classificacao_label": next(
-                (item["nome"] for item in payload.get("opcoes_classificacao", [])
-                 if item["valor"] == filtros.get("classificacao")),
-                filtros.get("classificacao", ""),
+            "opcoes_classificacao": [
+                {"codigo": item["valor"], "nome": item["nome"]}
+                for item in payload.get("opcoes_classificacao", [])
+            ],
+            "selecionados_classificacao": selecionados_classificacao,
+            "classificacao_label": ", ".join(
+                item["nome"] for item in selecionados_classificacao
             ),
             "selecionados_fornecedores": selecionados_fornecedores,
             "quadrantes": [str(n) for n in range(1, 26)],

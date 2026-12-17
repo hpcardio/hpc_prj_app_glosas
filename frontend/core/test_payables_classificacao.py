@@ -30,7 +30,8 @@ class PayablesAccountClassificationTests(TestCase):
         response = lazy_get(self.client, self.url, {"classificacao": "ACORDO"}, details=True)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(all(c.kwargs["params"]["classificacao"] == "ACORDO" for c in api_get.call_args_list))
-        self.assertContains(response, '<option value="ACORDO" selected>ACORDO</option>', html=True)
+        self.assertContains(response, 'name="classificacao" value="ACORDO"')
+        self.assertContains(response, '<span class="supplier-picker-chip">ACORDO</span>', html=True)
         self.assertContains(response, "Classificação da conta aplicada")
         self.assertContains(response, "Classificação: ACORDO")
         self.assertContains(response, "CLASSIFICAÇÃO DA CONTA")
@@ -41,7 +42,32 @@ class PayablesAccountClassificationTests(TestCase):
         response = lazy_get(self.client, self.url)
         self.assertNotIn("classificacao", api_get.call_args.kwargs["params"])
         self.assertNotContains(response, "Classificação da conta aplicada")
-        self.assertContains(response, '<option value="SEM_CLASSIFICACAO">Sem classificação</option>', html=True)
+        self.assertContains(response, 'name="classificacao" value=""')
+        self.assertContains(response, '"codigo": "SEM_CLASSIFICACAO", "nome": "Sem classifica\\u00e7\\u00e3o"')
+
+    @patch("core.views.api_get")
+    def test_several_classifications_reach_the_api_and_the_screen(self, api_get):
+        data = self.payload()
+        data["opcoes_classificacao"].append({"valor": "CORRENTE EM ACORDO", "nome": "CORRENTE EM ACORDO"})
+        api_get.return_value = data
+        response = lazy_get(
+            self.client, self.url, {"classificacao": " CORRENTE EM ACORDO|ACORDO|ACORDO "}, details=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(all(
+            c.kwargs["params"]["classificacao"] == "ACORDO|CORRENTE EM ACORDO" for c in api_get.call_args_list
+        ))
+        self.assertContains(response, 'name="classificacao" value="ACORDO|CORRENTE EM ACORDO"')
+        self.assertContains(response, '<span class="supplier-picker-chip">CORRENTE EM ACORDO</span>', html=True)
+        self.assertContains(response, "Classificações da conta aplicadas")
+        self.assertContains(response, "<strong>ACORDO, CORRENTE EM ACORDO</strong>", html=True)
+        self.assertIn("classificacao=ACORDO%7CCORRENTE+EM+ACORDO", response.context["export_url"])
+
+    @patch("core.views.api_get")
+    def test_repeated_parameter_is_also_accepted(self, api_get):
+        api_get.return_value = self.payload()
+        lazy_get(self.client, self.url, {"classificacao": ["SEM_CLASSIFICACAO", "ACORDO"]})
+        self.assertEqual(api_get.call_args_list[0].kwargs["params"]["classificacao"], "ACORDO|SEM_CLASSIFICACAO")
 
     def test_export_has_the_account_classification_column(self):
         data = self.payload()
@@ -65,7 +91,7 @@ class PayablesManagementClassificationTests(TestCase):
         data = PayablesAccountClassificationTests.payload(self)
         api_get.return_value = data
         response = lazy_get(self.client, self.url, {"classificacao": "ACORDO"})
-        self.assertContains(response, '<option value="ACORDO" selected>ACORDO</option>', html=True)
+        self.assertContains(response, 'name="classificacao" value="ACORDO"')
         self.assertContains(response, "Exportar Excel")
         self.assertIn("classificacao=ACORDO", response.context["export_url"])
         self.assertEqual(api_get.call_args_list[0].kwargs["params"]["classificacao"], "ACORDO")
