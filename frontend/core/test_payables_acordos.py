@@ -156,3 +156,64 @@ class LoginComExportacaoTests(TestCase):
         self.assertRedirects(
             response, URL + "?q=&componente=em_acordo", fetch_redirect_response=False,
         )
+
+
+class VencimentoAnteriorTests(TestCase):
+    """Vencimento alterado no MV fora da regra de acordo legada."""
+
+    setUp = existing_tests.ContasPagarTests.setUp
+
+    @staticmethod
+    def payload():
+        data = payload_com_acordo()
+        data["fornecedores"][0]["titulos"][1].update({
+            "data_vencimento": "2026-12-15",
+            "data_vencimento_anterior": "2026-11-17",
+            "data_alteracao_vencimento": "2026-11-17",
+        })
+        return data
+
+    @patch("core.views.api_get")
+    def test_listagem_mostra_orig_antes_de_expandir(self, api_get):
+        api_get.return_value = self.payload()
+
+        response = lazy_get(self.client, URL, details=True)
+
+        self.assertContains(
+            response,
+            '<strong>15/12/2026</strong><em title="Vencimento original, antes da '
+            'alteração no MV em 17/11/2026">orig. 17/11/2026</em>',
+        )
+        self.assertContains(response, "Vencimento alterado no MV")
+        # O acordo legado continua com o próprio texto.
+        self.assertContains(response, "orig. 10/04/2026")
+
+    def test_acordo_legado_tem_precedencia(self):
+        data = self.payload()
+        titulo = data["fornecedores"][0]["titulos"][2]
+        titulo.update({"data_vencimento_anterior": "2026-03-01",
+                       "data_alteracao_vencimento": "2026-03-02"})
+        sheet = load_workbook(BytesIO(build_payables_workbook(data["fornecedores"])))[
+            "Contas vencidas"
+        ]
+        linhas = {
+            sheet.cell(row=r, column=HEADERS.index("Título") + 1).value: r
+            for r in (2, 3, 4)
+        }
+        valor = lambda titulo, header: sheet.cell(
+            row=linhas[titulo], column=HEADERS.index(header) + 1
+        ).value
+        self.assertEqual(
+            valor("225814", "Vencimento original (prorrogação)").date().isoformat(),
+            "2026-11-17",
+        )
+        self.assertEqual(
+            valor("225814", "Data da prorrogação no MV").date().isoformat(), "2026-11-17"
+        )
+        self.assertEqual(
+            valor("225900", "Vencimento original (prorrogação)").date().isoformat(),
+            "2026-04-10",
+        )
+        self.assertEqual(
+            valor("225900", "Data da prorrogação no MV").date().isoformat(), "2026-11-12"
+        )
