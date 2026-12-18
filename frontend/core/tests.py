@@ -3792,6 +3792,58 @@ class FollowUpGlosasTests(TestCase):
 
     @patch('core.views.get_cached_api_payload')
     @patch('core.views.api_get')
+    def test_cards_levam_totais_da_remessa_para_corrigir_ao_abrir(
+        self,
+        api_get,
+        get_cached_api_payload,
+    ):
+        payload = self._api_payload()
+        card = payload['cards'][0]
+        card['conciliacao_remessa_id'] = None
+        card['processo']['numero_processo'] = 'P341651/2026'
+        card['cd_remessa'] = 19540
+        card['valor_total_recursado'] = '40.00'
+        card['valor_total_acatado'] = '10.00'
+        api_get.return_value = payload
+        get_cached_api_payload.return_value = {'itens': []}
+
+        response = self.client.get('/follow-up-glosas/')
+
+        self.assertContains(response, 'data-total-glosado="150.00"')
+        self.assertContains(response, 'data-total-tratado="50.00"')
+        self.assertContains(response, 'data-total-pendente="100.00"')
+        self.assertContains(response, 'data-total-recursado="40.00"')
+        self.assertContains(response, 'data-total-acatado="10.00"')
+        self.assertContains(response, 'data-glosa-summary-glosado')
+        self.assertContains(response, 'data-glosa-summary-pending')
+        self.assertContains(response, 'data-follow-up-total="tratado"', count=2)
+        self.assertContains(response, 'window.syncFollowUpTotals')
+        # Na listagem o detalhe ainda não veio: nada a sincronizar.
+        self.assertNotContains(response, 'data-follow-up-fresh-totals\n')
+
+        api_get.reset_mock()
+        card['valor_total_tratado'] = '65.37'
+        card['valor_glosa_pendente'] = '84.63'
+        card['valor_total_recursado'] = '55.37'
+        card['valor_total_acatado'] = None
+        api_get.return_value = payload
+        response = self.client.get(
+            '/follow-up-glosas/',
+            {'detalhar_processo': 'P341651/2026', 'detalhar_remessa': '19540'},
+            HTTP_HX_REQUEST='true',
+        )
+
+        html = response.content.decode()
+        inicio = html.index('id="follow-up-glosa-detail-')
+        detalhe = html[inicio:html.index('>', inicio)]
+        self.assertIn('data-follow-up-fresh-totals', detalhe)
+        self.assertIn('data-total-tratado="65.37"', detalhe)
+        self.assertIn('data-total-pendente="84.63"', detalhe)
+        self.assertIn('data-total-recursado="55.37"', detalhe)
+        self.assertIn('data-total-acatado=""', detalhe)
+
+    @patch('core.views.get_cached_api_payload')
+    @patch('core.views.api_get')
     def test_processo_aberto_preserva_detalhes_do_demonstrativo(
         self,
         api_get,
