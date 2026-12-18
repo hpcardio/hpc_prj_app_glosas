@@ -119,9 +119,12 @@ COLUMNS = (
     ("Origem do acordo", None, 26, lambda s, t, c: _acordo_origem(t)),
     # Vencimento prorrogado no MV (Prorrogar/Parcelar), só histórico: sempre
     # ao final.
-    ("Vencimento original (prorrogação)", DATE, 16,
-     lambda s, t, c: _date(t.get("data_vencimento_original"))),
-    ("Data da prorrogação no MV", DATE, 14, lambda s, t, c: _date(t.get("data_acordo"))),
+    # Sem acordo legado, vale o vencimento de antes da 1ª alteração no MV.
+    ("Vencimento original (prorrogação)", DATE, 16, lambda s, t, c: _date(
+        t.get("data_vencimento_original") or t.get("data_vencimento_anterior"))),
+    ("Data da prorrogação no MV", DATE, 14, lambda s, t, c: _date(
+        t.get("data_acordo") if t.get("data_vencimento_original")
+        else t.get("data_alteracao_vencimento"))),
     ("Prorrogado a vencer do fornecedor", MONEY, 22,
      lambda s, t, c: _money(s.get("valor_em_acordo"))),
 )

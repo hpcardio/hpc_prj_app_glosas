@@ -12,7 +12,7 @@
                   <span><small>DOCUMENTO</small><strong>{{ titulo.numero_documento|default:"-" }}</strong></span>
                   <span><small>EMISSÃO</small><strong>{{ titulo.data_emissao|api_date }}</strong></span>
                   <span><small>LANÇAMENTO</small><strong>{{ titulo.data_lancamento|api_date }}</strong></span>
-                  <span class="payables-due"><small>VENCIMENTO</small><strong>{{ titulo.data_vencimento|api_date }}</strong>{% if titulo.data_vencimento_original %}<em title="Vencimento original, antes do acordo">orig. {{ titulo.data_vencimento_original|api_date }}</em>{% endif %}</span>
+                  <span class="payables-due"><small>VENCIMENTO</small><strong>{{ titulo.data_vencimento|api_date }}</strong>{% if titulo.data_vencimento_original %}<em title="Vencimento original, antes do acordo">orig. {{ titulo.data_vencimento_original|api_date }}</em>{% elif titulo.data_vencimento_anterior %}<em title="Vencimento original, antes da alteração no MV em {{ titulo.data_alteracao_vencimento|api_date }}">orig. {{ titulo.data_vencimento_anterior|api_date }}</em>{% endif %}</span>
                   <span><small>DIAS EM ATRASO</small><strong class="payables-days-badge{% if titulo.dias_vencidos > 0 %} is-overdue{% endif %}">{{ titulo.dias_vencidos }}</strong></span>
                   <span><small>VALOR</small><strong>R$ {{ titulo.valor_total|br_currency }}</strong></span>
                   <span class="is-balance"><small>SALDO A PAGAR</small><strong>R$ {{ titulo.saldo_a_pagar|br_currency }}</strong></span>
@@ -25,7 +25,7 @@
                   <span><small>DOCUMENTO</small><strong>{{ titulo.numero_documento|default:"-" }}</strong></span>
                   <span><small>EMISSÃO</small><strong>{{ titulo.data_emissao|api_date }}</strong></span>
                   <span><small>LANÇAMENTO</small><strong>{{ titulo.data_lancamento|api_date }}</strong></span>
-                  <span class="payables-due"><small>VENCIMENTO</small><strong>{{ titulo.data_vencimento|api_date }}</strong>{% if titulo.data_vencimento_original %}<em title="Vencimento original, antes do acordo">orig. {{ titulo.data_vencimento_original|api_date }}</em>{% endif %}</span>
+                  <span class="payables-due"><small>VENCIMENTO</small><strong>{{ titulo.data_vencimento|api_date }}</strong>{% if titulo.data_vencimento_original %}<em title="Vencimento original, antes do acordo">orig. {{ titulo.data_vencimento_original|api_date }}</em>{% elif titulo.data_vencimento_anterior %}<em title="Vencimento original, antes da alteração no MV em {{ titulo.data_alteracao_vencimento|api_date }}">orig. {{ titulo.data_vencimento_anterior|api_date }}</em>{% endif %}</span>
                   <span><small>VALOR TOTAL</small><strong>R$ {{ titulo.valor_total|br_currency }}</strong></span>
                   <span><small>TOTAL HONRADO</small><strong>R$ {{ titulo.valor_total_honrado|br_currency }}</strong></span>
                   <span><small>DIAS VENCIDOS</small><strong>{{ titulo.dias_vencidos }}</strong></span>
@@ -40,6 +40,13 @@
                     <span><small>NOVO VENCIMENTO</small><b>{{ titulo.data_vencimento|api_date }}</b></span>
                     <span><small>ALTERADO NO MV EM</small><b>{{ titulo.data_acordo|api_date }}</b></span>
                     <span><small>ORIGEM</small><b>{% if titulo.acordo_parcela_nova %}Parcela criada no parcelamento{% else %}Vencimento renegociado{% endif %}</b></span>
+                  </div>
+                  {% elif titulo.data_vencimento_anterior %}
+                  <div class="payables-agreement-detail">
+                    <strong>Vencimento alterado no MV</strong>
+                    <span><small>VENCIMENTO ORIGINAL</small><b>{{ titulo.data_vencimento_anterior|api_date }}</b></span>
+                    <span><small>NOVO VENCIMENTO</small><b>{{ titulo.data_vencimento|api_date }}</b></span>
+                    <span><small>ALTERADO NO MV EM</small><b>{{ titulo.data_alteracao_vencimento|api_date }}</b></span>
                   </div>
                   {% endif %}
                   <div class="payables-title-description"><small>CLASSIFICAÇÃO DA CONTA</small><strong>{{ titulo.classificacao|default:"Sem classificação" }}</strong></div>
