@@ -9642,6 +9642,9 @@ def _contas_pagar(request, modo):
             "cards_filtro": summary_card_links(filtros) if modo == "operacao" else {},
             "fornecedores": payload.get("fornecedores", []),
             "resumo": payload.get("resumo", {}),
+            # Vencidos sem acordos / Acordos (regra do financeiro, 17/12/2026).
+            "v2": (payload.get("financeiro_v2") or {}).get("valores", {}),
+            "v2_fornecedores": (payload.get("financeiro_v2") or {}).get("fornecedores", {}),
             "historico": payload.get("historico", []),
             "filtros": filtros,
             "pagination": pagination,

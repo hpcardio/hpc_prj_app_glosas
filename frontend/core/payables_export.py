@@ -17,11 +17,29 @@ def _status(balance, days):
 
 
 def _title_status(title, context):
-    if context["balance"] > 0 and title.get("situacao_acordo") == "a_vencer":
-        return "Em acordo"
-    if context["balance"] > 0 and title.get("situacao_acordo") == "em_atraso":
-        return "Acordo em atraso"
+    # Acordo pela regra do financeiro (classificação ou observação do MV);
+    # a prorrogação de vencimento, sozinha, não é acordo.
+    if context["balance"] > 0 and title.get("grupo_financeiro_v2") == "acordos":
+        return "Acordo vencido" if context["days"] > 0 else "Acordo"
     return _status(context["balance"], context["days"])
+
+
+GRUPOS_V2 = {
+    "vencidos_sem_acordo": "Vencido sem acordo",
+    "acordos": "Acordo",
+    "demais_a_vencer": "A vencer sem acordo",
+    "sem_vencimento": "Sem vencimento",
+}
+
+
+def _acordo_origem(title):
+    if title.get("origem_acordo_v2") == "classificacao_mv":
+        return "Classificação do MV"
+    if title.get("origem_acordo_v2") == "observacao_mv":
+        return "Só pela observação (validar)"
+    if title.get("pendencia_classificacao_v2") == "conflito_texto":
+        return "Observação conflitante (revisar)"
+    return ""
 
 
 def _age_label(days):
@@ -76,8 +94,10 @@ COLUMNS = (
     ("Criticidade", None, 18, lambda s, t, c: (
         "Sem classificação" if s.get("criticidade_pendente")
         else "Crítico" if s.get("critico") else "Não crítico")),
-    ("Total em atraso do fornecedor", MONEY, 22,
-     lambda s, t, c: _money(s.get("valor_total_vencido"))),
+    ("Vencidos sem acordos do fornecedor", MONEY, 22,
+     lambda s, t, c: _money(s.get("valor_vencidos_sem_acordo_v2"))),
+    ("Acordos do fornecedor", MONEY, 22,
+     lambda s, t, c: _money(s.get("valor_acordos_v2"))),
     ("Maior atraso do fornecedor (dias)", None, 22,
      lambda s, t, c: int(s.get("dias_atraso") or 0)),
     ("Pagar agora do fornecedor", MONEY, 22,
@@ -94,23 +114,28 @@ COLUMNS = (
     ("Faixa de atraso do título", None, 22, lambda s, t, c: _age_label(c["days"])),
     ("Classificação da conta", None, 26,
      lambda s, t, c: t.get("classificacao") or "Sem classificação"),
-    # Dívida vencida renegociada no MV (Prorrogar/Parcelar): sempre ao final.
-    ("Vencimento original (acordo)", DATE, 16,
+    ("Grupo financeiro", None, 20, lambda s, t, c: (
+        GRUPOS_V2.get(t.get("grupo_financeiro_v2"), "") if c["balance"] > 0 else "")),
+    ("Origem do acordo", None, 26, lambda s, t, c: _acordo_origem(t)),
+    # Vencimento prorrogado no MV (Prorrogar/Parcelar), só histórico: sempre
+    # ao final.
+    ("Vencimento original (prorrogação)", DATE, 16,
      lambda s, t, c: _date(t.get("data_vencimento_original"))),
-    ("Data do acordo", DATE, 14, lambda s, t, c: _date(t.get("data_acordo"))),
-    ("Em acordo do fornecedor", MONEY, 22,
+    ("Data da prorrogação no MV", DATE, 14, lambda s, t, c: _date(t.get("data_acordo"))),
+    ("Prorrogado a vencer do fornecedor", MONEY, 22,
      lambda s, t, c: _money(s.get("valor_em_acordo"))),
 )
 HEADERS = tuple(column[0] for column in COLUMNS)
 ACORDO_HEADERS = (
-    "Vencimento original (acordo)", "Data do acordo", "Em acordo do fornecedor",
+    "Vencimento original (prorrogação)", "Data da prorrogação no MV",
+    "Prorrogado a vencer do fornecedor",
 )
 
 
 SUMMARY_HEADERS = (
-    "Nome Fornecedor", "Valor Total Vencido", "Vencimento da última NF",
+    "Nome Fornecedor", "Vencidos sem acordos", "Vencimento da última NF",
     "Valor da última NF", "Criticidade", "Caducidade", "Quadrante",
-    "Classificação da conta",
+    "Classificação da conta", "Acordos (vencidos e a vencer)",
 )
 
 
@@ -201,10 +226,11 @@ def _supplier_summary(supplier):
     invoice_value = title.get("valor_nota_fiscal") if title else None
     return [
         supplier.get("nome_fornecedor") or "",
-        _money(supplier.get("valor_total_vencido")),
+        _money(supplier.get("valor_vencidos_sem_acordo_v2")),
         _date(title["data_vencimento"]) if title else None,
         _money(invoice_value) if invoice_value is not None else None,
         classification, age_label, quadrant, _account_classes(supplier),
+        _money(supplier.get("valor_acordos_v2")),
     ]
 
 
@@ -257,11 +283,11 @@ def _write_header(sheet, header_format, headers, widths):
 def _add_supplier_summary(workbook, formats, header_format, suppliers):
     sheet = workbook.add_worksheet("Resumo por fornecedor")
     _write_header(sheet, header_format, SUMMARY_HEADERS,
-                  (48, 24, 25, 24, 24, 24, 22, 30))
+                  (48, 24, 25, 24, 24, 24, 22, 30, 24))
     sheet.freeze_panes(1, 1)
     sheet.autofilter(0, 0, len(suppliers), len(SUMMARY_HEADERS) - 1)
     cell_formats = [
-        formats.get({1: MONEY, 2: DATE, 3: MONEY}.get(column), wrap=True)
+        formats.get({1: MONEY, 2: DATE, 3: MONEY, 8: MONEY}.get(column), wrap=True)
         for column in range(len(SUMMARY_HEADERS))
     ]
     for row, supplier in enumerate(suppliers, 1):

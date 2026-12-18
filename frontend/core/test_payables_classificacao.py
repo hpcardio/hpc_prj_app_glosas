@@ -76,8 +76,11 @@ class PayablesAccountClassificationTests(TestCase):
         )
         sheet = load_workbook(BytesIO(build_payables_workbook(data["fornecedores"])))["Contas vencidas"]
         column = HEADERS.index("Classificação da conta") + 1
-        # Última coluna antes dos campos do acordo, que ficam ao final.
-        self.assertEqual(HEADERS[column:], ACORDO_HEADERS)
+        # Depois dela, o grupo financeiro e a origem do acordo; os campos da
+        # prorrogação ficam ao final.
+        self.assertEqual(
+            HEADERS[column:], ("Grupo financeiro", "Origem do acordo", *ACORDO_HEADERS)
+        )
         self.assertEqual(sheet.cell(row=2, column=column).value, "ACORDO")
         self.assertEqual(sheet.cell(row=3, column=column).value, "Sem classificação")
 

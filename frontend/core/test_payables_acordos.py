@@ -1,7 +1,8 @@
-"""Dívida vencida em acordo (renegociada no MV com Prorrogar/Parcelar).
+"""Acordos pela regra do financeiro (classificação ou observação do MV).
 
-O acordo soma na dívida vencida, em faixa própria: o card mostra a divisão
-em atraso / em acordo e cada título mostra o vencimento original e o novo.
+O card "Acordos — vencidos e a vencer" fica ao lado de "Vencidos sem
+acordos". A prorrogação de vencimento no MV, sozinha, não é acordo: o título
+mostra o vencimento original só como histórico.
 """
 from io import BytesIO
 from unittest.mock import patch
@@ -20,31 +21,24 @@ URL = "/financeiro/contas-a-pagar/operacao/"
 def payload_com_acordo():
     data = existing_tests.ContasPagarTests.payload()
     fornecedor = data["fornecedores"][0]
-    fornecedor.update({
-        "valor_total_vencido": "509700.00",
-        "valor_vencido": "509700.00",
-        "valor_vencido_em_atraso": "500000.00",
-        "valor_em_acordo": "9700.00",
-        "titulos_em_acordo": 1,
-    })
-    fornecedor["titulos"].append({
-        **fornecedor["titulos"][0],
-        "codigo_parcela": 225814,
-        "numero_parcela": 2,
-        "data_vencimento": "2026-12-21",
-        "data_vencimento_original": "2026-04-10",
-        "data_acordo": "2026-11-12",
-        "acordo_parcela_nova": True,
-        "situacao_acordo": "a_vencer",
-        "valor_total": "580.00",
-        "saldo_a_pagar": "580.00",
-        "dias_vencidos": 0,
-        "pagamentos": [],
-    })
-    data["resumo"].update({
-        "valor_vencido_atual": "5009700.00",
-        "valor_vencido_em_atraso": "5000000.00",
-        "valor_em_acordo": "9700.00",
+    fornecedor.update({"valor_acordos_v2": "580.00"})
+    base = {**fornecedor["titulos"][0], "pagamentos": [], "dias_vencidos": 0}
+    fornecedor["titulos"] += [
+        # Acordo pela classificação da conta no MV.
+        {**base, "codigo_parcela": 225814, "numero_parcela": 2,
+         "data_vencimento": "2026-12-21", "valor_total": "580.00",
+         "saldo_a_pagar": "580.00", "classificacao": "ACORDO",
+         "grupo_financeiro_v2": "acordos", "acordo_identificado_v2": True,
+         "origem_acordo_v2": "classificacao_mv"},
+        # Só prorrogado no MV: continua a vencer, com o histórico.
+        {**base, "codigo_parcela": 225900, "numero_parcela": 3,
+         "data_vencimento": "2026-12-28", "valor_total": "300.00",
+         "saldo_a_pagar": "300.00", "data_vencimento_original": "2026-04-10",
+         "data_acordo": "2026-11-12", "situacao_acordo": "a_vencer",
+         "grupo_financeiro_v2": "demais_a_vencer"},
+    ]
+    data["financeiro_v2"]["valores"].update({
+        "acordos": "580.00", "acordos_vencidos": "0.00", "acordos_a_vencer": "580.00",
     })
     return data
 
@@ -53,54 +47,80 @@ class AcordosTests(TestCase):
     setUp = existing_tests.ContasPagarTests.setUp
 
     @patch("core.views.api_get")
-    def test_card_e_titulo_destacam_o_acordo(self, api_get):
+    def test_cards_e_titulos_seguem_a_regra_do_financeiro(self, api_get):
         api_get.return_value = payload_com_acordo()
 
         response = lazy_get(self.client, URL, details=True)
 
-        self.assertContains(response, "payables-debt-split")
-        self.assertContains(response, "R$ 9.700,00")
-        self.assertContains(response, "componente=em_acordo")
-        self.assertContains(response, "em acordo</b>")
-        self.assertContains(response, 'class="payables-title-card is-agreement"')
+        self.assertContains(response, "ACORDOS — VENCIDOS E A VENCER")
+        self.assertContains(response, "VENCIDOS SEM ACORDOS")
+        self.assertContains(response, "R$ 4.100.000,00")
+        self.assertContains(response, "componente=acordos")
+        self.assertContains(response, "componente=vencidos_sem_acordo")
+        self.assertContains(response, "R$ 580,00 em acordos</b>")
+        self.assertContains(response, 'class="payables-title-card is-agreement"', count=1)
+        self.assertContains(response, ">Acordo</strong>")
+        self.assertContains(response, "Pela classificação da conta no MV")
+        # Prorrogação: só histórico.
+        self.assertContains(response, "Vencimento prorrogado no MV")
         self.assertContains(response, "orig. 10/04/2026")
-        self.assertContains(response, ">Em acordo</strong>")
-        self.assertContains(response, "VENCIMENTO ORIGINAL")
-        self.assertContains(response, "NOVO VENCIMENTO (ACORDO)")
-        self.assertContains(response, "21/12/2026")
-        self.assertContains(response, "12/11/2026")
-        self.assertContains(response, "Parcela criada no parcelamento")
+        self.assertContains(response, "NOVO VENCIMENTO")
+        self.assertNotContains(response, "Dívida vencida em acordo")
 
     @patch("core.views.api_get")
-    def test_sem_acordo_nao_mostra_a_divisao(self, api_get):
+    def test_acordo_so_pela_observacao_fica_sinalizado(self, api_get):
+        data = payload_com_acordo()
+        titulo = data["fornecedores"][0]["titulos"][1]
+        titulo.update({"classificacao": None, "origem_acordo_v2": "observacao_mv",
+                       "pendencia_classificacao_v2": "somente_observacao"})
+        data["financeiro_v2"]["valores"]["acordos_so_observacao"] = "580.00"
+        api_get.return_value = data
+
+        response = lazy_get(self.client, URL, details=True)
+
+        self.assertContains(response, "R$ 580,00 identificados só pela observação: validar")
+        self.assertContains(response, ">Acordo *</strong>")
+        self.assertContains(response, "Só pela observação: validar a classificação no MV")
+
+    @patch("core.views.api_get")
+    def test_sem_acordo_nao_destaca_titulo(self, api_get):
         api_get.return_value = existing_tests.ContasPagarTests.payload()
         response = lazy_get(self.client, URL, details=True)
-        self.assertNotContains(response, "payables-debt-split")
-        self.assertNotContains(response, "is-agreement")
+        self.assertNotContains(response, "payables-title-card is-agreement")
+        self.assertNotContains(response, "em acordos</b>")
+        self.assertNotContains(response, "identificados só pela observação")
 
-    def test_card_em_acordo_filtra_pela_api(self):
-        self.assertEqual(
-            summary_card_filters({"componente": "em_acordo"}),
-            {"componente": "em_acordo"},
-        )
+    def test_cards_novos_filtram_pela_api(self):
+        for componente in ("vencidos_sem_acordo", "acordos", "demais_a_vencer"):
+            self.assertEqual(
+                summary_card_filters({"componente": componente}),
+                {"componente": componente},
+            )
 
-    def test_planilha_traz_vencimento_original_e_status(self):
+    def test_planilha_traz_grupo_status_e_prorrogacao(self):
         fornecedor = payload_com_acordo()["fornecedores"][0]
         sheet = load_workbook(BytesIO(build_payables_workbook([fornecedor])))["Contas vencidas"]
         linhas = {
             sheet.cell(row=r, column=HEADERS.index("Título") + 1).value: r
-            for r in (2, 3)
+            for r in (2, 3, 4)
         }
         valor = lambda titulo, header: sheet.cell(
             row=linhas[titulo], column=HEADERS.index(header) + 1
         ).value
         self.assertEqual(HEADERS[-3:], ACORDO_HEADERS)
-        self.assertEqual(valor("225814", "Status"), "Em acordo")
-        self.assertEqual(valor("225814", "Vencimento original (acordo)").date().isoformat(), "2026-04-10")
-        self.assertEqual(valor("225814", "Data do acordo").date().isoformat(), "2026-11-12")
-        self.assertEqual(valor("225814", "Em acordo do fornecedor"), 9700)
+        self.assertEqual(valor("225814", "Status"), "Acordo")
+        self.assertEqual(valor("225814", "Grupo financeiro"), "Acordo")
+        self.assertEqual(valor("225814", "Origem do acordo"), "Classificação do MV")
+        self.assertEqual(valor("225814", "Acordos do fornecedor"), 580)
         self.assertEqual(valor("99", "Status"), "Em atraso")
-        self.assertIsNone(valor("99", "Vencimento original (acordo)"))
+        self.assertEqual(valor("99", "Grupo financeiro"), "Vencido sem acordo")
+        self.assertEqual(valor("99", "Vencidos sem acordos do fornecedor"), 500000)
+        self.assertIsNone(valor("99", "Vencimento original (prorrogação)"))
+        self.assertEqual(valor("225900", "Status"), "A vencer")
+        self.assertEqual(valor("225900", "Grupo financeiro"), "A vencer sem acordo")
+        self.assertEqual(
+            valor("225900", "Vencimento original (prorrogação)").date().isoformat(), "2026-04-10"
+        )
 
 
 class ExportacaoFiltroTests(TestCase):

@@ -136,3 +136,25 @@
 .payables-agreement-detail small { font-size: .6rem; font-weight: 800; letter-spacing: .05em; color: #7a6a55; }
 .payables-agreement-detail b { color: #3d2a0a; font-size: .8rem; }
 @media (max-width: 760px) { .payables-agreement-detail { grid-template-columns: 1fr 1fr; } }
+
+/* Vencidos sem acordos / Acordos (financeiro v2): 7 cards na Operação e na Gestão. */
+.payables-kpis .is-agreement-card { border-top: 3px solid #d89a2b; }
+.payables-kpis .is-agreement-card .payables-kpi-icon { background: #fff3dc; color: #8a5200; }
+.payables-kpis .is-agreement-card > strong { color: #8a5200; }
+.payables-kpi-pending { position: relative; z-index: 2; font-size: .7rem; font-weight: 700; color: #8a5200; }
+.payables-kpis.payables-kpis--operational { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.payables-kpis:not(.payables-kpis--operational) { grid-template-columns: repeat(3, minmax(150px, 1fr)); }
+@media (min-width: 1600px) {
+  .payables-kpis.payables-kpis--operational { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .payables-kpis.payables-kpis--operational.is-period-filtered { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .payables-kpis:not(.payables-kpis--operational) { grid-template-columns: repeat(6, minmax(150px, 1fr)); }
+  .payables-kpis.is-period-filtered:not(.payables-kpis--operational) { grid-template-columns: repeat(5, minmax(150px, 1fr)); }
+}
+@media (max-width: 1000px) {
+  .payables-kpis.payables-kpis--operational, .payables-kpis:not(.payables-kpis--operational) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .payables-kpis.payables-kpis--operational, .payables-kpis:not(.payables-kpis--operational) { grid-template-columns: 1fr; }
+}
+.payables-cash-split.is-three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 760px) { .payables-cash-split.is-three { grid-template-columns: 1fr; } }
