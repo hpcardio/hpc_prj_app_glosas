@@ -103,6 +103,15 @@
     {% endif %}{% endwith %}
 
     {% with e=simulacao.escolhas %}
+    {% if e.modo == 'entrada_existente' %}
+    <div class="cp-imp__aviso">Esta nota já tem entrada no MV. A importação não cria outra entrada: troca as duplicatas da entrada pelos boletos e gera o título a partir dela.</div>
+    <div class="cf-campos ns-escolhas">
+      <span class="follow-up-glosa-card-field"><small>USUÁRIO MV</small><strong>{{ e.usuario_mv|default:'—' }}</strong></span>
+      <span class="follow-up-glosa-card-field"><small>ENTRADA NO MV</small><strong>{% if e.entrada %}{{ e.entrada.cd_ent_serv }} · documento {{ e.entrada.nr_documento }} série {{ e.entrada.nr_serie }}{% else %}—{% endif %}</strong></span>
+      <span class="follow-up-glosa-card-field"><small>LANÇADA POR</small><strong>{% if e.entrada %}{{ e.entrada.cd_usuario|default:'—' }}{% if e.entrada.dt_entrada %} · {{ e.entrada.dt_entrada|api_date }}{% endif %}{% else %}—{% endif %}</strong></span>
+      <span class="follow-up-glosa-card-field"><small>DUPLICATAS SUBSTITUÍDAS</small><strong>{% for d in e.duplicatas_antigas %}{{ d.cd_parcela }}ª {{ d.dt_vencimento|api_date }} R$ {{ d.vl_parcela|br_currency }}{% if not forloop.last %} · {% endif %}{% empty %}nenhuma{% endfor %}</strong></span>
+    </div>
+    {% else %}
     <div class="cf-campos ns-escolhas">
       <span class="follow-up-glosa-card-field"><small>USUÁRIO MV</small><strong>{{ e.usuario_mv|default:'—' }}</strong></span>
       <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong>{% if e.fornecedor %}{{ e.fornecedor.cd_fornecedor }} · {{ e.fornecedor.nm_fornecedor }}{% else %}—{% endif %}</strong></span>
@@ -111,11 +120,12 @@
       <span class="follow-up-glosa-card-field"><small>CONTA DO FORNECEDOR</small><strong>{{ e.conta_fornecedor.cd_reduzido|default:'—' }}</strong></span>
       <span class="follow-up-glosa-card-field"><small>MODELO USADO</small><strong>{% if e.modelo %}entrada {{ e.modelo.cd_ent_serv }} (NF {{ e.modelo.nr_documento }}, {{ e.modelo.cd_usuario }}){% else %}sem lançamento anterior{% endif %}</strong></span>
     </div>
+    {% endif %}
     {% endwith %}
 
     {% if simulacao.apta and simulacao.assinatura %}
     {% if simulacao.gravacao_habilitada %}
-    <form method="post" class="follow-up-batch-toolbar cp-imp__importar" onsubmit="return confirm('Gravar esta NFS-e no MV de produção com o seu login MV ({{ simulacao.escolhas.usuario_mv }})? A entrada de serviço e o título no Contas a Pagar serão criados agora.')">{% csrf_token %}
+    <form method="post" class="follow-up-batch-toolbar cp-imp__importar" onsubmit="return confirm('Gravar esta NFS-e no MV de produção com o seu login MV ({{ simulacao.escolhas.usuario_mv }})? {% if simulacao.escolhas.modo == 'entrada_existente' %}As duplicatas da entrada {{ simulacao.escolhas.entrada.cd_ent_serv }} serão trocadas pelos boletos e o título no Contas a Pagar será criado agora.{% else %}A entrada de serviço e o título no Contas a Pagar serão criados agora.{% endif %}')">{% csrf_token %}
       <input type="hidden" name="acao" value="importar_mv"><input type="hidden" name="assinatura" value="{{ simulacao.assinatura }}">
       <input type="hidden" name="cnpj" value="{{ nota_aberta.nota.prestador_cnpj }}"><input type="hidden" name="numero" value="{{ nota_aberta.nota.numero_nfse }}">
       <input type="hidden" name="situacao" value="{{ filtros.situacao }}">{% if filtros.fornecedor %}<input type="hidden" name="fornecedor" value="{{ filtros.fornecedor }}">{% endif %}{% if filtros.numero %}<input type="hidden" name="numero" value="{{ filtros.numero }}">{% endif %}<input type="hidden" name="nota" value="{{ nota_aberta.chave }}">
