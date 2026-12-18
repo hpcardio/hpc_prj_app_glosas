@@ -1923,6 +1923,8 @@ class ContasPagarTests(TestCase):
                 'valor_vencido': '500000.00',
                 'valor_total': '650000.00',
                 'valor_total_vencido': '500000.00',
+                'valor_vencidos_sem_acordo_v2': '500000.00',
+                'valor_acordos_v2': '0.00',
                 'valor_total_honrado': '150000.00',
                 'total_dias_vencidos': 250,
                 'saldo_a_pagar': '500000.00',
@@ -1952,6 +1954,7 @@ class ContasPagarTests(TestCase):
                     'valor_total_honrado': '150000.00',
                     'saldo_a_pagar': '500000.00',
                     'dias_vencidos': 100,
+                    'grupo_financeiro_v2': 'vencidos_sem_acordo',
                     'pagamentos': [{
                         'id': 31,
                         'data_pagamento': '2026-09-17',
@@ -1975,6 +1978,18 @@ class ContasPagarTests(TestCase):
                 'saldo_negociar': '4900000.00',
                 'valor_corrente': '900000.00',
                 'fornecedores_vencidos': 1,
+            },
+            'financeiro_v2': {
+                'valores': {
+                    'vencidos_sem_acordo': '4100000.00',
+                    'acordos': '1300000.00',
+                    'acordos_vencidos': '900000.00',
+                    'acordos_a_vencer': '400000.00',
+                    'acordos_so_observacao': '0.00',
+                    'demais_a_vencer': '500000.00',
+                    'total_dois_grupos': '5400000.00',
+                },
+                'fornecedores': {'vencidos_sem_acordo': 1, 'acordos': 0},
             },
             'historico': [],
         }
@@ -2043,7 +2058,8 @@ class ContasPagarTests(TestCase):
         response = lazy_get(self.client, '/financeiro/contas-a-pagar/gestao/', details=True)
 
         self.assertContains(response, 'CONTAS CORRENTES')
-        self.assertContains(response, 'DÍVIDA VENCIDA')
+        self.assertContains(response, '3 · VENCIDOS SEM ACORDOS')
+        self.assertContains(response, '2 · ACORDOS')
         self.assertContains(response, 'Regra de decisão')
         self.assertNotContains(response, 'Análise gerencial do registro')
         self.assertContains(response, 'Títulos do fornecedor')
@@ -10118,14 +10134,16 @@ class ReceitaCertaLayoutTests(TestCase):
                 with self.subTest(modo=modo, filtros=filtros):
                     html = render_to_string('contas_pagar.html', {
                         'modo': modo, 'filtros': filtros, 'resumo': resumo,
+                        'v2': {'vencidos_sem_acordo': '100.00', 'acordos': '55.00'},
                     })
                     kpis = html.split('<div class="payables-kpis', 1)[1].split('\n  </div>', 1)[0]
                     cards.append('<div class="payables-kpis' + kpis + '</div>')
                     self.assertNotIn('999,99', kpis)
-                    for label in ('DIVIDA VENCIDA', 'NOVA DIVIDA VENCIDA - 7 DIAS',
+                    for label in ('VENCIDOS SEM ACORDOS', 'ACORDOS — VENCIDOS E A VENCER',
+                                  'NOVA DIVIDA VENCIDA - 7 DIAS',
                                   'PAGAR AGORA', 'SALDO A NEGOCIAR'):
                         self.assertIn(label, kpis)
-                    for amount in ('100,00', '25,00', '10,00', '90,00'):
+                    for amount in ('100,00', '55,00', '25,00', '10,00', '90,00'):
                         self.assertIn(amount, kpis)
                     if not filtros:
                         self.assertIn('TOTAL A PAGAR', kpis)

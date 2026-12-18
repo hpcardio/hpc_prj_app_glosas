@@ -86,24 +86,26 @@ class PayablesSummaryCardFilterTests(TestCase):
         payload["resumo"]["vencidos_dia_anterior"] = "321.00"
         api_get.return_value = payload
         response = self.client.get(self.url, {
-            "fragmento": "resumo", "componente": "vencida",
+            "fragmento": "resumo", "componente": "vencidos_sem_acordo",
             "vencidos_dia_anterior": "true", "page": "1",
         })
         params = api_get.call_args.kwargs["params"]
-        self.assertEqual(params["componente"], "vencida")
+        self.assertEqual(params["componente"], "vencidos_sem_acordo")
         self.assertEqual(params["vencidos_dia_anterior"], "true")
         self.assertContains(response, "is-alert is-filterable is-selected")
         self.assertContains(response, 'aria-checked="true"')
         self.assertContains(response, "R$ 321,00")
-        self.assertContains(response, "Exibindo os fornecedores que compõem <strong>Dívida vencida</strong>")
+        self.assertContains(response, "Exibindo os fornecedores que compõem <strong>Vencidos sem acordos</strong>")
         # Clicking the active card again removes it; other cards switch to theirs.
         self.assertContains(response, 'href="?vencidos_dia_anterior=true" title="Remover filtro"')
-        self.assertContains(response, 'href="?vencidos_dia_anterior=true&amp;componente=a_vencer"')
-        self.assertContains(response, 'href="?componente=vencida" role="switch"')
-        # Clicks are handled in place by payables-lazy.js (no full reload).
-        self.assertContains(response, "data-payables-filter", count=8)
-        self.assertContains(response, 'name="componente" value="vencida"')
-        self.assertIn("componente=vencida", response.context["export_url"])
+        self.assertContains(response, 'href="?vencidos_dia_anterior=true&amp;componente=demais_a_vencer"')
+        self.assertContains(response, 'href="?vencidos_dia_anterior=true&amp;componente=acordos"')
+        self.assertContains(response, 'href="?componente=vencidos_sem_acordo" role="switch"')
+        # Clicks are handled in place by payables-lazy.js (no full reload):
+        # toggle, 7 cards and the "remove filter" note.
+        self.assertContains(response, "data-payables-filter", count=9)
+        self.assertContains(response, 'name="componente" value="vencidos_sem_acordo"')
+        self.assertIn("componente=vencidos_sem_acordo", response.context["export_url"])
 
     @patch("core.views.api_get")
     def test_invalid_card_is_ignored_and_other_views_have_no_links(self, api_get):
@@ -128,7 +130,7 @@ class PayablesSummaryCardFilterTests(TestCase):
     @patch("core.views.api_get")
     def test_removing_the_last_filter_links_to_the_clean_page(self, api_get):
         api_get.return_value = existing_tests.ContasPagarTests.payload()
-        response = self.client.get(self.url, {"fragmento": "resumo", "componente": "vencida"})
+        response = self.client.get(self.url, {"fragmento": "resumo", "componente": "acordos"})
         self.assertContains(response, 'href="./" title="Remover filtro"')
         self.assertNotContains(response, 'href="?"')
 

@@ -64,6 +64,10 @@ def extra_filters(query):
 
 # Operação summary cards that filter the supplier list (API "componente").
 SUMMARY_CARDS = (
+    ("vencidos_sem_acordo", "Vencidos sem acordos"),
+    ("acordos", "Acordos — vencidos e a vencer"),
+    ("demais_a_vencer", "A vencer sem acordo"),
+    # Cards anteriores: links salvos continuam filtrando.
     ("a_pagar", "Total a pagar"),
     ("a_vencer", "A vencer"),
     ("vencida", "Dívida vencida"),
