@@ -108,7 +108,7 @@
         </span>
         <span class="result-total result-total--value">
           <span>Valor glosado</span>
-          <strong>R$ {{ resumo.valor_total_glosado|br_currency }}</strong>
+          <strong data-glosa-summary-glosado>R$ {{ resumo.valor_total_glosado|br_currency }}</strong>
         </span>
         <span class="result-total result-total--value">
           <span>Total recursado</span>
@@ -120,7 +120,7 @@
         </span>
         <span class="result-total result-total--value">
           <span>Valor pendente</span>
-          <strong>R$ {{ resumo.valor_total_pendente|br_currency }}</strong>
+          <strong data-glosa-summary-pending>R$ {{ resumo.valor_total_pendente|br_currency }}</strong>
         </span>
       </div>
       {% if pagination.total %}
@@ -191,9 +191,9 @@
           <span class="follow-up-glosa-card-field"><small>DT. ABERTURA</small><strong>{{ processo_card.processo.data_abertura_formatada|default:"-" }}</strong></span>
           <span class="follow-up-glosa-card-field"><small>STATUS</small><strong>{{ processo_card.processo.status_processo|default:"-" }}</strong></span>
           <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>VALOR TOTAL</small><strong>R$ {{ processo_card.valor_total|br_currency }}</strong></span>
-          <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--danger"><small>VALOR GLOSADO</small><strong>R$ {{ processo_card.valor_glosado|br_currency }}</strong></span>
-          <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>VALOR TRATADO</small><strong>R$ {{ processo_card.valor_total_tratado|br_currency }}</strong></span>
-          <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>VALOR PENDENTE</small><strong>R$ {{ processo_card.valor_glosa_pendente|br_currency }}</strong></span>
+          <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--danger"><small>VALOR GLOSADO</small><strong data-follow-up-total="glosado">R$ {{ processo_card.valor_glosado|br_currency }}</strong></span>
+          <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>VALOR TRATADO</small><strong data-follow-up-total="tratado">R$ {{ processo_card.valor_total_tratado|br_currency }}</strong></span>
+          <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>VALOR PENDENTE</small><strong data-follow-up-total="pendente">R$ {{ processo_card.valor_glosa_pendente|br_currency }}</strong></span>
           </div>
           <span class="follow-up-glosa-pdf-slot">
             {% if processo_card.possui_recurso %}
@@ -216,6 +216,11 @@
             class="follow-up-glosa-remessa"
             data-follow-up-expansion-kind="remessa"
             data-follow-up-expansion-key="{{ card.detalhe_dom_id }}"
+            data-total-glosado="{{ card.valor_glosado|default_if_none:''|stringformat:'s' }}"
+            data-total-tratado="{{ card.valor_total_tratado|default_if_none:''|stringformat:'s' }}"
+            data-total-pendente="{{ card.valor_glosa_pendente|default_if_none:''|stringformat:'s' }}"
+            data-total-recursado="{{ card.valor_total_recursado|default_if_none:''|stringformat:'s' }}"
+            data-total-acatado="{{ card.valor_total_acatado|default_if_none:''|stringformat:'s' }}"
             x-data="{
               remessaOpen: window.isFollowUpExpanded('remessa', '{{ card.detalhe_dom_id }}') || (window.followUpExpandLevel || 0) >= 2,
               loadDetails() {
@@ -264,12 +269,24 @@
                 <span class="follow-up-glosa-card-field"><small>{% if card.origem == "petrobras" %}PROTOCOLO{% else %}PROTOCOLO TRUE{% endif %}</small><strong>{{ card.numero_protocolo|default:"-" }}</strong></span>
                 <span class="follow-up-glosa-card-field"><small>COMPETÊNCIA</small><strong>{{ card.data_competencia_formatada }}</strong></span>
                 <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>VALOR TOTAL</small><strong>{% if card.valor_itens is None %}Não informado{% else %}R$ {{ card.valor_itens|br_currency }}{% endif %}</strong></span>
-                <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--danger"><small>VALOR GLOSADO</small><strong>R$ {{ card.valor_glosado|br_currency }}</strong></span>
-                <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>VALOR TRATADO</small><strong>R$ {{ card.valor_total_tratado|br_currency }}</strong></span>
-                <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>TOTAL PENDENTE</small><strong>R$ {{ card.valor_glosa_pendente|br_currency }}</strong></span>
+                <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--danger"><small>VALOR GLOSADO</small><strong data-follow-up-total="glosado">R$ {{ card.valor_glosado|br_currency }}</strong></span>
+                <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>VALOR TRATADO</small><strong data-follow-up-total="tratado">R$ {{ card.valor_total_tratado|br_currency }}</strong></span>
+                <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>TOTAL PENDENTE</small><strong data-follow-up-total="pendente">R$ {{ card.valor_glosa_pendente|br_currency }}</strong></span>
               </div>
             <div class="follow-up-glosa-remessa-body" x-show="remessaOpen" x-cloak>
-              <div id="follow-up-glosa-detail-{{ card.detalhe_dom_id }}" class="follow-up-glosa-card-content">
+              <div
+                id="follow-up-glosa-detail-{{ card.detalhe_dom_id }}"
+                class="follow-up-glosa-card-content"
+                {% if card.detalhes_carregados %}
+                {# Totais recalculados ao abrir a remessa: corrigem os cards montados antes de tratativas salvas em outra aba. #}
+                data-follow-up-fresh-totals
+                data-total-glosado="{{ card.valor_glosado|default_if_none:''|stringformat:'s' }}"
+                data-total-tratado="{{ card.valor_total_tratado|default_if_none:''|stringformat:'s' }}"
+                data-total-pendente="{{ card.valor_glosa_pendente|default_if_none:''|stringformat:'s' }}"
+                data-total-recursado="{{ card.valor_total_recursado|default_if_none:''|stringformat:'s' }}"
+                data-total-acatado="{{ card.valor_total_acatado|default_if_none:''|stringformat:'s' }}"
+                {% endif %}
+              >
           {% if card.detalhes_carregados %}
           {% for atendimento in card.atendimentos_paciente %}
           <section
@@ -806,6 +823,48 @@
     });
     sessionStorage.setItem(window.followUpExpansionStorageKey, JSON.stringify(state));
   };
+  // Os cards (topo, processo e remessa) são montados na abertura da página e
+  // só acompanham o que é salvo nesta aba. Ao abrir uma remessa, o detalhe vem
+  // recalculado: aplica a diferença nos cards acima dela.
+  window.syncFollowUpTotals = (detail) => {
+    if (!detail || detail.dataset.followUpFreshTotals === 'aplicado') return;
+    detail.dataset.followUpFreshTotals = 'aplicado';
+    const remessa = detail.closest('[data-follow-up-expansion-kind="remessa"]');
+    if (!remessa) return;
+    const processo = remessa.parentElement?.closest('[data-follow-up-expansion-kind="processo"]');
+    const amount = (value) => (value === undefined || value === '' || value === 'None' ? null : Number(value));
+    const addTo = (element, delta) => {
+      if (!element || !delta) return;
+      const current = Number(element.textContent.replace(/[^\d-]/g, '')) / 100;
+      element.textContent = (current + delta).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    };
+    // O primeiro total encontrado é o do próprio cabeçalho (vem antes das remessas).
+    const headerTotal = (scope, field) => scope?.querySelector(
+      `.follow-up-glosa-card-header-row [data-follow-up-total="${field}"], .follow-up-glosa-remessa-header [data-follow-up-total="${field}"]`
+    );
+    const summary = {
+      glosado: '[data-glosa-summary-glosado]',
+      pendente: '[data-glosa-summary-pending]',
+      recursado: '[data-glosa-summary-recursed]',
+      acatado: '[data-glosa-summary-accepted]'
+    };
+    const fields = { glosado: 'totalGlosado', tratado: 'totalTratado', pendente: 'totalPendente', recursado: 'totalRecursado', acatado: 'totalAcatado' };
+    Object.entries(fields).forEach(([field, key]) => {
+      const before = amount(remessa.dataset[key]);
+      const after = amount(detail.dataset[key]);
+      if (before === null || after === null || Number.isNaN(before) || Number.isNaN(after)) return;
+      const delta = Math.round((after - before) * 100) / 100;
+      remessa.dataset[key] = detail.dataset[key];
+      if (!delta) return;
+      if (field in summary) addTo(document.querySelector(summary[field]), delta);
+      if (field === 'recursado' || field === 'acatado') return;
+      addTo(headerTotal(remessa, field), delta);
+      addTo(headerTotal(processo, field), delta);
+    });
+  };
+  document.addEventListener('htmx:afterSettle', () => {
+    document.querySelectorAll('[data-follow-up-fresh-totals=""]').forEach(window.syncFollowUpTotals);
+  });
   window.followUpExpandLevel = 0;
   window.followUpBatchTreatment = function (expansionKey) {
     return {
