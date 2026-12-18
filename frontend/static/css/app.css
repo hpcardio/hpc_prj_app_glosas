@@ -15801,6 +15801,7 @@ a.collapse-action { text-decoration: none; }
 .ns-card--pendente .ns-situacao { color: #b02a21; }
 .ns-falta-boleto { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
 .ns-falta-boleto::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c8372d; box-shadow: 0 0 0 3px rgba(200, 55, 45, 0.2); }
+.ns-entrada-mv { background: #e7eefb; color: #1f4f9c; }
 .ns-card--a_classificar .ns-situacao { color: #a8650f; }
 .ns-card--lancada .ns-situacao { color: var(--muted); }
 .ns-sem-setor { color: #a8650f; }

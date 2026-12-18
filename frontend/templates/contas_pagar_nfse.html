@@ -137,7 +137,7 @@
             {% elif item.devolvida %}<span class="ns-devolvida" title="Importação desfeita pelo financeiro: {{ item.importacao_desfeita.motivo }}">Devolvida pelo financeiro</span>
             {% elif item.pronta %}Pronta para o financeiro
             {% elif item.boletos.com_divergencia %}Boleto com divergência
-            {% else %}<span class="ns-falta-boleto">A lançar · falta boleto</span>{% endif %}{% if item.boletos.fora_do_prazo %} <em class="cf-dias cf-dias--proximo" title="Boleto fora do prazo de 3 dias úteis, com justificativa">atraso</em>{% endif %}</strong></span>
+            {% else %}<span class="ns-falta-boleto">A lançar · falta boleto</span>{% endif %}{% if item.entrada_mv %} <em class="cf-dias ns-entrada-mv" title="Entrada {{ item.mv.cd_ent_serv }} já lançada no MV; o financeiro ainda não gerou o título">entrada no MV</em>{% endif %}{% if item.boletos.fora_do_prazo %} <em class="cf-dias cf-dias--proximo" title="Boleto fora do prazo de 3 dias úteis, com justificativa">atraso</em>{% endif %}</strong></span>
           <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>VALOR</small><strong>R$ {{ item.valor_servicos|br_currency }}</strong></span>
           <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>LÍQUIDO</small><strong>{% if item.valor_liquido is not None %}R$ {{ item.valor_liquido|br_currency }}{% else %}—{% endif %}</strong></span>
         </div>
@@ -167,6 +167,8 @@
               {% if item.situacao == 'lancada' %}<span class="follow-up-glosa-card-field"><small>NO MV</small><strong>{% if item.mv.cd_ent_serv %}Entrada {{ item.mv.cd_ent_serv }}{% endif %}{% if item.mv.cd_con_pag %}{% if item.mv.cd_ent_serv %} · {% endif %}Título {{ item.mv.cd_con_pag }}{% endif %}</strong></span>
               <span class="follow-up-glosa-card-field"><small>LANÇADO POR</small><strong>{% if item.mv.lancado_por_nome %}{{ item.mv.lancado_por_nome }}{% else %}{{ item.mv.lancado_por|join_or_dash }}{% endif %}</strong></span>
               <span class="follow-up-glosa-card-field"><small>LANÇADO EM</small><strong>{% if item.mv.lancado_em %}{{ item.mv.lancado_em|api_date }}{% else %}—{% endif %}</strong></span>{% endif %}
+              {% if item.entrada_mv %}<span class="follow-up-glosa-card-field"><small>NO MV</small><strong>Entrada {{ item.mv.cd_ent_serv }} · sem título</strong></span>
+              <span class="follow-up-glosa-card-field"><small>ENTRADA LANÇADA POR</small><strong>{% if item.mv.lancado_por_nome %}{{ item.mv.lancado_por_nome }}{% else %}{{ item.mv.lancado_por|join_or_dash }}{% endif %}{% if item.mv.lancado_em %} · {{ item.mv.lancado_em|api_date }}{% endif %}</strong></span>{% endif %}
             </div>
             {% if item.discriminacao %}<p class="ns-discriminacao">{{ item.discriminacao }}</p>{% endif %}
           </section>
@@ -198,7 +200,7 @@
           {% include "partials/contas_pagar_nfse_boletos.html" %}
           {% elif item.situacao == 'pendente' %}
           <div class="follow-up-batch-toolbar cf-acoes">
-            <span>{% if item.boletos %}{{ item.boletos.quantidade }} boleto{{ item.boletos.quantidade|pluralize }} · R$ {{ item.boletos.soma|br_currency }} · 1º vencimento {{ item.boletos.primeiro_vencimento|api_date }}{% if item.pronta %} · enviada ao financeiro{% endif %}{% else %}Nenhum boleto anexado. Anexe o PDF do boleto para enviar a nota ao financeiro.{% endif %}</span>
+            <span>{% if item.boletos %}{{ item.boletos.quantidade }} boleto{{ item.boletos.quantidade|pluralize }} · R$ {{ item.boletos.soma|br_currency }} · 1º vencimento {{ item.boletos.primeiro_vencimento|api_date }}{% if item.pronta %} · enviada ao financeiro{% endif %}{% elif item.entrada_mv %}A entrada desta nota já foi lançada no MV, mas o financeiro ainda não gerou o título. Anexe o PDF do boleto para enviar a nota ao financeiro.{% else %}Nenhum boleto anexado. Anexe o PDF do boleto para enviar a nota ao financeiro.{% endif %}</span>
             <div class="ns-acoes-envio">
               {% for boleto_id in item.boletos.ids %}<a class="collapse-action" href="{% url 'contas_pagar_boleto_pdf' boleto_id %}" target="_blank" rel="noopener">{% if item.boletos.ids|length > 1 %}Boleto {{ forloop.counter }}{% else %}Ver boleto{% endif %}</a>{% endfor %}
               <a class="{% if item.boletos %}collapse-action{% else %}btn-acatar cf-botao{% endif %}" href="?{% querystring nota=item.chave %}#nota-{{ item.chave }}">{% if item.boletos %}Gerenciar boletos{% else %}Anexar boleto{% endif %}</a>

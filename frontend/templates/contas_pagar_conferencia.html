@@ -228,6 +228,8 @@
               {% if item.pagamento %}<span class="follow-up-glosa-card-field"><small>PARCELAS QUITADAS</small><strong>{{ item.pagamento.quitadas }} de {{ item.pagamento.parcelas }}{% if item.pagamento.ultimo_pagamento %} · último pagamento {{ item.pagamento.ultimo_pagamento|api_date }}{% endif %}</strong></span>{% endif %}
               {% elif item.etapa == 'lancada_mv' %}
               <span class="follow-up-glosa-card-field"><small>LANÇADA PELO MV</small><strong>{% if item.mv.cd_con_pag %}Título {{ item.mv.cd_con_pag }}{% endif %}{% if item.mv.cd_ent_serv %} · entrada {{ item.mv.cd_ent_serv }}{% endif %}</strong></span>
+              {% elif item.entrada_mv %}
+              <span class="follow-up-glosa-card-field"><small>NO MV</small><strong>Entrada {{ item.mv.cd_ent_serv }} lançada pelo setor · sem título</strong></span>
               {% else %}
               <span class="follow-up-glosa-card-field"><small>NO MV</small><strong>Ainda não lançada</strong></span>
               {% endif %}
@@ -241,7 +243,7 @@
           </section>
 
           <div class="follow-up-batch-toolbar cf-acoes">
-            <span>{% if item.etapa == 'a_importar' %}Conferida e pronta para importar com o seu login MV.{% elif item.etapa == 'pendencia' %}Resolva as pendências com o setor antes de importar.{% elif item.etapa == 'importada' %}Importada pelo Receita Certa. Registre a baixa quando o débito sair{% if item.pode_desfazer %}; desfazer exclui o título e a entrada do MV{% endif %}.{% elif item.etapa == 'paga' %}Paga: todas as parcelas estão quitadas no MV.{% elif item.etapa == 'lancada_mv' %}Lançada diretamente no MV.{% else %}NFS-e cancelada no ISS.{% endif %}</span>
+            <span>{% if item.etapa == 'a_importar' %}Conferida e pronta para importar com o seu login MV.{% elif item.etapa == 'pendencia' %}Resolva as pendências com o setor antes de importar.{% elif item.etapa == 'importada' %}Importada pelo Receita Certa. Registre a baixa quando o débito sair{% if item.pode_desfazer %}; desfazer exclui o título e a entrada do MV{% elif item.importacao.modo == 'entrada_existente' %}; a entrada foi lançada pelo setor, então desfazer só pelo MV{% endif %}.{% elif item.etapa == 'paga' %}Paga: todas as parcelas estão quitadas no MV.{% elif item.etapa == 'lancada_mv' %}Lançada diretamente no MV.{% else %}NFS-e cancelada no ISS.{% endif %}</span>
             <div>
               {% if item.etapa == 'pendencia' %}<a class="collapse-action" href="{% url 'contas_pagar_nfse_setor' %}?situacao=todas&nota={{ item.chave }}#boletos">Ver boletos</a>{% endif %}
               {% if item.etapa == 'a_importar' %}<a class="btn-acatar cf-botao" href="{% url 'contas_pagar_nfse_setor' %}?situacao=pronta&nota={{ item.chave }}&simular=1#simulacao">Simular e importar</a>{% endif %}
