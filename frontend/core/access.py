@@ -219,6 +219,7 @@ ROUTE_PERMISSIONS = {
     "contas_pagar_recorrentes_historico": "contas_pagar_operacao",
     "contas_pagar_recorrentes_historico_titulos": "contas_pagar_operacao",
     "contas_pagar_recorrentes_versoes": "contas_pagar_operacao",
+    "contas_pagar_recorrentes_revisao": "contas_pagar_gestao",
     "contas_pagar_fluxo_caixa": "fluxo_caixa",
     "contas_pagar_fluxo_caixa_dados": "fluxo_caixa",
     "contas_pagar_fluxo_caixa_matriz": "fluxo_caixa",

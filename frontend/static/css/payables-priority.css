@@ -174,3 +174,6 @@
 .payables-recurrence-switch button { border: 0; background: #fff; padding: 4px 10px; font-size: .75rem; }
 .payables-recurrence-switch button.is-active { background: #1f4e78; color: #fff; }
 .payables-title-card.is-non-recurring { border-left: 3px dashed #d9822b; }
+
+.payables-recurrence-search { display: flex; gap: .5rem; align-items: center; margin: .25rem 0 .75rem; max-width: 640px; }
+.payables-recurrence-search .form-control { flex: 1; }

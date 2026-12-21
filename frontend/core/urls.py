@@ -218,6 +218,11 @@ urlpatterns = [
         name="contas_pagar_recorrentes_versoes",
     ),
     path(
+        "financeiro/contas-a-pagar/recorrentes/revisao/",
+        contas_pagar_recorrentes.revisao,
+        name="contas_pagar_recorrentes_revisao",
+    ),
+    path(
         "financeiro/contas-a-pagar/baixas/",
         contas_pagar_baixas.contas_pagar_baixas,
         name="contas_pagar_baixas",

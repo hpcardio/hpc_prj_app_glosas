@@ -122,6 +122,19 @@ class FluxoCaixaTests(TestCase):
         self.assertEqual(linhas[2][2:4], ["'=HYPERLINK(1)", "' +55"])
         self.assertEqual(linhas[2][11], "0,05")
 
+    def test_origem_dos_recorrentes_no_filtro_e_no_csv(self):
+        item = _evento(origem_recorrencia="recorrente_acordo", grupo_recorrencia="FOLHA PJ")
+        with patch(API_GET, return_value={"itens": [item]}) as api_get:
+            self.client.get(f"{URL}lancamentos/", {"origem": "recorrente", "page": "1"})
+            self.assertEqual(api_get.call_args.args[1], {"origem": "recorrente", "page": "1"})
+            response = self.client.get(f"{URL}lancamentos/exportar/", {"origem": "recorrente_acordo"})
+        linhas = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
+        self.assertEqual(linhas[0][-2:], ["Classificação de recorrentes", "Grupo de recorrência"])
+        self.assertEqual(linhas[1][-2:], ["Recorrente em acordo", "FOLHA PJ"])
+        pagina = self.client.get(URL)
+        self.assertContains(pagina, 'id="fx-origem"')
+        self.assertContains(pagina, '<option value="sem_vinculo">Em revisão</option>', html=True)
+
     def test_erro_na_exportacao(self):
         with patch(API_GET, side_effect=ApiError("{}", 503)):
             self.assertEqual(self.client.get(f"{URL}lancamentos/exportar/").status_code, 503)

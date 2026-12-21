@@ -78,6 +78,7 @@
     <div class="fx-atalhos">
       <button type="button" class="panel fx-atalho" id="fx-abertos"><small>Fora da projeção</small><strong id="fx-abertos-valor"></strong><span id="fx-abertos-nota"></span></button>
       <button type="button" class="panel fx-atalho" id="fx-recorrentes"><small>Pagamentos recorrentes</small><strong id="fx-recorrentes-qtd"></strong><span>Por empresa, fornecedor e natureza. Ver lançamentos</span></button>
+      <button type="button" class="panel fx-atalho" id="fx-origem-recorrente" hidden><small>Saídas previstas · fornecedores recorrentes</small><strong id="fx-origem-valor"></strong><span id="fx-origem-nota"></span></button>
     </div>
   </section>
 
@@ -92,6 +93,7 @@
         <select class="form-select" id="fx-fase" aria-label="Situação"><option value="">Todas as situações</option>{% for valor, rotulo in fases %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select>
         <select class="form-select" id="fx-tipo" aria-label="Tipo de lançamento"><option value="">Todos os tipos</option>{% for valor, rotulo in tipos %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select>
         <select class="form-select" id="fx-natureza" aria-label="Natureza"><option value="">Todas as naturezas</option></select>
+        <select class="form-select" id="fx-origem" aria-label="Origem pela classificação de recorrentes" hidden><option value="">Todas as origens</option>{% for valor, rotulo in origens %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select>
       </div>
       <div class="fx-rolagem" id="fx-lanc-tabela"></div>
       <p class="fx-nota">A data é a do pagamento ou recebimento no realizado e a do vencimento ou previsão nos demais.</p>
@@ -126,10 +128,11 @@
     <p><strong>Entradas previstas.</strong> Remessas do Fluxo do recebimento ainda não pagas, pelo valor líquido e na data prevista de pagamento. Os títulos a receber do MV não são somados, para não contar a mesma receita duas vezes.</p>
     <p><strong>Saldo inicial.</strong> Último extrato de cada conta enviado em Extratos e baixa. Conta sem extrato tem saldo a confirmar, que não é o mesmo que zero.</p>
     <p><strong>Recorrência.</strong> Pagamentos presentes em pelo menos 3 dos últimos 4 meses completos, para a mesma empresa, fornecedor e natureza. A estimativa usa a mediana dos meses com pagamento, só completa Operação e Tributos correntes e desconta o que já está lançado.</p>
+    <p><strong>Fornecedores recorrentes.</strong> Quando a classificação de recorrentes está ativa, cada título do contas a pagar mostra a origem da despesa: recorrente, fora da recorrência ou em revisão. A parcela de acordo é separada primeiro e não entra no subtotal recorrente de operação, para não contar duas vezes.</p>
     <p><strong>Natureza e acordos.</strong> Vêm da classificação do MV ou, quando ela não existe, do texto do título. O critério usado aparece no detalhe de cada lançamento.</p>
     <p><strong>13º salário.</strong> Só o que já foi lançado no MV, sem provisão calculada.</p>
     <p>Esta tela é de consulta: não altera títulos, dívidas nem histórico no MV.</p>
   </template>
 </div>
-<script src="{% static 'js/fluxo-caixa.js' %}?v=20261216-1" defer></script>
+<script src="{% static 'js/fluxo-caixa.js' %}?v=20261221-1" defer></script>
 {% endblock %}
