@@ -72,5 +72,5 @@
   </div>
 </section>
 {% endif %}
-{% if gestor %}<p class="rc-nota"><a href="{% url 'contas_pagar_recorrentes_versoes' %}">Versões da classificação (carga e conferência)</a></p>{% endif %}
+<p class="rc-nota">{% if screen_access.contas_pagar_gestao %}<a href="{% url 'contas_pagar_recorrentes_revisao' %}">Revisar títulos novos</a>{% endif %}{% if gestor %}{% if screen_access.contas_pagar_gestao %} · {% endif %}<a href="{% url 'contas_pagar_recorrentes_versoes' %}">Versões da classificação (carga e conferência)</a>{% endif %}</p>
 {% endblock %}

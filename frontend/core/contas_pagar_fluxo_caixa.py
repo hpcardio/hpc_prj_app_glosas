@@ -18,7 +18,7 @@ FLUXO_CAIXA_PATH = "/app_glosas/financeiro/contas-a-pagar/fluxo-de-caixa"
 TIMEOUT = 60
 EXPORT_TIMEOUT = 110
 FILTROS = ("empresa", "horizonte", "agrupar", "estimativas", "contas_fora")
-FILTROS_LANCAMENTOS = ("fase", "tipo", "natureza", "q")
+FILTROS_LANCAMENTOS = ("fase", "tipo", "natureza", "origem", "q")
 FASES = (
     ("realizado", "Realizado no mês"),
     ("projetado", "Projetado"),
@@ -35,10 +35,18 @@ TIPOS = (
     ("presumido", "Natureza presumida"),
     ("transitoria", "Conta transitória"),
 )
+# Classificação de recorrentes (mesma versão do atalho da Operação). Só
+# aparece com o recurso ligado e uma versão ativa; o acordo vem primeiro.
+ORIGENS = (
+    ("recorrente", "Recorrente (operação)"),
+    ("recorrente_acordo", "Recorrente em acordo"),
+    ("fora", "Fora da recorrência"),
+    ("sem_vinculo", "Em revisão"),
+)
 COLUNAS_CSV = (
     "Identificador", "Empresa", "Fornecedor/cliente", "Documento", "Título", "Parcela", "Data", "Vencimento",
     "Situação", "Natureza", "Direção", "Valor (R$)", "Recorrente", "Acordo", "Entre empresas", "Estimativa",
-    "Critério", "Origem",
+    "Critério", "Origem", "Classificação de recorrentes", "Grupo de recorrência",
 )
 
 
@@ -90,6 +98,7 @@ def pagina(request):
     return _sem_cache(render(request, "contas_pagar_fluxo_caixa.html", {
         "fases": FASES,
         "tipos": TIPOS,
+        "origens": ORIGENS,
         "ve_extratos": can_access_route(user, "contas_pagar_extrato_arquivo"),
     }))
 
@@ -142,6 +151,7 @@ def _linha_csv(item):
         f"{centavos // 100},{centavos % 100:02d}",
         _sim(item.get("recorrente")), _sim(item.get("acordo")), _sim(item.get("interno")),
         _sim(item.get("estimado")), item.get("criterio"), item.get("origem"),
+        dict(ORIGENS).get(item.get("origem_recorrencia"), ""), item.get("grupo_recorrencia"),
     )]
 
 

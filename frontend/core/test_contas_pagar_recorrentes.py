@@ -13,6 +13,7 @@ from core.services import ApiError
 OPERACAO = "/financeiro/contas-a-pagar/operacao/"
 HISTORICO = "/financeiro/contas-a-pagar/recorrentes/historico/"
 VERSOES = "/financeiro/contas-a-pagar/recorrentes/versoes/"
+REVISAO = "/financeiro/contas-a-pagar/recorrentes/revisao/"
 API_REC = "/app_glosas/financeiro/contas-a-pagar/recorrentes"
 
 
@@ -64,6 +65,22 @@ class OperacaoRecorrentesTests(TestCase):
         params = api_get.call_args.kwargs["params"]
         self.assertNotIn("recorrencia", params)
         self.assertNotIn("empresa", params)
+
+    @patch("core.views.api_get")
+    def test_busca_por_grupo_ou_titulo_so_no_filtro_de_recorrencia(self, api_get):
+        api_get.return_value = payload_operacao()
+        self.assertNotContains(lazy_get(self.client, OPERACAO), "payables-recurrence-search")
+        response = lazy_get(self.client, OPERACAO, {"recorrencia": "recorrentes", "empresa": "2", "q": "folha"})
+        self.assertEqual(api_get.call_args.kwargs["params"]["q"], "folha")
+        self.assertContains(response, 'class="payables-recurrence-search"')
+        self.assertContains(response, 'placeholder="Grupo, fornecedor, código, título ou documento"')
+        html = response.content.decode()
+        busca = html[html.index('class="payables-recurrence-search"'):]
+        busca = busca[:busca.index("</form>")]
+        self.assertIn('<input type="hidden" name="recorrencia" value="recorrentes">', busca)
+        self.assertIn('<input type="hidden" name="empresa" value="2">', busca)
+        self.assertContains(response, "Limpar busca")
+        self.assertContains(response, "Revisar títulos novos")
 
     @patch("core.views.api_get")
     def test_detalhe_mostra_selo_subtotais_e_classificacao(self, api_get):
@@ -170,5 +187,74 @@ class HistoricoVersoesTests(TestCase):
         response = self.client.get(VERSOES, {"conferir": "rec-v1"})
         self.assertContains(response, "4 de 5")
         self.assertContains(response, "1.710,00")
-        self.assertContains(response, "Lançados depois do corte (precisam de classificação) · 1")
+        self.assertContains(response, "Revisar títulos novos</a>) · 1")
         self.assertContains(response, "desligado")
+
+
+def revisao_payload():
+    return {
+        "versao": "rec-v1", "inicio": "2026-01-01", "corte": "2026-12-18",
+        "quantidades": {"fila": 2, "com_sugestao": 1, "sem_historico": 1, "revisados": 0},
+        "grupos": [{"grupo": "F010", "nome": "AVULSOS", "origem": "Revisão", "tem_recorrencia": 0},
+                   {"grupo": "G001", "nome": "FOLHA PJ", "origem": "Analice", "tem_recorrencia": 1}],
+        "titulos": [{"empresa": 1, "fornecedor": 10, "nome_fornecedor": "FORNECEDOR TESTE", "titulo": 300, "documento": "NF9",
+                     "lancamento": "2026-12-19", "bruto_cent": 50000, "liquido_cent": 49900, "parcelas": 1,
+                     "natureza": "SERVICOS", "sugestao": {
+                         "grupo": "G001", "nome_grupo": "FOLHA PJ", "recorrente": 1, "cenario_47": 1,
+                         "motivo": "Operação mensal", "base": "empresa, fornecedor e natureza",
+                         "titulos_base": 11, "participacao_pct": 100}}],
+        "limitado": False,
+    }
+
+
+class RevisaoTests(TestCase):
+    _entrar = HistoricoVersoesTests._entrar
+
+    def setUp(self):
+        self._entrar(telas=("contas_pagar_operacao", "contas_pagar_gestao"))
+
+    def test_so_quem_tem_a_gestao(self):
+        self._entrar()
+        with patch("core.contas_pagar_recorrentes.api_get") as api_get:
+            response = self.client.get(REVISAO)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("acesso_negado=1", response["Location"])
+        api_get.assert_not_called()
+
+    @patch("core.contas_pagar_recorrentes.api_get")
+    def test_fila_com_sugestao_e_historico_de_revisoes(self, api_get):
+        revisoes = {"versao": "rec-v1", "revisoes": [
+            {"empresa": 1, "titulo": 299, "fornecedor": 10, "grupo": "G001", "grupo_sugerido": "G001", "recorrente": 1,
+             "cenario_47": 1, "motivo": "Mensalidade", "revisor": "Revisora", "revisado_em": "2026-12-21T10:00:00", "vigente": True}]}
+        api_get.side_effect = [revisao_payload(), revisoes]
+        response = self.client.get(REVISAO, {"empresa": "1", "sem_historico": "1", "q": "teste"})
+        self.assertEqual(api_get.call_args_list[0].args, (f"{API_REC}/revisao", {"empresa": "1", "q": "teste", "sem_historico": "true"}))
+        self.assertContains(response, '<option value="G001" selected>G001 · FOLHA PJ</option>', html=True)
+        self.assertContains(response, "Por empresa, fornecedor e natureza · 11 títulos (100%)")
+        self.assertContains(response, 'name="rec_1_300" value="1" checked')
+        self.assertContains(response, "Revisões registradas na versão rec-v1 · 1")
+        self.assertContains(response, "Vigente")
+
+    @patch("core.contas_pagar_recorrentes.api_request")
+    def test_valida_so_as_linhas_marcadas(self, api_request):
+        api_request.return_value.json.return_value = {"versao": "rec-v1", "gravados": 1}
+        response = self.client.post(f"{REVISAO}?empresa=1", {
+            "sel": ["1_300", "x_1"], "grupo_1_300": "F010", "c47_1_300": "1", "motivo_1_300": " Multa avulsa ",
+            "grupo_1_301": "G001", "rec_1_301": "1",
+        })
+        self.assertRedirects(response, f"{REVISAO}?empresa=1", fetch_redirect_response=False)
+        args, kwargs = api_request.call_args
+        self.assertEqual(args, ("POST", f"{API_REC}/revisao"))
+        self.assertEqual(kwargs["json"], {"itens": [
+            {"empresa": 1, "titulo": 300, "grupo": "F010", "recorrente": 0, "cenario_47": 1, "motivo": "Multa avulsa"}]})
+
+    @patch("core.contas_pagar_recorrentes.api_request")
+    def test_recorrente_entra_no_cenario_47_e_erros_da_api(self, api_request):
+        erro = json.dumps({"detail": {"mensagem": "Revisão recusada.", "erros": ["Empresa 1, título 300: informe o motivo."]}})
+        api_request.side_effect = ApiError(erro, 422)
+        with patch("core.contas_pagar_recorrentes.api_get", side_effect=[revisao_payload(), {"revisoes": []}]):
+            response = self.client.post(REVISAO, {"sel": "1_300", "grupo_1_300": "G001", "rec_1_300": "1"}, follow=True)
+        self.assertEqual(api_request.call_args.kwargs["json"]["itens"][0]["cenario_47"], 1)
+        self.assertContains(response, "Revisão recusada. Empresa 1, título 300: informe o motivo.")
+        nada = self.client.post(REVISAO, {}, follow=False)
+        self.assertEqual(nada.status_code, 302)

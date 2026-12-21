@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load static core_extras %}
+{% block breadcrumb_label %}Financeiro · Contas a Pagar · Recorrentes{% endblock %}
+{% block page_title %}Recorrentes · Revisar títulos novos{% endblock %}
+{% block content_class %}follow-up-compact{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/recorrentes.css' %}?v=20261221-2">
+
+<p class="rc-nota">Títulos lançados depois do corte do pacote{% if dados %} ({{ dados.corte|api_date }}, versão {{ dados.versao }}){% endif %} que ainda não têm classificação. O grupo sugerido vem do histórico da mesma empresa, fornecedor e natureza (classificação do MV); sem esse histórico, da empresa e fornecedor e, por último, do fornecedor em outra empresa. Nada entra sem a sua validação: cada uma registra revisor, data, motivo e versão. O pacote e o MV não são alterados.</p>
+
+<section class="panel filter-panel cf-filtros" x-data="{ loading: false }">
+  <form class="remessa-filters" method="get" @submit="loading = true">
+    <div class="filter-row">
+      <div class="filter-group"><label for="rv-empresa">Empresa</label><input id="rv-empresa" class="form-control" name="empresa" inputmode="numeric" value="{{ filtros.empresa|default:'' }}" placeholder="Todas"></div>
+      <div class="filter-group cf-filtro-busca"><label for="rv-q">Fornecedor, código, título ou documento</label><input id="rv-q" class="form-control" name="q" value="{{ filtros.q|default:'' }}"></div>
+      <label class="filter-group rc-check"><input type="checkbox" name="sem_historico" value="1" {% if sem_historico %}checked{% endif %}> Incluir títulos sem histórico</label>
+      <div class="filter-actions">
+        <button class="btn btn-primary" :disabled="loading"><span x-show="!loading">Filtrar</span><span x-show="loading" x-cloak>Consultando o MV...</span></button>
+        <a href="?" class="btn btn-outline-secondary">Limpar</a>
+      </div>
+    </div>
+  </form>
+</section>
+
+{% if dados %}
+<div class="rc-cards">
+  <span class="result-total"><span>Na fila</span><strong>{{ dados.quantidades.fila }}</strong></span>
+  <span class="result-total result-total--treated"><span>Com sugestão</span><strong>{{ dados.quantidades.com_sugestao }}</strong></span>
+  <span class="result-total{% if dados.quantidades.sem_historico %} cf-total--pendencia{% endif %}"><span>Sem histórico</span><strong>{{ dados.quantidades.sem_historico }}</strong></span>
+  <span class="result-total"><span>Já revisados (podem ser revistos)</span><strong>{{ dados.quantidades.revisados }}</strong></span>
+</div>
+
+<section class="panel rc-bloco">
+  <form method="post" x-data="{ enviando: false }" @submit="enviando = true">{% csrf_token %}
+    <div class="rc-tabela-wrap">
+      <table class="table table-sm rc-tabela">
+        <thead><tr>
+          <th>Validar</th><th>Empresa</th><th>Fornecedor</th><th>Título</th><th>Lançamento</th><th>Natureza no MV</th>
+          <th class="text-end">Bruto</th><th>Sugestão</th><th>Grupo</th><th>Recorrente</th><th>47 integrais</th><th>Motivo</th>
+        </tr></thead>
+        <tbody>
+          {% for t in titulos %}
+          <tr>
+            <td><input type="checkbox" name="sel" value="{{ t.chave }}" aria-label="Validar o título {{ t.titulo }}"></td>
+            <td>{{ t.empresa }}</td>
+            <td>{{ t.nome_fornecedor|default:"—" }}<small class="d-block text-muted">{{ t.fornecedor }}</small></td>
+            <td>{{ t.titulo }}<small class="d-block text-muted">{{ t.documento|default:"" }}</small></td>
+            <td>{{ t.lancamento|api_date }}</td>
+            <td>{{ t.natureza }}</td>
+            <td class="text-end">{{ t.bruto|br_currency }}</td>
+            <td>{% if t.sugestao %}<strong>{{ t.sugestao.grupo }}</strong> {{ t.sugestao.nome_grupo|default:"" }}<small class="d-block text-muted">Por {{ t.sugestao.base }} · {{ t.sugestao.titulos_base }} título{{ t.sugestao.titulos_base|pluralize }} ({{ t.sugestao.participacao_pct }}%)</small>{% else %}<span class="text-muted">Sem histórico</span>{% endif %}</td>
+            <td>
+              <select class="form-select form-select-sm" name="grupo_{{ t.chave }}" aria-label="Grupo do título {{ t.titulo }}">
+                {% if not t.sugestao %}<option value="">Escolha</option>{% endif %}
+                {% for g in dados.grupos %}<option value="{{ g.grupo }}" {% if t.sugestao.grupo == g.grupo %}selected{% endif %}>{{ g.grupo }} · {{ g.nome|truncatechars:40 }}</option>{% endfor %}
+              </select>
+            </td>
+            <td><input type="checkbox" name="rec_{{ t.chave }}" value="1" {% if t.sugestao.recorrente %}checked{% endif %} aria-label="Recorrente"></td>
+            <td><input type="checkbox" name="c47_{{ t.chave }}" value="1" {% if t.sugestao.cenario_47 %}checked{% endif %} aria-label="Cenário 47 integrais"></td>
+            <td><input class="form-control form-control-sm" name="motivo_{{ t.chave }}" maxlength="300" value="{{ t.sugestao.motivo|default:'' }}" aria-label="Motivo"></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="12">Nenhum título à espera de revisão{% if not sem_historico %} com sugestão. Marque "Incluir títulos sem histórico" para ver os demais{% endif %}.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if dados.limitado %}<p class="rc-nota">Mostrando os 500 lançamentos mais recentes. Use os filtros para ver os demais.</p>{% endif %}
+    {% if titulos %}
+    <p class="rc-nota">Recorrente entra também no cenário 47 integrais. Deixe "Recorrente" desmarcado para registrar o título como fora da recorrência (por exemplo, multa ou compra avulsa).</p>
+    <button class="btn btn-primary" :disabled="enviando"><span x-show="!enviando">Validar os títulos marcados</span><span x-show="enviando" x-cloak>Gravando...</span></button>
+    {% endif %}
+  </form>
+</section>
+
+<details class="panel rc-bloco rc-detalhe">
+  <summary>Revisões registradas na versão {{ dados.versao }} · {{ revisoes|length }}</summary>
+  <table class="table table-sm rc-tabela">
+    <thead><tr><th>Data</th><th>Revisor</th><th>Empresa</th><th>Título</th><th>Fornecedor</th><th>Grupo</th><th>Sugerido</th><th>Recorrente</th><th>47</th><th>Motivo</th><th>Situação</th></tr></thead>
+    <tbody>
+      {% for r in revisoes %}
+      <tr class="{% if not r.vigente %}text-muted{% endif %}">
+        <td>{{ r.revisado_em|slice:":16"|cut:"T" }}</td><td>{{ r.revisor }}</td><td>{{ r.empresa }}</td><td>{{ r.titulo }}</td><td>{{ r.fornecedor }}</td>
+        <td>{{ r.grupo }}</td><td>{{ r.grupo_sugerido|default:"—" }}</td><td>{{ r.recorrente|yesno:"Sim,Não" }}</td><td>{{ r.cenario_47|yesno:"Sim,Não" }}</td>
+        <td>{{ r.motivo }}</td><td>{% if r.vigente %}Vigente{% else %}Substituída{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="11">Nenhuma revisão registrada.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+{% endblock %}

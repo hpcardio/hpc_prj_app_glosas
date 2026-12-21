@@ -4,6 +4,9 @@
   (valores atuais do MV), para os fornecedores da versão ativa.
 - Versões (TI e administrador): carga do pacote do financeiro, conferência
   com o MV, ativação e desativação. Nada é gravado no MV.
+- Revisão (financeiro, tela Gestão): títulos lançados depois do corte do
+  pacote, com o grupo sugerido pelo histórico; a validação registra
+  revisor, data, motivo e versão, sem alterar o pacote nem o MV.
 
 O atalho "Recorrentes" da Operação fica em views.py (mesma tela das visões).
 """
@@ -263,3 +266,74 @@ def versoes(request):
     return render(request, "contas_pagar_recorrentes_versoes.html", {
         "habilitada": lista.get("habilitada"), "versoes": lista.get("versoes", []), "conferencia": conferencia,
     })
+
+
+# ---------------------------------------------------------------- revisão
+
+RE_CHAVE = re.compile(r"^(\d{1,4})_(\d{1,12})$")
+
+
+def _itens_da_revisao(request):
+    """Linhas marcadas no formulário: grupo, marcas e motivo de cada uma."""
+    itens = []
+    for chave in request.POST.getlist("sel")[:500]:
+        achado = RE_CHAVE.match(chave)
+        if not achado:
+            continue
+        recorrente = 1 if request.POST.get(f"rec_{chave}") == "1" else 0
+        itens.append({
+            "empresa": int(achado.group(1)),
+            "titulo": int(achado.group(2)),
+            "grupo": (request.POST.get(f"grupo_{chave}") or "").strip()[:40],
+            "recorrente": recorrente,
+            # Recorrente pertence sempre ao cenário comparativo (47 integrais).
+            "cenario_47": max(recorrente, 1 if request.POST.get(f"c47_{chave}") == "1" else 0),
+            "motivo": (request.POST.get(f"motivo_{chave}") or "").strip()[:300],
+        })
+    if not itens:
+        raise ValueError("Marque ao menos um título para validar.")
+    return itens
+
+
+@require_http_methods(["GET", "POST"])
+def revisao(request):
+    if request.method == "POST":
+        try:
+            resultado = _post(f"{BASE_PATH}/revisao", {"itens": _itens_da_revisao(request)}, timeout=TIMEOUT)
+            messages.success(request, f"{resultado['gravados']} título(s) validado(s) na versão {resultado['versao']}.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        except ApiError as exc:
+            messages.error(request, f"Não foi possível validar: {_erros_do_pacote(exc) or _mensagem(exc)}")
+        return redirect(f"{reverse('contas_pagar_recorrentes_revisao')}?{request.GET.urlencode()}")
+    filtros = {}
+    empresa = (request.GET.get("empresa") or "").strip()
+    if empresa.isdigit():
+        filtros["empresa"] = empresa
+    busca = (request.GET.get("q") or "").strip()[:120]
+    if busca:
+        filtros["q"] = busca
+    if request.GET.get("sem_historico") == "1":
+        filtros["sem_historico"] = "true"
+    try:
+        dados = api_get(f"{BASE_PATH}/revisao", filtros, timeout=TIMEOUT)
+    except ApiError as exc:
+        messages.error(request, f"Não foi possível carregar a fila de revisão: {_mensagem(exc)}")
+        dados = None
+    revisoes = []
+    if dados:
+        try:
+            revisoes = api_get(f"{BASE_PATH}/revisoes", timeout=30)["revisoes"]
+        except ApiError as exc:
+            messages.error(request, f"Não foi possível listar as revisões: {_mensagem(exc)}")
+    titulos = [
+        {**t, "chave": f"{t['empresa']}_{t['titulo']}", "bruto": _reais(t["bruto_cent"]),
+         "liquido": _reais(t["liquido_cent"])}
+        for t in (dados or {}).get("titulos", [])
+    ]
+    response = render(request, "contas_pagar_recorrentes_revisao.html", {
+        "dados": dados, "filtros": filtros, "titulos": titulos, "revisoes": revisoes,
+        "sem_historico": request.GET.get("sem_historico") == "1",
+    })
+    response["Cache-Control"] = "private, no-store"
+    return response

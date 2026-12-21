@@ -12,6 +12,11 @@
     sem_programacao: ['Recebível sem previsão válida', 'atencao'], baixa_futura: ['Baixa com data futura', 'atencao'],
   };
 
+  const ORIGEM = {
+    recorrente: 'Fornecedor recorrente', recorrente_acordo: 'Recorrente em acordo',
+    fora: 'Fora da recorrência', sem_vinculo: 'Recorrência em revisão',
+  };
+
   const inicial = new URLSearchParams(location.search);
   const valido = (nome, opcoes, padrao) => (opcoes.includes(inicial.get(nome)) ? inicial.get(nome) : padrao);
   const estado = {
@@ -21,7 +26,7 @@
     estimativas: inicial.get('estimativas') === 'true',
     contasFora: new Set(),
     aba: valido('aba', ABAS, 'visao'),
-    lanc: { fase: '', tipo: '', natureza: '', q: '', page: 1 },
+    lanc: { fase: '', tipo: '', natureza: '', origem: '', q: '', page: 1 },
   };
   let dados = null;
   const abertos = new Set(); // caminhos abertos na matriz, em JSON
@@ -64,7 +69,7 @@
   }
   function filtrosLancamentos() {
     const p = filtros();
-    ['fase', 'tipo', 'natureza', 'q'].forEach((nome) => estado.lanc[nome] && p.set(nome, estado.lanc[nome]));
+    ['fase', 'tipo', 'natureza', 'origem', 'q'].forEach((nome) => estado.lanc[nome] && p.set(nome, estado.lanc[nome]));
     return p;
   }
 
@@ -179,11 +184,22 @@
     $('abertos-valor').textContent = dinheiro(i.abertos_valor);
     $('abertos-nota').textContent = `${plural(i.abertos_qtd, 'parcela vencida ou que vence hoje', 'parcelas vencidas ou que vencem hoje')}. Ver lançamentos`;
     $('recorrentes-qtd').textContent = plural(i.series_recorrentes, 'série identificada', 'séries identificadas');
+    desenharOrigem();
 
     desenharGrafico();
     desenharMatriz();
     desenharContas();
     desenharPendencias();
+  }
+
+  // Classificação de recorrentes: o acordo sai antes do subtotal de operação.
+  function desenharOrigem() {
+    const o = dados.origem_recorrencia;
+    $('origem').hidden = !o;
+    $('origem-recorrente').hidden = !o;
+    if (!o) return;
+    $('origem-valor').textContent = dinheiro(o.recorrente.valor);
+    $('origem-nota').textContent = `${plural(o.recorrente.qtd, 'parcela', 'parcelas')} de operação · em acordo, à parte: ${dinheiro(o.recorrente_acordo.valor)} · em revisão: ${dinheiro(o.sem_vinculo.valor)}. Versão ${o.versao}. Ver lançamentos`;
   }
 
   // ------------------------------------------------------------ gráfico
@@ -318,6 +334,7 @@
       const marcas = [
         e.estimado && selo('Estimativa', 'estimativa'), e.recorrente && !e.estimado && selo('Recorrente', 'ok'),
         e.acordo && selo('Acordo'), e.interno && selo('Entre empresas'),
+        e.origem_recorrencia && selo(ORIGEM[e.origem_recorrencia], e.origem_recorrencia === 'sem_vinculo' ? 'atencao' : ''),
       ].filter(Boolean);
       corpo.append(el('tr', {},
         el('td', {}, el('strong', {}, e.nome || 'Não identificado'), el('span', { class: 'fx-sub' }, e.empresa_nome)),
@@ -337,8 +354,8 @@
     $('proxima').disabled = r.page >= r.total_pages;
   }
   function abrirLancamentos(filtro = {}) {
-    estado.lanc = { fase: '', tipo: '', natureza: '', q: '', page: 1, ...filtro };
-    ['fase', 'tipo', 'natureza'].forEach((nome) => { $(nome).value = estado.lanc[nome]; });
+    estado.lanc = { fase: '', tipo: '', natureza: '', origem: '', q: '', page: 1, ...filtro };
+    ['fase', 'tipo', 'natureza', 'origem'].forEach((nome) => { $(nome).value = estado.lanc[nome]; });
     $('busca').value = estado.lanc.q;
     irPara('lancamentos');
   }
@@ -353,6 +370,7 @@
         ['Documento', e.documento], ['Título', e.titulo && `${e.titulo}${e.parcela ? `, parcela ${e.parcela}` : ''}`],
         ['Natureza', e.natureza], ['Critério da natureza', e.criterio], ['Classificação no MV', e.classificacao_mv],
         ['Recorrência', r && `Pago em ${r.meses_com_pagamento} de ${r.meses_analisados} meses; mediana de ${dinheiro(r.mediana)}, por volta do dia ${r.dia}`],
+        ['Fornecedores recorrentes', e.origem_recorrencia && `${ORIGEM[e.origem_recorrencia]}${e.grupo_recorrencia ? ` · ${e.grupo_recorrencia}` : ''}`],
         ['Acordo', e.acordo && 'Há indicação de acordo no título'], ['Entre empresas', e.interno && 'Repasse entre empresas do grupo'],
         ['Conta', e.conta], ['Descrição', e.descricao], ['Observação', e.observacao], ['Origem', e.origem], ['Identificador', e.id],
       ];
@@ -448,7 +466,7 @@
     carregar();
   }));
   $('estimativas').addEventListener('change', (ev) => { estado.estimativas = ev.target.checked; estado.lanc.page = 1; carregar(); });
-  ['fase', 'tipo', 'natureza'].forEach((nome) => $(nome).addEventListener('change', (ev) => {
+  ['fase', 'tipo', 'natureza', 'origem'].forEach((nome) => $(nome).addEventListener('change', (ev) => {
     estado.lanc[nome] = ev.target.value;
     estado.lanc.page = 1;
     carregarLancamentos();
@@ -466,6 +484,7 @@
   $('kpi-inicial').addEventListener('click', () => irPara('saldos'));
   $('abertos').addEventListener('click', () => abrirLancamentos({ fase: 'aberto' }));
   $('recorrentes').addEventListener('click', () => abrirLancamentos({ tipo: 'recorrente' }));
+  $('origem-recorrente').addEventListener('click', () => abrirLancamentos({ fase: 'projetado', origem: 'recorrente' }));
   $('fontes').addEventListener('click', () => dialogo('Fontes e critérios', $('fontes-texto').content.cloneNode(true)));
   $('dialogo-fechar').addEventListener('click', () => $('dialogo').close());
   $('dialogo').addEventListener('click', (ev) => { if (ev.target === $('dialogo')) $('dialogo').close(); });

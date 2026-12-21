@@ -69,7 +69,7 @@
   </details>
   {% endif %}{% endfor %}
   {% with bloco=conferencia.fora_do_pacote %}{% if bloco.titulos %}<details class="rc-detalhe"><summary>Mesmos fornecedores, fora do pacote · {{ bloco.quantidade }} · bruto R$ {{ bloco.bruto|br_currency }}</summary>{% include "partials/recorrentes_titulos_mv.html" with titulos=bloco.titulos %}</details>{% endif %}{% endwith %}
-  {% with bloco=conferencia.posteriores_ao_corte %}{% if bloco.titulos %}<details class="rc-detalhe"><summary>Lançados depois do corte (precisam de classificação) · {{ bloco.quantidade }} · bruto R$ {{ bloco.bruto|br_currency }}</summary>{% include "partials/recorrentes_titulos_mv.html" with titulos=bloco.titulos %}</details>{% endif %}{% endwith %}
+  {% with bloco=conferencia.posteriores_ao_corte %}{% if bloco.titulos %}<details class="rc-detalhe"><summary>Lançados depois do corte (precisam de classificação: <a href="{% url 'contas_pagar_recorrentes_revisao' %}">Revisar títulos novos</a>) · {{ bloco.quantidade }} · bruto R$ {{ bloco.bruto|br_currency }}</summary>{% include "partials/recorrentes_titulos_mv.html" with titulos=bloco.titulos %}</details>{% endif %}{% endwith %}
 </section>
 {% endif %}
 {% endblock %}

@@ -9659,6 +9659,9 @@ def _contas_pagar(request, modo):
             "opcoes_empresa": payload.get("opcoes_empresa", []),
             "recorrencia_info": payload.get("recorrencia") or {},
             "atalhos_recorrencia": recorrencia_links(filtros) if modo == "operacao" else [],
+            "busca_recorrencia_campos": [
+                (k, v) for k, v in filtros.items() if v and v != "todos" and k not in {"q", "page"}
+            ] if filtros.get("recorrencia") else [],
         },
     )
     response["Cache-Control"] = "private, no-store"

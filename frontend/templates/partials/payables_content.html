@@ -52,7 +52,16 @@
   <nav class="payables-recurrence-tabs" aria-label="Recorrência dos fornecedores">
     {% for atalho in atalhos_recorrencia %}<a class="payables-recurrence-tab{% if atalho.ativo or not filtros.recorrencia and not atalho.valor %} is-active{% endif %}" href="{{ atalho.url }}"{% if atalho.ativo or not filtros.recorrencia and not atalho.valor %} aria-current="page"{% endif %}>{{ atalho.rotulo }}</a>{% endfor %}
     <a class="payables-recurrence-tab is-history" href="{% url 'contas_pagar_recorrentes_historico' %}{% if filtros.empresa %}?empresa={{ filtros.empresa }}{% endif %}">Histórico por mês</a>
+    {% if screen_access.contas_pagar_gestao %}<a class="payables-recurrence-tab is-history" href="{% url 'contas_pagar_recorrentes_revisao' %}">Revisar títulos novos</a>{% endif %}
   </nav>
+  {% if filtros.recorrencia %}
+  <form method="get" class="payables-recurrence-search" role="search">
+    {% for nome, valor in busca_recorrencia_campos %}<input type="hidden" name="{{ nome }}" value="{{ valor }}">{% endfor %}
+    <input class="form-control form-control-sm" type="search" name="q" value="{{ filtros.q }}" maxlength="120" placeholder="Grupo, fornecedor, código, título ou documento" aria-label="Buscar na recorrência">
+    <button class="btn btn-sm btn-outline-secondary">Buscar</button>
+    {% if filtros.q %}<a class="btn btn-sm btn-link" href="?{% for nome, valor in busca_recorrencia_campos %}{{ nome }}={{ valor|urlencode }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}">Limpar busca</a>{% endif %}
+  </form>
+  {% endif %}
   {% endif %}
   {% if filtros.recorrencia or filtros.empresa %}
   <div class="payables-active-period" role="status">
