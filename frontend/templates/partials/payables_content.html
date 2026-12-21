@@ -58,7 +58,7 @@
   <div class="payables-active-period" role="status">
     <span>{% if filtros.recorrencia %}Recorrência aplicada{% else %}Empresa aplicada{% endif %}</span>
     <strong>{% for atalho in atalhos_recorrencia %}{% if atalho.ativo %}{{ atalho.rotulo }}{% endif %}{% endfor %}{% if filtros.recorrencia and filtros.empresa %} · {% endif %}{% if filtros.empresa %}Empresa {{ filtros.empresa }}{% endif %}</strong>
-    <small>Indicadores, fornecedores, títulos e Excel consideram somente os títulos desta seleção{% if filtros.recorrencia %} (versão {{ recorrencia_info.versao }}). O selo do fornecedor considera todos os títulos do período{% endif %}.</small>
+    <small>Indicadores, fornecedores, títulos e Excel consideram somente os títulos em aberto desta seleção{% if filtros.recorrencia %} (versão {{ recorrencia_info.versao }}). O selo do fornecedor considera todos os títulos em aberto do período; pagos e lançamentos por mês estão no histórico{% endif %}.</small>
   </div>
   {% endif %}
   {% if filtros.classificacao %}
