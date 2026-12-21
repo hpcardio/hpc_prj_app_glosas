@@ -158,3 +158,19 @@
 }
 .payables-cash-split.is-three { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 760px) { .payables-cash-split.is-three { grid-template-columns: 1fr; } }
+
+/* Recorrentes (classificação versionada do financeiro) */
+.payables-recurrence-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.payables-recurrence-tab { padding: 6px 12px; border: 1px solid #c9d6e3; border-radius: 16px; font-size: .8rem; color: #243b53; background: #fff; text-decoration: none; }
+.payables-recurrence-tab.is-active { background: #1f4e78; border-color: #1f4e78; color: #fff; }
+.payables-recurrence-tab.is-history { margin-left: auto; border-style: dashed; }
+.payables-recurrence-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .7rem; font-weight: 700; background: #e6f0fa; color: #1f4e78; white-space: nowrap; }
+.payables-recurrence-badge.is-misto { background: #fff4e5; color: #9c4f0b; }
+.payables-recurrence-badge.is-em-revisao { background: #f0f0f0; color: #52606d; }
+.payables-recurrence-badge.is-fora { background: #f5f7fa; color: #7b8794; }
+.payables-recurrence-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 8px 12px; margin-bottom: 8px; border: 1px solid #e4e7eb; border-radius: 8px; background: #fbfcfd; font-size: .8rem; }
+.payables-recurrence-summary small { display: block; font-size: .65rem; font-weight: 700; color: #7b8794; }
+.payables-recurrence-switch { display: inline-flex; margin-left: auto; border: 1px solid #c9d6e3; border-radius: 6px; overflow: hidden; }
+.payables-recurrence-switch button { border: 0; background: #fff; padding: 4px 10px; font-size: .75rem; }
+.payables-recurrence-switch button.is-active { background: #1f4e78; color: #fff; }
+.payables-title-card.is-non-recurring { border-left: 3px dashed #d9822b; }

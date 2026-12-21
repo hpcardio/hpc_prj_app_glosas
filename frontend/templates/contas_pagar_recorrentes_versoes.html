@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load static core_extras %}
+{% block breadcrumb_label %}Financeiro · Contas a Pagar · Recorrentes{% endblock %}
+{% block page_title %}Versões da classificação{% endblock %}
+{% block content_class %}follow-up-compact{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/recorrentes.css' %}?v=20261221-1">
+
+<p class="rc-nota">O atalho Recorrentes da Operação está <strong>{% if habilitada %}ligado{% else %}desligado{% endif %}</strong> no servidor (CP_RECORRENTES_HABILITADO){% if not habilitada %}: carregue, confira e ative a versão; a Operação só passa a mostrá-la depois que o recurso for ligado{% endif %}. Nada aqui grava no MV.</p>
+
+<section class="panel rc-bloco">
+  <h3>Carregar pacote</h3>
+  <p class="rc-nota">Envie os três arquivos do pacote (UTF-8, valores em centavos). A carga confere chaves, grupos, marcas, datas e o controle mensal; repetir a mesma versão não duplica, e conteúdo diferente sob o mesmo nome é recusado.</p>
+  <form method="post" enctype="multipart/form-data" class="rc-form" x-data="{ enviando: false }" @submit="enviando = true">{% csrf_token %}
+    <input type="hidden" name="acao" value="carregar">
+    <label>Versão<input class="form-control" name="versao" required pattern="[a-z0-9][a-z0-9._\-]{2,39}" placeholder="rec-20261218-v1"></label>
+    <label>grupos.json<input class="form-control" type="file" name="grupos" accept=".json,application/json" required></label>
+    <label>titulos.json<input class="form-control" type="file" name="titulos" accept=".json,application/json" required></label>
+    <label>controle.json<input class="form-control" type="file" name="controle" accept=".json,application/json" required></label>
+    <button class="btn btn-primary" :disabled="enviando"><span x-show="!enviando">Carregar</span><span x-show="enviando" x-cloak>Validando...</span></button>
+  </form>
+</section>
+
+<section class="panel rc-bloco">
+  <h3>Versões</h3>
+  <table class="table table-sm">
+    <thead><tr><th>Versão</th><th>Situação</th><th class="text-end">Grupos</th><th class="text-end">Títulos</th><th>Carregada</th><th>Ativada</th><th>Observação</th><th></th></tr></thead>
+    <tbody>
+      {% for v in versoes %}
+      <tr>
+        <td><strong>{{ v.versao }}</strong></td>
+        <td>{% if v.ativa %}<span class="payables-recurrence-badge">Ativa</span>{% else %}Inativa{% endif %}</td>
+        <td class="text-end">{{ v.grupos }}</td><td class="text-end">{{ v.titulos }}</td>
+        <td>{{ v.carregada_em|slice:":16"|cut:"T"|default:"—" }} · usuário {{ v.carregada_por }}</td>
+        <td>{% if v.ativada_em %}{{ v.ativada_em|slice:":16" }} · usuário {{ v.ativada_por }}{% else %}—{% endif %}</td>
+        <td>{{ v.observacao|default:"" }}</td>
+        <td class="rc-acoes">
+          <a class="btn btn-sm btn-outline-secondary" href="?conferir={{ v.versao }}">Conferir no MV</a>
+          {% if v.ativa %}
+          <form method="post" onsubmit="return confirm('Desativar a versão {{ v.versao }}? A Operação volta a mostrar só a visão Todas.')">{% csrf_token %}<input type="hidden" name="acao" value="desativar"><button class="btn btn-sm btn-outline-danger">Desativar</button></form>
+          {% else %}
+          <form method="post" onsubmit="return confirm('Ativar a versão {{ v.versao }}? Ela substitui a versão ativa.')">{% csrf_token %}<input type="hidden" name="acao" value="ativar"><input type="hidden" name="versao" value="{{ v.versao }}"><input class="form-control form-control-sm" name="observacao" maxlength="500" placeholder="Motivo / aceite"><button class="btn btn-sm btn-primary">Ativar</button></form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="8">Nenhuma versão carregada.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if conferencia %}
+<section class="panel rc-bloco">
+  <h3>Conferência no MV · {{ conferencia.versao }}</h3>
+  <p class="rc-nota">Recorte de {{ conferencia.inicio|api_date }} a {{ conferencia.corte|api_date }} (corte da versão). Vínculo por empresa e título, conferindo o fornecedor; nunca por nome ou valor.</p>
+  <div class="rc-cards">
+    <span class="result-total result-total--treated"><span>Conferem</span><strong>{{ conferencia.conferem }} de {{ conferencia.titulos_pacote }}</strong></span>
+    {% for chave, rotulo, qtd, lista in conferencia.linhas_situacao %}<span class="result-total{% if qtd %} cf-total--pendencia{% endif %}"><span>{{ rotulo }}</span><strong>{{ qtd }}</strong></span>{% endfor %}
+    <span class="result-total"><span>Mesmos fornecedores, fora do pacote</span><strong>{{ conferencia.fora_do_pacote.quantidade }}</strong></span>
+    <span class="result-total"><span>Lançados depois do corte</span><strong>{{ conferencia.posteriores_ao_corte.quantidade }}</strong></span>
+  </div>
+  <table class="table table-sm">
+    <thead><tr><th>Cenário (títulos conferidos)</th><th class="text-end">Títulos</th><th class="text-end">Bruto pacote</th><th class="text-end">Bruto MV</th><th class="text-end">Líquido pacote</th><th class="text-end">Líquido MV</th></tr></thead>
+    <tbody>{% for nome, c in conferencia.cenarios_reais.items %}<tr><td>{% if nome == 'recorrente' %}Recorrentes{% else %}47 integrais{% endif %}</td><td class="text-end">{{ c.pacote.0 }}</td><td class="text-end">{{ c.pacote.1|br_currency }}</td><td class="text-end">{{ c.mv.1|br_currency }}</td><td class="text-end">{{ c.pacote.2|br_currency }}</td><td class="text-end">{{ c.mv.2|br_currency }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% for chave, rotulo, qtd, lista in conferencia.linhas_situacao %}{% if lista %}
+  <details class="rc-detalhe"><summary>{{ rotulo }} · {{ qtd }}</summary>
+    <table class="table table-sm"><thead><tr><th>Empresa</th><th>Título</th><th>Fornecedor pacote</th><th>Fornecedor MV</th><th>Grupo</th><th>Lançamento</th><th class="text-end">Bruto pacote (centavos)</th><th class="text-end">Bruto MV</th><th class="text-end">Líquido pacote</th><th class="text-end">Líquido MV</th></tr></thead>
+    <tbody>{% for i in lista %}<tr><td>{{ i.empresa }}</td><td>{{ i.titulo }}</td><td>{{ i.fornecedor }}</td><td>{{ i.fornecedor_mv|default:'—' }}</td><td>{{ i.grupo }}</td><td>{{ i.lancamento|api_date }}</td><td class="text-end">{{ i.bruto_cent_pacote }}</td><td class="text-end">{{ i.bruto_cent_mv|default:'—' }}</td><td class="text-end">{{ i.liquido_cent_pacote }}</td><td class="text-end">{{ i.liquido_cent_mv|default:'—' }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+  {% endif %}{% endfor %}
+  {% with bloco=conferencia.fora_do_pacote %}{% if bloco.titulos %}<details class="rc-detalhe"><summary>Mesmos fornecedores, fora do pacote · {{ bloco.quantidade }} · bruto R$ {{ bloco.bruto|br_currency }}</summary>{% include "partials/recorrentes_titulos_mv.html" with titulos=bloco.titulos %}</details>{% endif %}{% endwith %}
+  {% with bloco=conferencia.posteriores_ao_corte %}{% if bloco.titulos %}<details class="rc-detalhe"><summary>Lançados depois do corte (precisam de classificação) · {{ bloco.quantidade }} · bruto R$ {{ bloco.bruto|br_currency }}</summary>{% include "partials/recorrentes_titulos_mv.html" with titulos=bloco.titulos %}</details>{% endif %}{% endwith %}
+</section>
+{% endif %}
+{% endblock %}

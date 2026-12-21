@@ -9470,6 +9470,14 @@ def _contas_pagar(request, modo):
     if classificacao:
         filtros["classificacao"] = classificacao
     if modo in {"operacao", "gestao"}:
+        empresa = (request.GET.get("empresa") or "").strip()
+        if empresa.isdigit():
+            filtros["empresa"] = empresa
+    if modo == "operacao":
+        recorrencia = (request.GET.get("recorrencia") or "").strip()
+        if recorrencia in dict(RECORRENCIA_ATALHOS):
+            filtros["recorrencia"] = recorrencia
+    if modo in {"operacao", "gestao"}:
         for key in ("fornecedores_ids", "quadrante", "ordenar"):
             value = (request.GET.get(key) or "").strip()
             if value and value not in {"todos", "prioridade"}:
@@ -9648,12 +9656,36 @@ def _contas_pagar(request, modo):
             "historico": payload.get("historico", []),
             "filtros": filtros,
             "pagination": pagination,
+            "opcoes_empresa": payload.get("opcoes_empresa", []),
+            "recorrencia_info": payload.get("recorrencia") or {},
+            "atalhos_recorrencia": recorrencia_links(filtros) if modo == "operacao" else [],
         },
     )
     response["Cache-Control"] = "private, no-store"
     if request.GET.get("fragmento") == "resumo":
         response["X-ReceitaCerta-Fragment"] = "payables-summary"
     return response
+
+
+# Atalhos da Operação (classificação versionada do financeiro). "Todas" é a
+# visão inicial e não envia o parâmetro.
+RECORRENCIA_ATALHOS = (
+    ("recorrentes", "Recorrentes"),
+    ("cenario_47", "Comparar · 47 integrais"),
+    ("fora", "Fora da recorrência"),
+    ("mistos", "Só mistos"),
+    ("sem_vinculo", "Em revisão"),
+)
+
+
+def recorrencia_links(filtros):
+    base = {k: v for k, v in filtros.items() if v and v != "todos" and k not in {"recorrencia", "page"}}
+    atual = filtros.get("recorrencia", "")
+    return [
+        {"valor": valor, "rotulo": rotulo, "ativo": atual == valor,
+         "url": "?" + urlencode({**base, **({"recorrencia": valor} if valor else {})})}
+        for valor, rotulo in (("", "Todas"), *RECORRENCIA_ATALHOS)
+    ]
 
 
 @require_http_methods(["GET", "POST"])
