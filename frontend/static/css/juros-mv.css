@@ -1,0 +1,24 @@
+/* Contas a Pagar · Juros pagos (MV) */
+.jr-indicadores { display: grid; grid-template-columns: 2fr repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.jr-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
+.jr-card small { font-size: .7rem; font-weight: 700; letter-spacing: .04em; color: #52606d; }
+.jr-card strong { font-size: 1.25rem; color: #102a43; }
+.jr-card span { font-size: .8rem; color: #52606d; }
+.jr-card em { font-size: .75rem; font-style: normal; color: #7b8794; }
+.jr-card--total { border-left: 4px solid #1f4e78; }
+.jr-card--total strong { font-size: 1.6rem; }
+.jr-card--revisao { border-left: 4px solid #d9822b; }
+.jr-empresas { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; margin-bottom: 12px; }
+.jr-fornecedor-cabecalho { width: 100%; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.jr-fornecedor-campos { display: grid; grid-template-columns: 2.2fr 1fr .7fr 1.6fr 1fr; gap: 12px; width: 100%; }
+.jr-baixas { padding: 4px 12px 12px; overflow-x: auto; }
+.jr-tabela { font-size: .8rem; margin: 0; }
+.jr-tabela th { font-size: .7rem; color: #52606d; white-space: nowrap; }
+.jr-revisar td { background: #fff4e5; }
+.jr-selo { font-style: normal; font-size: .7rem; padding: 1px 6px; border-radius: 8px; background: #fff4e5; color: #9c4f0b; }
+.jr-pendencias { margin-top: 12px; padding: 12px 14px; }
+.jr-pendencias-cabecalho { display: flex; flex-direction: column; gap: 2px; width: 100%; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+@media (max-width: 1200px) {
+  .jr-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jr-fornecedor-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

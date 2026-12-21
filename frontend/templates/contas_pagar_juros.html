@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% load static core_extras %}
+{% block breadcrumb_label %}Financeiro · Contas a Pagar{% endblock %}
+{% block page_title %}Juros pagos (MV){% endblock %}
+{% block content_class %}follow-up-compact{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/juros-mv.css' %}?v=20261221-1">
+
+<section class="panel filter-panel cf-filtros" x-data="{ loading: false }">
+  <form class="remessa-filters" method="get" @submit="loading = true">
+    <div class="filter-row">
+      <div class="filter-group">
+        <label for="jr-inicio">Pagas de</label>
+        <input id="jr-inicio" class="form-control" type="date" name="inicio" value="{{ campo_inicio }}">
+      </div>
+      <div class="filter-group">
+        <label for="jr-fim">até</label>
+        <input id="jr-fim" class="form-control" type="date" name="fim" value="{{ campo_fim }}">
+      </div>
+      <div class="filter-group">
+        <label for="jr-empresa">Empresa</label>
+        <select id="jr-empresa" name="empresa" class="form-select">
+          <option value="">Todas</option>
+          {% for e in dados.empresas %}<option value="{{ e.codigo }}" {% if filtros.empresa == e.codigo|stringformat:'s' %}selected{% endif %}>{{ e.codigo }} · {{ e.nome|default:'' }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group cf-filtro-busca">
+        <label for="jr-q">Fornecedor, código, título ou documento</label>
+        <input id="jr-q" class="form-control" name="q" value="{{ filtros.q|default:'' }}" placeholder="Nome ou número">
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-primary" :disabled="loading">
+          <span x-show="!loading">Filtrar</span>
+          <span x-show="loading" x-cloak>Consultando o MV...</span>
+        </button>
+        <a href="?" class="btn btn-outline-secondary" :class="{ 'disabled': loading }">Limpar</a>
+      </div>
+    </div>
+  </form>
+</section>
+
+{% if dados %}
+<section class="jr-indicadores" aria-label="Indicadores de juros">
+  <article class="panel jr-card jr-card--total">
+    <small>JUROS PAGOS NO MV</small>
+    <strong>R$ {{ dados.total|br_currency }}</strong>
+    <span>{{ dados.baixas_com_juros }} baixa{{ dados.baixas_com_juros|pluralize }} com juros · {{ dados.inicio|api_date }} a {{ dados.data_corte|api_date }} (corte)</span>
+    <em>Já compõe o valor pago: não somar ao contas a pagar em aberto nem ao caixa. A confirmação bancária é separada.</em>
+  </article>
+  {% for chave, rotulo, parte in partes %}
+  <article class="panel jr-card">
+    <small>{{ rotulo|upper }}</small>
+    <strong>R$ {{ parte.valor|default:0|br_currency }}</strong>
+    <span>{{ parte.baixas|default:0 }} baixa{{ parte.baixas|default:0|pluralize }}</span>
+  </article>
+  {% endfor %}
+  <article class="panel jr-card jr-card--revisao">
+    <small>PARA REVISÃO</small>
+    <strong>{{ dados.pendencias|length }}</strong>
+    <span>sem valor atribuído{% if dados.sobreposicao %} · {{ dados.sobreposicao }} com acréscimo e rateio{% endif %}</span>
+  </article>
+</section>
+
+{% if dados.por_empresa %}
+<section class="panel jr-empresas">
+  {% for e in dados.por_empresa %}<span class="result-total"><span>Empresa {{ e.empresa }}{% if e.nome %} · {{ e.nome }}{% endif %} · {{ e.baixas }}</span><strong>R$ {{ e.valor|br_currency }}</strong></span>{% endfor %}
+</section>
+{% endif %}
+
+<section class="panel results-summary-panel follow-up-glosa-results cf-resultados" x-data="{ todos: false }">
+  <div class="panel-header">
+    <div class="results-heading">
+      <div>
+        <span class="panel-title">Fornecedores com juros</span>
+        <span class="results-subtitle">{{ dados.fornecedores|length }} fornecedor{{ dados.fornecedores|length|pluralize:"es" }} · maior valor primeiro · abra para ver cada baixa</span>
+      </div>
+    </div>
+    <div class="results-toolbar">
+      <a class="btn btn-outline-secondary" href="{{ exportar_url }}">Exportar Excel</a>
+      {% if total_paginas > 1 %}
+      <div class="pagination-control">
+        {% if pagina_anterior %}<a class="page-step" href="{{ pagina_anterior }}">Anterior</a>{% else %}<span class="page-step page-step--disabled">Anterior</span>{% endif %}
+        <span>Página {{ pagina }} de {{ total_paginas }}</span>
+        {% if pagina_seguinte %}<a class="page-step" href="{{ pagina_seguinte }}">Próxima</a>{% else %}<span class="page-step page-step--disabled">Próxima</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if fornecedores %}
+  <div class="results-list follow-up-glosa-list">
+    {% for f in fornecedores %}
+    <article class="follow-up-glosa-card cf-card jr-fornecedor" x-data="{ aberto: false }">
+      <button type="button" class="follow-up-glosa-card-header-row jr-fornecedor-cabecalho" @click="aberto = !aberto" :aria-expanded="aberto">
+        <span class="follow-up-glosa-card-header jr-fornecedor-campos">
+          <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ f.fornecedor }}">{{ f.fornecedor }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>EMPRESA · CÓDIGO</small><strong>{{ f.empresa }} · {{ f.cd_fornecedor|default:'—' }}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>BAIXAS</small><strong>{{ f.baixas|length }}{% if f.revisar %} <em class="jr-selo">revisar</em>{% endif %}</strong></span>
+          <span class="follow-up-glosa-card-field"><small>CÓD. 1 · CÓD. 7 · RATEIO</small><strong>{{ f.juros_1|br_currency }} · {{ f.juros_7|br_currency }} · {{ f.juros_rateio|br_currency }}</strong></span>
+          <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>JUROS</small><strong>R$ {{ f.valor|br_currency }}</strong></span>
+        </span>
+      </button>
+      <div class="jr-baixas" x-show="aberto" x-cloak>
+        <table class="table table-sm jr-tabela">
+          <thead><tr><th>Pagamento</th><th>Baixa</th><th>Título · parcela</th><th>Documento</th><th>Vencimento</th><th class="text-end">Valor pago</th><th class="text-end">Cód. 1</th><th class="text-end">Cód. 7</th><th class="text-end">Rateio</th><th class="text-end">Juros</th><th>Critério</th></tr></thead>
+          <tbody>
+            {% for b in f.baixas %}
+            <tr{% if b.criterio == 'REVISAR SOBREPOSICAO' %} class="jr-revisar"{% endif %}>
+              <td>{{ b.data_pagamento|api_date }}</td><td>{{ b.cd_pagcon_pag }}</td><td>{{ b.cd_con_pag }} · {{ b.cd_itcon_pag }} ({{ b.parcela }}ª)</td>
+              <td>{{ b.documento|default:'—' }}</td><td>{{ b.vencimento|api_date }}</td><td class="text-end">{{ b.valor_pago|br_currency }}</td>
+              <td class="text-end">{{ b.juros_1|br_currency }}</td><td class="text-end">{{ b.juros_7|br_currency }}</td><td class="text-end">{{ b.juros_rateio|br_currency }}</td>
+              <td class="text-end"><strong>{{ b.juros|br_currency }}</strong></td><td>{{ b.criterio_descricao|default:b.criterio }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="cf-vazio">Nenhuma baixa com juros no período e filtros escolhidos.</p>
+  {% endif %}
+</section>
+
+{% if dados.pendencias %}
+<section class="panel jr-pendencias" x-data="{ aberto: false }">
+  <button type="button" class="jr-pendencias-cabecalho" @click="aberto = !aberto" :aria-expanded="aberto">
+    <span class="panel-title">Para revisão · {{ dados.pendencias|length }} baixa{{ dados.pendencias|length|pluralize }} sem valor atribuído</span>
+    <span class="results-subtitle">O texto cita juros, mas não há acréscimo nem rateio aceito. Não entram no indicador; o restante do pagamento nunca é tratado como juros.</span>
+  </button>
+  <div x-show="aberto" x-cloak>
+    <table class="table table-sm jr-tabela">
+      <thead><tr><th>Pagamento</th><th>Baixa</th><th>Fornecedor</th><th>Empresa</th><th>Título · parcela</th><th class="text-end">Valor pago</th><th class="text-end">Rateio bruto</th><th>Motivo</th></tr></thead>
+      <tbody>
+        {% for b in dados.pendencias %}
+        <tr><td>{{ b.data_pagamento|api_date }}</td><td>{{ b.cd_pagcon_pag }}</td><td>{{ b.fornecedor }}</td><td>{{ b.empresa }}</td><td>{{ b.cd_con_pag }} · {{ b.cd_itcon_pag }}</td>
+          <td class="text-end">{{ b.valor_pago|br_currency }}</td><td class="text-end">{{ b.rateio_bruto|br_currency }}</td><td>{{ b.criterio_descricao|default:b.criterio }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

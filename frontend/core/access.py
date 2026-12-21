@@ -215,6 +215,7 @@ ROUTE_PERMISSIONS = {
     "contas_pagar_conferencia": "contas_pagar_nfse_regras",
     "contas_pagar_baixas": "contas_pagar_nfse_regras",
     "contas_pagar_extratos": "contas_pagar_nfse_regras",
+    "contas_pagar_juros": "contas_pagar_gestao",
     "contas_pagar_fluxo_caixa": "fluxo_caixa",
     "contas_pagar_fluxo_caixa_dados": "fluxo_caixa",
     "contas_pagar_fluxo_caixa_matriz": "fluxo_caixa",

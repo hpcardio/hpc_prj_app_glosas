@@ -6,6 +6,7 @@ from . import supplier_payments
 from . import supplier_bulk
 from . import contas_pagar_baixas
 from . import contas_pagar_fluxo_caixa
+from . import contas_pagar_juros
 
 urlpatterns = [
     path('financeiro/contas-a-pagar/envios-em-massa/preparar/',supplier_bulk.create,name='supplier_bulk_create'),
@@ -194,6 +195,11 @@ urlpatterns = [
         "financeiro/contas-a-pagar/conferencia/",
         views.contas_pagar_conferencia,
         name="contas_pagar_conferencia",
+    ),
+    path(
+        "financeiro/contas-a-pagar/juros/",
+        contas_pagar_juros.contas_pagar_juros,
+        name="contas_pagar_juros",
     ),
     path(
         "financeiro/contas-a-pagar/baixas/",
