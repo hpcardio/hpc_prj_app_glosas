@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static core_extras %}
+{% block breadcrumb_label %}Financeiro · Contas a Pagar · Operação{% endblock %}
+{% block page_title %}Recorrentes · Histórico por mês{% endblock %}
+{% block content_class %}follow-up-compact{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/recorrentes.css' %}?v=20261221-1">
+
+<p class="rc-nota">Mês de lançamento do título, pagos e em aberto. Bruto contado uma vez por título; líquido é a soma das parcelas (VL_DUPLICATA). Valores atuais do MV{% if dados %}, versão {{ dados.versao }}{% endif %}. Estes valores mostram lançamentos, não quanto falta pagar: para o saldo em aberto, use a <a href="{% url 'contas_pagar_operacao' %}?recorrencia=recorrentes">Operação · Recorrentes</a>.</p>
+
+<section class="panel filter-panel cf-filtros" x-data="{ loading: false }">
+  <form class="remessa-filters" method="get" @submit="loading = true">
+    <input type="hidden" name="valor" value="{{ valor }}">
+    <div class="filter-row">
+      <div class="filter-group"><label for="rc-inicio">Lançados de</label><input id="rc-inicio" class="form-control" type="date" name="inicio" value="{{ campo_inicio }}"></div>
+      <div class="filter-group"><label for="rc-fim">até</label><input id="rc-fim" class="form-control" type="date" name="fim" value="{{ campo_fim }}"></div>
+      <div class="filter-group"><label for="rc-empresa">Empresa</label><input id="rc-empresa" class="form-control" name="empresa" inputmode="numeric" value="{{ filtros.empresa|default:'' }}" placeholder="Todas"></div>
+      <div class="filter-group"><label for="rc-cenario">Seleção</label>
+        <select id="rc-cenario" name="cenario" class="form-select">{% for v, r in cenarios %}<option value="{{ v }}" {% if filtros.cenario == v %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+      </div>
+      <div class="filter-group cf-filtro-busca"><label for="rc-q">Grupo, fornecedor, código ou título</label><input id="rc-q" class="form-control" name="q" value="{{ filtros.q|default:'' }}"></div>
+      <label class="filter-group rc-check"><input type="checkbox" name="somente_mistos" value="1" {% if filtros.somente_mistos %}checked{% endif %}> Só mistos</label>
+      <div class="filter-actions">
+        <button class="btn btn-primary" :disabled="loading"><span x-show="!loading">Filtrar</span><span x-show="loading" x-cloak>Consultando o MV...</span></button>
+        <a href="?" class="btn btn-outline-secondary">Limpar</a>
+      </div>
+    </div>
+  </form>
+</section>
+
+{% if dados %}
+<section class="panel results-summary-panel follow-up-glosa-results cf-resultados">
+  <div class="panel-header">
+    <div class="results-heading"><div>
+      <span class="panel-title">{{ quantidade }} fornecedor{{ quantidade|pluralize:"es" }} · {{ total.titulos }} título{{ total.titulos|pluralize }}</span>
+      <span class="results-subtitle">Bruto R$ {{ total.bruto|br_currency }} · Líquido R$ {{ total.liquido|br_currency }} · {{ dados.inicio|api_date }} a {{ dados.fim|api_date }}{% if filtros.cenario == 'cenario_47' %} · cenário comparativo: não somar com Recorrentes{% endif %}</span>
+    </div></div>
+    <div class="results-toolbar">
+      <span class="rc-valor" role="group" aria-label="Valor exibido">
+        <a class="{% if valor == 'liquido' %}is-active{% endif %}" href="{{ url_valor.liquido }}">Líquido</a>
+        <a class="{% if valor == 'bruto' %}is-active{% endif %}" href="{{ url_valor.bruto }}">Bruto</a>
+      </span>
+      {% if total_paginas > 1 %}<div class="pagination-control">
+        {% if pagina_anterior %}<a class="page-step" href="{{ pagina_anterior }}">Anterior</a>{% else %}<span class="page-step page-step--disabled">Anterior</span>{% endif %}
+        <span>Página {{ pagina }} de {{ total_paginas }}</span>
+        {% if pagina_seguinte %}<a class="page-step" href="{{ pagina_seguinte }}">Próxima</a>{% else %}<span class="page-step page-step--disabled">Próxima</span>{% endif %}
+      </div>{% endif %}
+    </div>
+  </div>
+  <div class="rc-tabela-wrap">
+    <table class="table table-sm rc-tabela">
+      <thead><tr><th>Fornecedor</th><th>Selo</th>{% for c in colunas %}<th class="text-end">{{ c.rotulo }}</th>{% endfor %}<th class="text-end">Total</th></tr></thead>
+      <tbody>
+        {% for l in linhas %}
+        <tr x-data="{ aberto: false, html: '' }">
+          <td>
+            <button type="button" class="rc-abrir" @click="aberto = !aberto; if (aberto && !html) fetch('{% url 'contas_pagar_recorrentes_historico_titulos' %}?empresa={{ l.empresa }}&fornecedor={{ l.fornecedor }}&inicio={{ dados.inicio }}&fim={{ dados.fim }}', {credentials: 'same-origin'}).then(r => r.text()).then(t => html = t)" :aria-expanded="aberto">
+              <strong>{{ l.nome|default:'Fornecedor sem nome' }}</strong><small>Empresa {{ l.empresa }} · {{ l.fornecedor }}{% if l.grupos %} · {{ l.grupos|join:", " }}{% endif %}</small>
+            </button>
+            <div class="rc-titulos" x-show="aberto" x-cloak x-html="html || 'Carregando títulos...'"></div>
+          </td>
+          <td><span class="payables-recurrence-badge is-{{ l.selo|slugify }}">{{ l.selo }}</span></td>
+          {% for cel in l.celulas %}<td class="text-end" title="{{ cel.titulos }} título(s)">{% if cel.titulos %}{{ cel.valor|br_currency }}{% else %}–{% endif %}</td>{% endfor %}
+          <td class="text-end"><strong>{{ l.total_valor|br_currency }}</strong><small class="d-block">{{ l.total.0 }} tít.</small></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="{{ colunas|length|add:3 }}">Nenhum título nesta seleção.</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><th colspan="2">Total da seleção</th>{% for t in totais %}<th class="text-end" title="{{ t.titulos }} título(s)">{{ t.valor|br_currency }}<small class="d-block">{{ t.titulos }} tít.</small></th>{% endfor %}<th class="text-end">{% if valor == 'bruto' %}{{ total.bruto|br_currency }}{% else %}{{ total.liquido|br_currency }}{% endif %}</th></tr></tfoot>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% if gestor %}<p class="rc-nota"><a href="{% url 'contas_pagar_recorrentes_versoes' %}">Versões da classificação (carga e conferência)</a></p>{% endif %}
+{% endblock %}

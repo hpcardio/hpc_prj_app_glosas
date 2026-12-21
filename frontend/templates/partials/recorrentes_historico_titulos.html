@@ -1,0 +1,12 @@
+{% load core_extras %}<table class="table table-sm rc-subtabela">
+  <thead><tr><th>Título</th><th>Documento</th><th>Lançamento</th><th class="text-end">Bruto</th><th class="text-end">Líquido</th><th>Parcelas</th><th>Classificação</th></tr></thead>
+  <tbody>
+    {% for t in titulos %}
+    <tr class="{% if not t.recorrencia.recorrente %}rc-fora{% endif %}">
+      <td>{{ t.titulo }}</td><td>{{ t.documento|default:'—' }}</td><td>{{ t.lancamento|api_date }}</td>
+      <td class="text-end">{{ t.bruto|br_currency }}</td><td class="text-end">{{ t.liquido|br_currency }}</td><td>{{ t.parcelas }}</td>
+      <td>{% if t.recorrencia.recorrente %}Recorrente{% elif t.recorrencia.vinculo %}Fora do subtotal recorrente{% else %}Em revisão{% endif %}{% if t.recorrencia.nome_grupo %} · {{ t.recorrencia.nome_grupo }}{% endif %}{% if t.recorrencia.motivo %} · {{ t.recorrencia.motivo }}{% endif %}</td>
+    </tr>
+    {% empty %}<tr><td colspan="7">Sem títulos no período.</td></tr>{% endfor %}
+  </tbody>
+</table>

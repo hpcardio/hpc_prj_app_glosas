@@ -1,10 +1,26 @@
 {% load core_extras l10n %}
-          <section class="payables-titles-section">
+          <section class="payables-titles-section"{% if fornecedor.recorrencia %} x-data="{ itens: 'todos' }"{% endif %}>
+            {% if fornecedor.recorrencia %}{% with r=fornecedor.recorrencia %}
+            <div class="payables-recurrence-summary">
+              <span class="payables-recurrence-badge is-{{ r.selo|slugify }}">{{ r.selo }}</span>
+              {% if r.grupos %}<span class="payables-recurrence-groups"><small>GRUPO</small>{{ r.grupos|join:", " }}</span>{% endif %}
+              <span><small>RECORRENTE (OPERAÇÃO)</small><strong>R$ {{ r.saldo_recorrente_operacao|br_currency }}</strong></span>
+              {% if r.saldo_recorrente_acordo != "0.00" %}<span><small>RECORRENTE EM ACORDO</small><strong>R$ {{ r.saldo_recorrente_acordo|br_currency }}</strong></span>{% endif %}
+              <span><small>DEMAIS ITENS</small><strong>R$ {{ r.saldo_demais|br_currency }}</strong></span>
+              {% if r.titulos.recorrentes and r.titulos.fora|add:r.titulos.sem_vinculo %}
+              <span class="payables-recurrence-switch" role="group" aria-label="Itens exibidos">
+                <button type="button" :class="{ 'is-active': itens === 'todos' }" @click="itens = 'todos'">Todos</button>
+                <button type="button" :class="{ 'is-active': itens === 'rec' }" @click="itens = 'rec'">Recorrentes · {{ r.titulos.recorrentes }}</button>
+                <button type="button" :class="{ 'is-active': itens === 'demais' }" @click="itens = 'demais'">Demais · {{ r.titulos.fora|add:r.titulos.sem_vinculo }}</button>
+              </span>
+              {% endif %}
+            </div>
+            {% endwith %}{% endif %}
             <header><div><strong>Títulos do fornecedor</strong><span>{{ fornecedor.titulos|length }} título(s) no período selecionado</span></div><span>{% if fornecedor.sem_cadastro %}Classifique este registro em Fornecedores críticos. Pagamentos complementares exigem cadastro no MV.{% else %}Expanda um título para consultar e informar pagamentos{% endif %}</span></header>
             <div class="payables-title-list">
               {% if modo == "operacao" and fornecedor.titulos %}<div class="payables-title-table-head" aria-hidden="true"><span></span><span>Título / Parcela</span><span>Documento</span><span>Emissão</span><span>Lançamento</span><span>Vencimento</span><span>Dias em atraso</span><span>Valor</span><span>Saldo a pagar</span><span>Status</span></div>{% endif %}
               {% for titulo in fornecedor.titulos %}
-              <article class="payables-title-card{% if titulo.grupo_financeiro_v2 == 'acordos' %} is-agreement{% endif %}" x-data="{ titleOpen: false }" @payables-collapse.window="titleOpen=false">
+              <article class="payables-title-card{% if titulo.grupo_financeiro_v2 == 'acordos' %} is-agreement{% endif %}{% if titulo.recorrencia and not titulo.recorrencia.recorrente %} is-non-recurring{% endif %}" x-data="{ titleOpen: false }" @payables-collapse.window="titleOpen=false"{% if fornecedor.recorrencia and titulo.recorrencia %} x-show="itens === 'todos' || itens === '{% if titulo.recorrencia.recorrente %}rec{% else %}demais{% endif %}'"{% endif %}>
                 {% if modo == "operacao" %}
                 <button type="button" class="payables-title-header is-table-row" @click="titleOpen=!titleOpen" :aria-expanded="titleOpen">
                   <span class="payables-record-chevron" :class="{'is-open': titleOpen}">&#9654;</span>
@@ -49,6 +65,7 @@
                     <span><small>ALTERADO NO MV EM</small><b>{{ titulo.data_alteracao_vencimento|api_date }}</b></span>
                   </div>
                   {% endif %}
+                  {% if titulo.recorrencia %}<div class="payables-title-description"><small>RECORRÊNCIA</small><strong>{% if titulo.recorrencia.recorrente %}Recorrente{% elif titulo.recorrencia.vinculo %}Fora do subtotal recorrente{% else %}Em revisão{% endif %}{% if titulo.recorrencia.nome_grupo %} · {{ titulo.recorrencia.nome_grupo }}{% endif %}{% if titulo.recorrencia.motivo %} · {{ titulo.recorrencia.motivo }}{% endif %}{% if titulo.recorrencia.origem_grupo %} · origem: {{ titulo.recorrencia.origem_grupo }}{% endif %}</strong></div>{% endif %}
                   <div class="payables-title-description"><small>CLASSIFICAÇÃO DA CONTA</small><strong>{{ titulo.classificacao|default:"Sem classificação" }}</strong></div>
                   {% if titulo.acordo_identificado_v2 or titulo.pendencia_classificacao_v2 %}<div class="payables-title-description"><small>ACORDO</small><strong>{% if titulo.origem_acordo_v2 == 'classificacao_mv' %}Pela classificação da conta no MV{% elif titulo.origem_acordo_v2 == 'observacao_mv' %}Só pela observação: validar a classificação no MV{% else %}A observação cita acordo, mas negando ou encerrando: revisar{% endif %}</strong></div>{% endif %}
                   <div class="payables-title-description"><small>DESCRIÇÃO</small><strong>{{ titulo.descricao_conta|default:"Sem descrição" }}</strong></div>

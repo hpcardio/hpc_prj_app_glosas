@@ -1,0 +1,23 @@
+/* Contas a Pagar · Recorrentes (histórico e versões) */
+.rc-nota { font-size: .85rem; color: #52606d; margin: 6px 0 12px; }
+.rc-check { flex-direction: row; align-items: center; gap: 6px; }
+.rc-valor { display: inline-flex; border: 1px solid #c9d6e3; border-radius: 6px; overflow: hidden; }
+.rc-valor a { padding: 4px 10px; font-size: .8rem; color: #243b53; text-decoration: none; }
+.rc-valor a.is-active { background: #1f4e78; color: #fff; }
+.rc-tabela-wrap { overflow-x: auto; }
+.rc-tabela { font-size: .78rem; }
+.rc-tabela th { white-space: nowrap; font-size: .7rem; color: #52606d; }
+.rc-abrir { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.rc-abrir small { display: block; color: #7b8794; }
+.rc-titulos { margin-top: 6px; }
+.rc-subtabela { font-size: .75rem; background: #fbfcfd; }
+.rc-fora td { color: #9c4f0b; }
+.rc-bloco { padding: 14px 16px; margin-bottom: 12px; }
+.rc-bloco h3 { font-size: 1rem; margin-bottom: 8px; }
+.rc-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.rc-form label { display: flex; flex-direction: column; font-size: .8rem; gap: 4px; }
+.rc-acoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rc-acoes form { display: flex; gap: 6px; }
+.rc-cards { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.rc-detalhe { margin-top: 8px; }
+.rc-detalhe summary { cursor: pointer; font-weight: 600; }

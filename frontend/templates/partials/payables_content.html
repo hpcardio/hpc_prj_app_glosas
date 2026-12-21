@@ -35,6 +35,7 @@
     <label class="filter-group"><span>Criticidade</span><select class="form-select" name="criticidade"><option value="todos">Todos</option><option value="criticos" {% if filtros.criticidade == 'criticos' %}selected{% endif %}>Críticos</option><option value="nao_criticos" {% if filtros.criticidade == 'nao_criticos' %}selected{% endif %}>Não críticos</option></select></label>
     {% endif %}
     <label class="filter-group"><span>Status</span><select class="form-select" name="status"><option value="">Todos</option><option value="PENDENTE" {% if filtros.status == 'PENDENTE' %}selected{% endif %}>Pendente</option><option value="CONTATO" {% if filtros.status == 'CONTATO' %}selected{% endif %}>Contato iniciado</option><option value="NEGOCIACAO" {% if filtros.status == 'NEGOCIACAO' %}selected{% endif %}>Em negociação</option><option value="ACORDADO" {% if filtros.status == 'ACORDADO' %}selected{% endif %}>Acordado</option></select></label>
+    {% if opcoes_empresa %}<label class="filter-group"><span>Empresa</span><select class="form-select" name="empresa"><option value="">Todas</option>{% for e in opcoes_empresa %}<option value="{{ e.codigo }}" {% if filtros.empresa == e.codigo|stringformat:'s' %}selected{% endif %}>{{ e.codigo }} · {{ e.nome|default:'' }}</option>{% endfor %}</select></label>{% endif %}
     {% if opcoes_classificacao %}{% include "partials/payables_classification_picker.html" %}{% endif %}
     <label class="filter-group"><span>Vencimento de</span><input class="form-control" type="date" name="data_inicio" value="{{ filtros.data_inicio }}"></label>
     <label class="filter-group"><span>Vencimento até</span><input class="form-control" type="date" name="data_fim" value="{{ filtros.data_fim }}"></label>
@@ -42,10 +43,24 @@
     {% if modo == "operacao" or modo == "gestao" %}
     <label class="filter-group payables-order-filter"><span>Ordenar por</span><select class="form-select" name="ordenar"><option value="prioridade">Criticidade e maior atraso</option><option value="maior_valor_vencido" {% if filtros.ordenar == 'maior_valor_vencido' %}selected{% endif %}>Maior valor vencido</option></select></label>
     {% endif %}
+    {% if filtros.recorrencia %}<input type="hidden" name="recorrencia" value="{{ filtros.recorrencia }}">{% endif %}
     {% if filtros.componente %}<input type="hidden" name="componente" value="{{ filtros.componente }}">{% endif %}{% if filtros.vencidos_dia_anterior %}<input type="hidden" name="vencidos_dia_anterior" value="true">{% endif %}
     <div class="filter-actions"><button class="btn btn-primary payables-search-button" type="submit"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 5 5"></path></svg>Pesquisar</button><a class="btn btn-outline-secondary" href="{% if modo == 'operacao' %}{% url 'contas_pagar_operacao' %}{% elif modo == 'acompanhamento' %}{% url 'contas_pagar_acompanhamento' %}{% else %}{% url 'contas_pagar_gestao' %}{% endif %}">Limpar</a></div>
   </form>
 
+  {% if modo == "operacao" and recorrencia_info.habilitada and recorrencia_info.versao %}
+  <nav class="payables-recurrence-tabs" aria-label="Recorrência dos fornecedores">
+    {% for atalho in atalhos_recorrencia %}<a class="payables-recurrence-tab{% if atalho.ativo or not filtros.recorrencia and not atalho.valor %} is-active{% endif %}" href="{{ atalho.url }}"{% if atalho.ativo or not filtros.recorrencia and not atalho.valor %} aria-current="page"{% endif %}>{{ atalho.rotulo }}</a>{% endfor %}
+    <a class="payables-recurrence-tab is-history" href="{% url 'contas_pagar_recorrentes_historico' %}{% if filtros.empresa %}?empresa={{ filtros.empresa }}{% endif %}">Histórico por mês</a>
+  </nav>
+  {% endif %}
+  {% if filtros.recorrencia or filtros.empresa %}
+  <div class="payables-active-period" role="status">
+    <span>{% if filtros.recorrencia %}Recorrência aplicada{% else %}Empresa aplicada{% endif %}</span>
+    <strong>{% for atalho in atalhos_recorrencia %}{% if atalho.ativo %}{{ atalho.rotulo }}{% endif %}{% endfor %}{% if filtros.recorrencia and filtros.empresa %} · {% endif %}{% if filtros.empresa %}Empresa {{ filtros.empresa }}{% endif %}</strong>
+    <small>Indicadores, fornecedores, títulos e Excel consideram somente os títulos em aberto desta seleção{% if filtros.recorrencia %} (versão {{ recorrencia_info.versao }}). O selo do fornecedor considera todos os títulos em aberto do período; pagos e lançamentos por mês estão no histórico{% endif %}.</small>
+  </div>
+  {% endif %}
   {% if filtros.classificacao %}
   <div class="payables-active-period" role="status">
     <span>{% if selecionados_classificacao|length > 1 %}Classificações da conta aplicadas{% else %}Classificação da conta aplicada{% endif %}</span>
@@ -133,6 +148,7 @@
           <span class="payables-record-identity">
             <span class="payables-priority">#{{ pagination.start|add:forloop.counter0 }}</span>
             <span class="payables-supplier"><strong>{{ fornecedor.nome_fornecedor }}</strong><small>{% if fornecedor.sem_cadastro %}Sem cadastro no MV{% else %}FORNECEDOR {{ fornecedor.codigo_fornecedor }}{% endif %}</small>{% if fornecedor.classificacoes %}<small class="payables-account-class">Classificação: {{ fornecedor.classificacoes|join:", " }}</small>{% endif %}</span>
+            {% if fornecedor.recorrencia.selo %}<span class="payables-recurrence-badge is-{{ fornecedor.recorrencia.selo|slugify }}" title="Recorrência dos títulos do período">{{ fornecedor.recorrencia.selo }}</span>{% endif %}
             <span class="priority-badge priority-level-{{ fornecedor.nivel_criticidade|default:'pending' }}">{% if fornecedor.nivel_criticidade %}{{ fornecedor.nivel_criticidade }} · {% endif %}{{ fornecedor.criticidade_label }}</span>
           </span>
           <span class="payables-record-pills">
