@@ -103,7 +103,7 @@ class FluxoCaixaTests(TestCase):
         for trecho in (
             "Composição do fluxo", "Comparar meses", "Por mês", "Matriz anual", "Exportar CSV",
             "Evolução do caixa", 'id="fx-meses"', "Bases e critérios", "Saídas previstas",
-            "Previsto × realizado.",
+            "Provisão × realizado.", "Diferente da provisão (⚠).", 'id="fx-aviso-provisao"',
         ):
             self.assertIn(trecho, html)
         # A matriz semanal antiga saiu; Lançamentos, Saldos e Pendências continuam.
@@ -149,7 +149,7 @@ class FluxoCaixaTests(TestCase):
         self.assertIn("attachment", response["Content-Disposition"])
         linhas = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
         self.assertEqual(len(linhas), 3)
-        self.assertEqual(linhas[1][6:12], ["20/12/2026", "20/12/2026", "Projetado", "Operação", "Saída", "1234,05"])
+        self.assertEqual(linhas[1][6:12], ["20/12/2026", "20/12/2026", "Provisão", "Operação", "Saída", "1234,05"])
         self.assertEqual(linhas[2][2:4], ["'=HYPERLINK(1)", "' +55"])
         self.assertEqual(linhas[2][11], "0,05")
 
@@ -160,11 +160,32 @@ class FluxoCaixaTests(TestCase):
             self.assertEqual(api_get.call_args.args[1], {"origem": "recorrente", "page": "1"})
             response = self.client.get(f"{URL}lancamentos/exportar/", {"origem": "recorrente_acordo"})
         linhas = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
-        self.assertEqual(linhas[0][-2:], ["Classificação de recorrentes", "Grupo de recorrência"])
-        self.assertEqual(linhas[1][-2:], ["Recorrente em acordo", "FOLHA PJ"])
+        self.assertEqual(linhas[0][18:20], ["Classificação de recorrentes", "Grupo de recorrência"])
+        self.assertEqual(linhas[1][18:20], ["Recorrente em acordo", "FOLHA PJ"])
         pagina = self.client.get(URL)
         self.assertContains(pagina, 'id="fx-origem"')
         self.assertContains(pagina, '<option value="sem_vinculo">Em revisão</option>', html=True)
+
+    def test_pagamento_diferente_da_provisao_no_filtro_e_no_csv(self):
+        pago = _evento(id="PG-3", fase="realizado", divergencia={
+            "tipos": ["valor", "data"], "valor_provisao": 100000, "diferenca": -1050, "dias": -3,
+            "vencimento": "2026-12-17", "acrescimo": 0, "desconto": 1050,
+        })
+        with patch(API_GET, return_value={"itens": [pago, _evento()]}) as api_get:
+            response = self.client.get(f"{URL}lancamentos/exportar/", {"tipo": "divergente"})
+        self.assertEqual(api_get.call_args.args[1], {"tipo": "divergente", "exportar": "true"})
+        linhas = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
+        self.assertEqual(linhas[0][-4:], ["Diferente da provisão", "Valor da provisão (R$)", "Diferença da provisão (R$)", "Dias do vencimento"])
+        self.assertEqual(linhas[1][-4:], ["Valor e Data", "1000,00", "-10,50", "-3"])
+        self.assertEqual(linhas[2][-4:], ["", "", "", ""])
+        self.assertContains(self.client.get(URL), '<option value="divergente">Pago diferente da provisão</option>', html=True)
+
+    def test_coluna_a_realizar_virou_provisao(self):
+        js = Path(settings.BASE_DIR, "static/js/fluxo-caixa.js").read_text(encoding="utf-8")
+        self.assertNotIn("A realizar", js)
+        self.assertNotIn("a realizar", js)
+        self.assertIn("'Provisão'", js)
+        self.assertIn("tipo: 'divergente'", js)
 
     def test_erro_na_exportacao(self):
         with patch(API_GET, side_effect=ApiError("{}", 503)):

@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(`fx-${id}`);
   const ABAS = ['visao', 'lancamentos', 'saldos', 'pendencias'];
     const DICA_FASE = {
-    realizado: ['Realizado no mês', 'ok'], projetado: ['Projetado', ''], aberto: ['Vencido ou vence hoje', 'atencao'],
+    realizado: ['Realizado no mês', 'ok'], projetado: ['Provisão', ''], aberto: ['Vencido ou vence hoje', 'atencao'],
     sem_programacao: ['Recebível sem previsão válida', 'atencao'], baixa_futura: ['Baixa com data futura', 'atencao'],
   };
 
@@ -196,13 +196,48 @@
   // ------------------------------------------------------------ composição
 
   const vazio = (v) => v === null || v === undefined;
-  const celula = (v, { negrito = false, clique = null, rotulo = '' } = {}) => {
+  const celula = (v, { negrito = false, clique = null, rotulo = '', alerta = null } = {}) => {
     if (vazio(v)) return el('td', { class: 'fx-num fx-traco' }, '—');
     const texto = numero(v);
     const classe = `fx-num${v < 0 ? ' fx-negativo' : ''}${negrito ? ' fx-forte' : ''}`;
-    if (!clique || !v) return el('td', { class: classe }, texto);
-    return el('td', { class: classe }, el('button', { type: 'button', class: 'fx-valor', 'aria-label': `${rotulo}: ${texto}. Ver lançamentos`, onclick: clique }, texto));
+    const valor = !clique || !v ? texto
+      : el('button', { type: 'button', class: 'fx-valor', 'aria-label': `${rotulo}: ${texto}. Ver lançamentos`, onclick: clique }, texto);
+    return el('td', { class: classe }, alerta, valor);
   };
+  // Pagamentos do mês diferentes da provisão (valor, data ou título sem provisão).
+  const ALERTA = '⚠';
+  const textoDivergencia = (qtd, diferenca) => `${plural(qtd, 'pagamento diferente', 'pagamentos diferentes')} da provisão${diferenca ? ` · diferença de ${dinheiro(diferenca)}` : ''}`;
+  function alertaDaLinha(l, i) {
+    const qtd = (l.divergentes || [])[i];
+    if (!qtd) return null;
+    const texto = textoDivergencia(qtd, l.diferenca[i]);
+    return el('button', {
+      type: 'button', class: 'fx-alerta', title: texto, 'aria-label': `${l.rotulo}: ${texto}. Ver pagamentos`,
+      onclick: () => abrirLancamentos({ fase: 'realizado', tipo: 'divergente', natureza: l.natureza || '' }),
+    }, ALERTA, el('span', {}, String(qtd)));
+  }
+  function desenharAvisoProvisao() {
+    const saida = mensal.linhas.find((l) => l.id === 'saida');
+    const i = mensal.meses.findIndex((m) => m.corrente);
+    const qtd = i < 0 ? 0 : (saida.divergentes || [])[i] || 0;
+    const aviso = $('aviso-provisao');
+    aviso.hidden = !qtd;
+    if (!qtd) return;
+    aviso.replaceChildren(el('span', { 'aria-hidden': 'true' }, ALERTA), ` ${textoDivergencia(qtd, saida.diferenca[i])} em ${mensal.meses[i].rotulo.toLowerCase()}. `,
+      el('button', { type: 'button', class: 'fx-link', onclick: () => abrirLancamentos({ fase: 'realizado', tipo: 'divergente' }) }, 'Ver pagamentos'));
+  }
+  function textoProvisao(d) {
+    if (d.tipos.includes('sem_provisao')) return 'Não estava provisionado: título lançado no MV no dia do pagamento';
+    const partes = [];
+    if (d.tipos.includes('valor')) {
+      const ajustes = [d.acrescimo && `acréscimo ${dinheiro(d.acrescimo)}`, d.desconto && `desconto ${dinheiro(d.desconto)}`].filter(Boolean);
+      partes.push(`valor da parcela ${dinheiro(d.valor_provisao)}, pago ${d.diferenca > 0 ? 'a mais' : 'a menos'} ${dinheiro(Math.abs(d.diferenca))}${ajustes.length ? ` (${ajustes.join(', ')})` : ''}`);
+    }
+    if (d.tipos.includes('data')) {
+      partes.push(`vencimento ${data(d.vencimento)}, pago ${plural(Math.abs(d.dias), 'dia', 'dias')} ${d.dias > 0 ? 'depois' : 'antes'}`);
+    }
+    return `Diferente da provisão: ${partes.join('; ')}`;
+  }
   function visiveis() {
     return mensal.linhas.filter((l) => {
       if (l.nivel === 1 && recolhidos.has(l.pai)) return false;
@@ -227,15 +262,15 @@
     const meses = indices.map((i) => mensal.meses[i]);
     const cab1 = el('tr', {}, el('th', { scope: 'col', rowspan: 2, class: 'fx-cat' }, 'Categoria · R$'),
       ...meses.map((m) => el('th', { scope: 'colgroup', colspan: 2, class: 'fx-sep fx-centro' }, m.rotulo, m.corrente ? el('small', {}, ' · mês corrente') : null)));
-    const cab2 = el('tr', {}, ...meses.flatMap(() => [el('th', { scope: 'col', class: 'fx-num fx-sep' }, 'A realizar'), el('th', { scope: 'col', class: 'fx-num' }, 'Realizado¹')]));
+    const cab2 = el('tr', {}, ...meses.flatMap(() => [el('th', { scope: 'col', class: 'fx-num fx-sep' }, 'Provisão'), el('th', { scope: 'col', class: 'fx-num' }, 'Realizado¹')]));
     const corpo = el('tbody');
     const par = (valores, i, opcoes = {}) => [celula(valores.previsto[i], opcoes.previsto), celula(valores.realizado[i], opcoes.realizado)];
     corpo.append(el('tr', { class: 'fx-linha-total' }, el('td', { class: 'fx-cat' }, 'Saldo inicial'),
       ...indices.flatMap((i) => [celula(mensal.saldo_inicial[i], { negrito: true }), celula(null)])));
     visiveis().forEach((l) => corpo.append(el('tr', { class: classeLinha(l) }, rotuloLinha(l),
       ...indices.flatMap((i) => par(l, i, {
-        previsto: { clique: abrirDaLinha(l, 'projetado'), rotulo: `${l.rotulo}, ${mensal.meses[i].rotulo}, a realizar` },
-        realizado: { clique: abrirDaLinha(l, 'realizado'), rotulo: `${l.rotulo}, ${mensal.meses[i].rotulo}, realizado` },
+        previsto: { clique: abrirDaLinha(l, 'projetado'), rotulo: `${l.rotulo}, ${mensal.meses[i].rotulo}, provisão` },
+        realizado: { clique: abrirDaLinha(l, 'realizado'), rotulo: `${l.rotulo}, ${mensal.meses[i].rotulo}, realizado`, alerta: alertaDaLinha(l, i) },
       })))));
     const raiz2 = (d) => mensal.linhas.find((l) => l.id === d);
     corpo.append(
@@ -252,14 +287,14 @@
 
   function tabelaMes(i) {
     const m = mensal.meses[i];
-    const situacao = () => (m.corrente ? selo('Parcial · em andamento', 'atencao') : selo('Previsto', ''));
+    const situacao = () => (m.corrente ? selo('Parcial · em andamento', 'atencao') : selo('Provisão', ''));
     const corpo = el('tbody');
     corpo.append(el('tr', { class: 'fx-linha-total' }, el('td', { class: 'fx-cat' }, 'Saldo inicial'), celula(null), celula(mensal.saldo_inicial[i], { negrito: true }), celula(null), el('td', {})));
     visiveis().forEach((l) => {
       const r = l.realizado[i]; const p2 = l.previsto[i];
       corpo.append(el('tr', { class: classeLinha(l) }, rotuloLinha(l),
-        celula(r, { clique: abrirDaLinha(l, 'realizado'), rotulo: `${l.rotulo}, realizado` }),
-        celula(p2, { clique: abrirDaLinha(l, 'projetado'), rotulo: `${l.rotulo}, a realizar` }),
+        celula(r, { clique: abrirDaLinha(l, 'realizado'), rotulo: `${l.rotulo}, realizado`, alerta: alertaDaLinha(l, i) }),
+        celula(p2, { clique: abrirDaLinha(l, 'projetado'), rotulo: `${l.rotulo}, provisão` }),
         celula((vazio(r) ? 0 : r) + p2, { negrito: l.nivel === 0 }),
         el('td', {}, l.nivel === 0 ? situacao() : null)));
     });
@@ -269,7 +304,7 @@
     );
     return el('table', { class: 'fx-tabela' }, el('thead', {}, el('tr', {},
       el('th', { scope: 'col', class: 'fx-cat' }, `${m.rotulo} · R$`),
-      ...['Realizado¹', 'A realizar', 'Total do mês'].map((t) => el('th', { scope: 'col', class: 'fx-num' }, t)),
+      ...['Realizado¹', 'Provisão', 'Total do mês'].map((t) => el('th', { scope: 'col', class: 'fx-num' }, t)),
       el('th', { scope: 'col' }, 'Situação'))), corpo);
   }
 
@@ -288,7 +323,7 @@
       linhaTotal('Saldo final', mensal.saldo_final, mensal.saldo_final[n - 1]),
     );
     return el('table', { class: 'fx-tabela fx-tabela--anual' }, el('thead', {}, el('tr', {},
-      el('th', { scope: 'col', class: 'fx-cat' }, 'Categoria · a realizar · R$'),
+      el('th', { scope: 'col', class: 'fx-cat' }, 'Categoria · provisão · R$'),
       ...mensal.meses.map((m) => el('th', { scope: 'col', class: 'fx-num' }, m.curto)),
       el('th', { scope: 'col', class: 'fx-num fx-sep' }, 'Total'))), corpo);
   }
@@ -321,14 +356,15 @@
     caixa.replaceChildren(tabela);
     caixa.scrollLeft = scrollLeft;
     caixa.scrollTop = scrollTop;
-    $('rodape-matriz').textContent = '¹ Realizado: pagamentos e recebimentos registrados no MV do dia 1º até hoje, só no mês corrente. A realizar: parcelas em aberto, remessas e estimativas a partir de amanhã. — indica ausência de informação. Clique no valor para ver os lançamentos.';
+    $('rodape-matriz').textContent = `¹ Realizado: pagamentos e recebimentos registrados no MV do dia 1º até hoje, só no mês corrente. Provisão: parcelas em aberto, remessas e estimativas a partir de amanhã. ${ALERTA} Pagamentos diferentes da provisão (valor, data ou título sem provisão). — indica ausência de informação. Clique no valor para ver os lançamentos.`;
+    desenharAvisoProvisao();
   }
 
   // CSV gerado na própria página, a partir dos mesmos números da tabela.
   function exportarCsv() {
     const texto = (v) => { const t = String(v ?? ''); return /^[=+\-@\t\r]/.test(t) ? `'${t}` : t; };
     const valor = (v) => (vazio(v) ? '' : (v / 100).toFixed(2).replace('.', ','));
-    const linhas = [['Categoria', ...mensal.meses.flatMap((m) => [`${m.rotulo} · a realizar`, `${m.rotulo} · realizado`])]];
+    const linhas = [['Categoria', ...mensal.meses.flatMap((m) => [`${m.rotulo} · provisão`, `${m.rotulo} · realizado`])]];
     linhas.push(['Saldo inicial', ...mensal.saldo_inicial.flatMap((v) => [valor(v), ''])]);
     mensal.linhas.forEach((l) => linhas.push([`${l.nivel ? '  ' : ''}${l.rotulo}`, ...l.previsto.flatMap((v, i) => [valor(v), valor(l.realizado[i])])]));
     linhas.push(['Movimento líquido', ...mensal.liquido.flatMap((v) => [valor(v), ''])]);
@@ -348,7 +384,7 @@
     const saida = mensal.linhas.find((l) => l.id === 'saida').previsto;
     const finais = mensal.saldo_final;
     const temSaldo = finais[0] !== null;
-    $('grafico-nota').textContent = `${periodo()} · a realizar em cada mês · valores em R$`;
+    $('grafico-nota').textContent = `${periodo()} · provisão de cada mês · valores em R$`;
     $('legenda-saldo').hidden = !temSaldo;
     const L = 1100; const A = 260; const esq = 74; const dir = 14; const topo = 14; const base = 34;
     const saldos = temSaldo ? finais : [0];
@@ -423,6 +459,7 @@
         e.estimado && selo('Estimativa', 'estimativa'), e.recorrente && !e.estimado && selo('Recorrente', 'ok'),
         e.acordo && selo('Acordo'), e.interno && selo('Entre empresas'),
         e.origem_recorrencia && selo(ORIGEM[e.origem_recorrencia], e.origem_recorrencia === 'sem_vinculo' ? 'atencao' : ''),
+        e.divergencia && selo(`${ALERTA} Diferente da provisão`, 'atencao'),
       ].filter(Boolean);
       corpo.append(el('tr', {},
         el('td', {}, el('strong', {}, e.nome || 'Não identificado'), el('span', { class: 'fx-sub' }, e.empresa_nome)),
@@ -459,6 +496,7 @@
         ['Natureza', e.natureza], ['Critério da natureza', e.criterio], ['Classificação no MV', e.classificacao_mv],
         ['Recorrência', r && `Pago em ${r.meses_com_pagamento} de ${r.meses_analisados} meses; mediana de ${dinheiro(r.mediana)}, por volta do dia ${r.dia}`],
         ['Fornecedores recorrentes', e.origem_recorrencia && `${ORIGEM[e.origem_recorrencia]}${e.grupo_recorrencia ? ` · ${e.grupo_recorrencia}` : ''}`],
+        ['Provisão', e.divergencia && textoProvisao(e.divergencia)],
         ['Acordo', e.acordo && 'Há indicação de acordo no título'], ['Entre empresas', e.interno && 'Repasse entre empresas do grupo'],
         ['Conta', e.conta], ['Descrição', e.descricao], ['Observação', e.observacao], ['Origem', e.origem], ['Identificador', e.id],
       ];
