@@ -100,7 +100,11 @@
             name="access-user-management"
           >
             <summary>Gerenciar</summary>
-            <div>
+            <div role="dialog" aria-label="Gerenciar acesso de {{ user.nome }}">
+              <div class="access-manage-head">
+                <strong>{{ user.nome }}</strong>
+                <button type="button" class="access-manage-close" data-access-close aria-label="Fechar">&times;</button>
+              </div>
               {% if user.perfil == 'ti' %}
               <div class="access-full-permission-note">
                 <strong>Acesso integral</strong>
@@ -165,4 +169,24 @@
     </div>
   </div>
 </section>
+<script>
+  // "Gerenciar" é um <details>: fecha pelo botão ×, pela tecla Esc ou com
+  // clique fora do painel, sem precisar salvar nada.
+  (function () {
+    const abertos = () => document.querySelectorAll('details.access-actions[open]');
+    document.addEventListener('click', (event) => {
+      const fechar = event.target.closest('[data-access-close]');
+      if (fechar) {
+        fechar.closest('details.access-actions')?.removeAttribute('open');
+        return;
+      }
+      abertos().forEach((details) => {
+        if (!details.contains(event.target)) details.removeAttribute('open');
+      });
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') abertos().forEach((details) => details.removeAttribute('open'));
+    });
+  })();
+</script>
 {% endblock %}
