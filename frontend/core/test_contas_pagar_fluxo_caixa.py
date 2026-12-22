@@ -44,11 +44,19 @@ class FluxoCaixaTests(TestCase):
         self.assertContains(response, 'id="fluxo-caixa"')
         self.assertContains(response, f'data-url-dados="{URL}dados/"')
 
-    def test_item_no_menu_contas_a_pagar(self):
+    def test_item_proprio_no_menu_financeiro(self):
         html = self.client.get(URL).content.decode()
-        self.assertIn('<span class="nav-label">Contas a Pagar</span>', html)
-        self.assertIn('<span class="nav-label">6. Fluxo de Caixa</span>', html)
+        self.assertIn('<span class="nav-label">Fluxo de Caixa</span>', html)
+        self.assertNotIn("6. Fluxo de Caixa", html)
+        # Só com o Fluxo de Caixa, o submenu Contas a Pagar nem aparece.
+        self.assertNotIn('<span class="nav-label">Contas a Pagar</span>', html)
         self.assertNotIn("1. Operação", html)
+        self._entrar(("fluxo_caixa", "contas_pagar_gestao"))
+        html = self.client.get(URL).content.decode()
+        self.assertIn('<span class="nav-label">6. Juros pagos</span>', html)
+        # Um único link, direto em Financeiro (não aninhado em Contas a Pagar).
+        self.assertEqual(html.count(f'href="{URL}"'), 1)
+        self.assertIn(f'<a class="nav-subitem is-active" href="{URL}"', html)
 
     def test_link_do_extrato_so_para_quem_tem_acesso(self):
         self.assertNotContains(self.client.get(URL), "data-url-extrato=")

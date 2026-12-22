@@ -71,7 +71,7 @@ class JurosPagosTests(TestCase):
         self.assertContains(response, "não somar ao contas a pagar em aberto")
         self.assertContains(response, "RATEIO DE JUROS")
         self.assertContains(response, "Para revisão · 1 baixa sem valor atribuído")
-        self.assertContains(response, '<span class="nav-label">7. Juros pagos</span>')
+        self.assertContains(response, '<span class="nav-label">6. Juros pagos</span>')
 
     def test_parametros_invalidos_nao_vao_para_a_api(self):
         with patch(API_GET, return_value=payload()) as api_get:
