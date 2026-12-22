@@ -4,85 +4,95 @@
 {% block page_title %}Fluxo de Caixa{% endblock %}
 {% block content_class %}fx-content{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/fluxo-caixa.css' %}?v=20261216-1">
+<link rel="stylesheet" href="{% static 'css/fluxo-caixa.css' %}?v=20261222-2027">
 <div class="fx-page" id="fluxo-caixa" aria-busy="true"
      data-url-dados="{% url 'contas_pagar_fluxo_caixa_dados' %}"
-     data-url-matriz="{% url 'contas_pagar_fluxo_caixa_matriz' %}"
+     data-url-mensal="{% url 'contas_pagar_fluxo_caixa_mensal' %}"
      data-url-lancamentos="{% url 'contas_pagar_fluxo_caixa_lancamentos' %}"
      data-url-exportar="{% url 'contas_pagar_fluxo_caixa_exportar' %}"
      {% if ve_extratos %}data-url-extrato="{% url 'contas_pagar_extrato_arquivo' 0 %}" data-url-extratos="{% url 'contas_pagar_extratos' %}"{% endif %}>
 
-  <section class="panel fx-filtros" aria-label="Filtros do fluxo de caixa">
-    <label>Empresa
-      <select class="form-select" id="fx-empresa"><option value="">Todas as empresas · consolidado</option></select>
-    </label>
-    <label>Horizonte da projeção
-      <select class="form-select" id="fx-horizonte">
-        <option value="90">Próximos 90 dias</option>
-        <option value="60">Próximos 60 dias</option>
-        <option value="30">Próximos 30 dias</option>
-      </select>
-    </label>
-    <label>Agrupar por
-      <select class="form-select" id="fx-agrupar">
-        <option value="semana">Semana</option>
-        <option value="mes">Mês</option>
-        <option value="dia">Dia</option>
-      </select>
-    </label>
-    <div class="fx-posicao"><span>Posição dos dados</span><strong id="fx-posicao">—</strong></div>
-    <button type="button" class="btn btn-outline-secondary" id="fx-fontes">Fontes e critérios</button>
-  </section>
+  <header class="fx-topo">
+    <div class="fx-topo-acoes" role="tablist" aria-label="Visões do fluxo de caixa">
+      <button type="button" role="tab" id="fx-aba-visao" aria-controls="fx-visao" data-aba="visao" aria-selected="true">Fluxo de caixa</button>
+      <button type="button" role="tab" id="fx-aba-lancamentos" aria-controls="fx-lancamentos" data-aba="lancamentos" aria-selected="false" tabindex="-1">Lançamentos</button>
+      <button type="button" role="tab" id="fx-aba-saldos" aria-controls="fx-saldos" data-aba="saldos" aria-selected="false" tabindex="-1">Saldos e extratos</button>
+      <button type="button" role="tab" id="fx-aba-pendencias" aria-controls="fx-pendencias" data-aba="pendencias" aria-selected="false" tabindex="-1">Pendências <span class="fx-contador" id="fx-pendencias-qtd" hidden></span></button>
+    </div>
+    <button type="button" class="fx-botao" id="fx-fontes">Bases e critérios</button>
+  </header>
 
-  <div class="fx-abas" role="tablist" aria-label="Visões do fluxo de caixa">
-    <button type="button" role="tab" id="fx-aba-visao" aria-controls="fx-visao" data-aba="visao" aria-selected="true">Visão geral</button>
-    <button type="button" role="tab" id="fx-aba-lancamentos" aria-controls="fx-lancamentos" data-aba="lancamentos" aria-selected="false" tabindex="-1">Lançamentos</button>
-    <button type="button" role="tab" id="fx-aba-saldos" aria-controls="fx-saldos" data-aba="saldos" aria-selected="false" tabindex="-1">Saldos e extratos</button>
-    <button type="button" role="tab" id="fx-aba-pendencias" aria-controls="fx-pendencias" data-aba="pendencias" aria-selected="false" tabindex="-1">Pendências <span class="fx-contador" id="fx-pendencias-qtd" hidden></span></button>
-  </div>
+  <section class="fx-filtros" aria-label="Filtros do fluxo de caixa">
+    <label class="fx-pill-campo">Empresa
+      <select id="fx-empresa"><option value="">Todas · consolidado</option></select>
+    </label>
+    <label class="fx-pill-campo">Horizonte
+      <select id="fx-meses">
+        <option value="3">3 meses</option>
+        <option value="6">6 meses</option>
+        <option value="12">12 meses</option>
+      </select>
+    </label>
+    <label class="fx-pill fx-pill--chave"><input type="checkbox" id="fx-estimativas" role="switch"> Recorrência estimada</label>
+    <button type="button" class="fx-pill" id="fx-abertos">Sem atrasados <span id="fx-abertos-valor"></span></button>
+    <button type="button" class="fx-pill" id="fx-recorrentes"><span id="fx-recorrentes-qtd"></span></button>
+    <button type="button" class="fx-pill" id="fx-origem-recorrente" hidden>Fornecedores recorrentes <span id="fx-origem-valor"></span></button>
+    <span class="fx-posicao">Posição <strong id="fx-posicao">—</strong></span>
+  </section>
 
   <div class="fx-estado" id="fx-estado" role="status">Montando o fluxo de caixa. A primeira consulta pode levar cerca de 30 segundos.</div>
   <div class="fx-erro" id="fx-erro" role="alert" hidden><span id="fx-erro-texto"></span><button type="button" class="btn btn-sm btn-outline-secondary" id="fx-tentar">Tentar de novo</button></div>
 
   <section id="fx-visao" role="tabpanel" aria-labelledby="fx-aba-visao" class="fx-vista" hidden>
-    <p class="fx-aviso" id="fx-aviso"></p>
-    <div class="fx-kpis">
-      <button type="button" class="fx-kpi" id="fx-kpi-inicial"><span>Saldo inicial</span><strong id="fx-inicial"></strong><small id="fx-inicial-nota"></small></button>
-      <div class="fx-kpi"><span>Entradas previstas</span><strong id="fx-entradas"></strong><small>Remessas com previsão de pagamento</small></div>
-      <div class="fx-kpi"><span>Saídas previstas</span><strong id="fx-saidas"></strong><small id="fx-saidas-nota"></small></div>
-      <div class="fx-kpi fx-kpi--final"><span>Saldo ao fim do período</span><strong id="fx-final"></strong><small id="fx-final-nota"></small></div>
+    <p class="fx-nota-topo"><strong id="fx-escopo"></strong> <span id="fx-aviso"></span> <button type="button" class="fx-link" id="fx-ver-extratos">Ver extratos</button></p>
+
+    <div class="fx-cards">
+      <button type="button" class="fx-card fx-card--saldo" id="fx-kpi-inicial"><span class="fx-cap">Saldo inicial</span><strong id="fx-inicial"></strong><small id="fx-inicial-nota"></small></button>
+      <div class="fx-card fx-card--entrada"><span class="fx-cap">Entradas previstas</span><strong id="fx-entradas"></strong><small>Remessas com previsão de pagamento</small></div>
+      <div class="fx-card fx-card--saida"><span class="fx-cap">Saídas previstas</span><strong id="fx-saidas"></strong><small id="fx-saidas-nota"></small></div>
+      <div class="fx-card fx-card--final" id="fx-card-final"><span class="fx-cap" id="fx-final-rotulo">Saldo no fim</span><strong id="fx-final"></strong><small id="fx-final-nota"></small></div>
     </div>
 
-    <article class="panel fx-painel">
-      <header class="fx-painel-topo">
+    <article class="fx-caixa">
+      <header class="fx-caixa-topo">
+        <div><h2>Composição do fluxo</h2><p>Compare os meses e abra uma categoria para consultar a composição.</p></div>
+      </header>
+      <div class="fx-modos" role="group" aria-label="Forma de exibir a composição">
+        <button type="button" class="fx-modo" data-modo="comparar" aria-pressed="true">Comparar meses</button>
+        <button type="button" class="fx-modo" data-modo="mes" aria-pressed="false">Por mês</button>
+        <button type="button" class="fx-modo" data-modo="anual" aria-pressed="false">Matriz anual</button>
+        <button type="button" class="fx-modo" id="fx-csv">Exportar CSV</button>
+      </div>
+      <div class="fx-ferramentas">
+        <div class="fx-navega" id="fx-navega">
+          <button type="button" class="fx-seta" id="fx-anterior-mes" aria-label="Meses anteriores">‹</button>
+          <select id="fx-janela" aria-label="Meses exibidos"></select>
+          <button type="button" class="fx-seta" id="fx-proximo-mes" aria-label="Próximos meses">›</button>
+          <select id="fx-largura" aria-label="Quantidade de meses lado a lado"><option value="2">2 meses</option><option value="3">3 meses</option></select>
+        </div>
+        <div class="fx-navega" id="fx-navega-mes" hidden>
+          <select id="fx-mes" aria-label="Mês"></select>
+        </div>
+        <div class="fx-navega">
+          <label class="fx-so-dif"><input type="checkbox" id="fx-so-diferencas"> Só com realizado</label>
+          <button type="button" class="fx-botao fx-botao--compacto" id="fx-recolher">Recolher grupos</button>
+        </div>
+      </div>
+      <div class="fx-rolagem" id="fx-matriz" tabindex="0" role="region" aria-label="Composição do fluxo por mês"></div>
+      <p class="fx-rodape" id="fx-rodape-matriz"></p>
+    </article>
+
+    <article class="fx-caixa">
+      <header class="fx-caixa-topo">
         <div><h2>Evolução do caixa</h2><p id="fx-grafico-nota"></p></div>
-        <div class="fx-legenda" aria-hidden="true"><span><i class="fx-cor-entrada"></i>Entradas</span><span><i class="fx-cor-saida"></i>Saídas</span><span id="fx-legenda-saldo"><i class="fx-cor-saldo"></i>Saldo projetado</span></div>
+        <div class="fx-legenda" aria-hidden="true"><span><i class="fx-cor-entrada"></i>Entradas</span><span><i class="fx-cor-saida"></i>Saídas</span><span id="fx-legenda-saldo"><i class="fx-cor-saldo"></i>Saldo final</span></div>
       </header>
       <div class="fx-grafico" id="fx-grafico"></div>
+      <p class="fx-rodape" id="fx-grafico-rodape"></p>
     </article>
-
-    <article class="panel fx-painel">
-      <header class="fx-painel-topo">
-        <div><h2>Composição do fluxo</h2><p>Receitas / despesas › Natureza › Empresa › Fornecedor ou cliente › Título</p></div>
-        <div class="fx-acoes">
-          <button type="button" class="fx-link" id="fx-abrir-categorias">Abrir categorias</button>
-          <button type="button" class="fx-link" id="fx-recolher">Recolher tudo</button>
-          <button type="button" class="fx-link" id="fx-ver-lancamentos">Ver todos os lançamentos</button>
-        </div>
-      </header>
-      <label class="fx-chave"><input type="checkbox" id="fx-estimativas" role="switch"> Completar os meses futuros com recorrência estimada <small>(só Operação e Tributos correntes)</small></label>
-      <div class="fx-rolagem" id="fx-matriz" tabindex="0" role="region" aria-label="Matriz de receitas e despesas"></div>
-      <p class="fx-nota">Valores em R$. O saldo parte do último extrato; o realizado do mês não é somado de novo. No consolidado, repasses entre empresas do grupo ficam de fora.</p>
-    </article>
-
-    <div class="fx-atalhos">
-      <button type="button" class="panel fx-atalho" id="fx-abertos"><small>Fora da projeção</small><strong id="fx-abertos-valor"></strong><span id="fx-abertos-nota"></span></button>
-      <button type="button" class="panel fx-atalho" id="fx-recorrentes"><small>Pagamentos recorrentes</small><strong id="fx-recorrentes-qtd"></strong><span>Por empresa, fornecedor e natureza. Ver lançamentos</span></button>
-      <button type="button" class="panel fx-atalho" id="fx-origem-recorrente" hidden><small>Saídas previstas · fornecedores recorrentes</small><strong id="fx-origem-valor"></strong><span id="fx-origem-nota"></span></button>
-    </div>
   </section>
 
-  <section id="fx-lancamentos" role="tabpanel" aria-labelledby="fx-aba-lancamentos" class="fx-vista" hidden>
+<section id="fx-lancamentos" role="tabpanel" aria-labelledby="fx-aba-lancamentos" class="fx-vista" hidden>
     <article class="panel fx-painel">
       <header class="fx-painel-topo">
         <div><h2>Lançamentos financeiros</h2><p id="fx-lanc-resumo" role="status"></p></div>
@@ -124,6 +134,7 @@
 
   <template id="fx-fontes-texto">
     <p><strong>Realizado.</strong> Pagamentos e recebimentos registrados no MV do dia 1º até hoje, sem estornos e sem baixas que não passam por conta ou caixa. Não foram conciliados um a um com os extratos.</p>
+    <p><strong>Previsto × realizado.</strong> Em cada mês, Previsto é o que ainda vai acontecer; no mês corrente, de amanhã até o fim do mês. Realizado só existe no mês corrente. O saldo final de cada mês é o inicial mais o previsto: o realizado já está no saldo dos extratos e não é somado de novo.</p>
     <p><strong>Saídas previstas.</strong> Parcelas em aberto no MV com vencimento depois de hoje. Títulos vencidos, ou que vencem hoje, ficam separados, porque não têm data de pagamento programada.</p>
     <p><strong>Entradas previstas.</strong> Remessas do Fluxo do recebimento ainda não pagas, pelo valor líquido e na data prevista de pagamento. Os títulos a receber do MV não são somados, para não contar a mesma receita duas vezes.</p>
     <p><strong>Saldo inicial.</strong> Último extrato de cada conta enviado em Extratos e baixa. Conta sem extrato tem saldo a confirmar, que não é o mesmo que zero.</p>
@@ -134,5 +145,5 @@
     <p>Esta tela é de consulta: não altera títulos, dívidas nem histórico no MV.</p>
   </template>
 </div>
-<script src="{% static 'js/fluxo-caixa.js' %}?v=20261221-1" defer></script>
+<script src="{% static 'js/fluxo-caixa.js' %}?v=20261222-2027" defer></script>
 {% endblock %}

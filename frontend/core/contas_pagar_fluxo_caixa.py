@@ -1,4 +1,4 @@
-"""Contas a Pagar · Fluxo de Caixa (realizado do mês e projeção de 30 a 90 dias).
+"""Financeiro · Fluxo de Caixa (realizado do mês e projeção de 1 a 12 meses, previsto × realizado).
 
 A tela só consulta: os totais vêm prontos da API e nada é gravado no MV.
 """
@@ -17,7 +17,7 @@ from .services import ApiError, api_get, token_api_recusado
 FLUXO_CAIXA_PATH = "/app_glosas/financeiro/contas-a-pagar/fluxo-de-caixa"
 TIMEOUT = 60
 EXPORT_TIMEOUT = 110
-FILTROS = ("empresa", "horizonte", "agrupar", "estimativas", "contas_fora")
+FILTROS = ("empresa", "horizonte", "agrupar", "estimativas", "contas_fora", "meses")
 FILTROS_LANCAMENTOS = ("fase", "tipo", "natureza", "origem", "q")
 FASES = (
     ("realizado", "Realizado no mês"),
@@ -106,6 +106,11 @@ def pagina(request):
 @require_GET
 def dados(request):
     return _json(request, FLUXO_CAIXA_PATH, _parametros(request, FILTROS))
+
+
+@require_GET
+def mensal(request):
+    return _json(request, f"{FLUXO_CAIXA_PATH}/mensal", _parametros(request, FILTROS))
 
 
 @require_GET

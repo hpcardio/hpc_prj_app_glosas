@@ -223,6 +223,7 @@ ROUTE_PERMISSIONS = {
     "contas_pagar_fluxo_caixa": "fluxo_caixa",
     "contas_pagar_fluxo_caixa_dados": "fluxo_caixa",
     "contas_pagar_fluxo_caixa_matriz": "fluxo_caixa",
+    "contas_pagar_fluxo_caixa_mensal": "fluxo_caixa",
     "contas_pagar_fluxo_caixa_lancamentos": "fluxo_caixa",
     "contas_pagar_fluxo_caixa_exportar": "fluxo_caixa",
     "contas_pagar_fluxo_caixa_lancamento": "fluxo_caixa",

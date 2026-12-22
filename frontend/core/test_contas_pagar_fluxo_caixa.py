@@ -68,7 +68,7 @@ class FluxoCaixaTests(TestCase):
         self.assertIn("fluxo_caixa", RESTRICTED_KEYS)
         self.assertNotIn("fluxo_caixa", allowed_screen_keys({"telas_permitidas": None}))
         self._entrar(("contas_pagar_operacao",))
-        for rota in ("", "dados/", "matriz/", "lancamentos/", "lancamentos/exportar/", "lancamentos/CP-1/"):
+        for rota in ("", "dados/", "mensal/", "matriz/", "lancamentos/", "lancamentos/exportar/", "lancamentos/CP-1/"):
             with self.subTest(rota=rota), patch(API_GET) as api_get:
                 response = self.client.get(URL + rota)
                 self.assertEqual(response.status_code, 302)
@@ -78,7 +78,7 @@ class FluxoCaixaTests(TestCase):
 
     def test_todas_as_rotas_exigem_a_permissao(self):
         rotas = [r for r in ROUTE_PERMISSIONS if r.startswith("contas_pagar_fluxo_caixa")]
-        self.assertEqual(len(rotas), 6)
+        self.assertEqual(len(rotas), 7)
         self.assertEqual({ROUTE_PERMISSIONS[r] for r in rotas}, {"fluxo_caixa"})
 
     def test_dados_repassam_so_os_filtros_conhecidos(self):
@@ -87,6 +87,29 @@ class FluxoCaixaTests(TestCase):
         self.assertEqual(api_get.call_args.args, (API, {"empresa": "0", "horizonte": "30", "estimativas": "true"}))
         self.assertIsNone(response.json()["indicadores"]["saldo_inicial"])
         self.assertIn("no-store", response["Cache-Control"])
+
+    def test_mensal_repassa_meses_e_filtros(self):
+        with patch(API_GET, return_value={"meses": []}) as api_get:
+            response = self.client.get(f"{URL}mensal/", {"meses": "12", "empresa": "1", "estimativas": "true", "agrupar": "mes", "x": "1"})
+        self.assertEqual(api_get.call_args.args, (
+            f"{API}/mensal", {"empresa": "1", "agrupar": "mes", "estimativas": "true", "meses": "12"},
+        ))
+        self.assertEqual(response.json(), {"meses": []})
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_layout_2027_na_pagina(self):
+        html = self.client.get(URL).content.decode()
+        self.assertIn(f'data-url-mensal="{URL}mensal/"', html)
+        for trecho in (
+            "Composição do fluxo", "Comparar meses", "Por mês", "Matriz anual", "Exportar CSV",
+            "Evolução do caixa", 'id="fx-meses"', "Bases e critérios", "Saídas previstas",
+            "Previsto × realizado.",
+        ):
+            self.assertIn(trecho, html)
+        # A matriz semanal antiga saiu; Lançamentos, Saldos e Pendências continuam.
+        self.assertNotIn('id="fx-agrupar"', html)
+        for secao in ("fx-lancamentos", "fx-saldos", "fx-pendencias"):
+            self.assertIn(f'id="{secao}"', html)
 
     def test_matriz_lancamentos_e_detalhe(self):
         with patch(API_GET, return_value={}) as api_get:
@@ -149,6 +172,11 @@ class FluxoCaixaTests(TestCase):
 
 
 class FluxoCaixaScriptTests(SimpleTestCase):
+    def test_csv_da_composicao_neutraliza_formula(self):
+        script = Path(settings.BASE_DIR, "static/js/fluxo-caixa.js").read_text()
+        self.assertIn("/^[=+\\-@\\t\\r]/.test(t) ? `'${t}` : t", script)
+        self.assertIn("raiz.dataset.urlMensal", script)
+
     def test_textos_do_mv_nunca_entram_como_html(self):
         script = Path(settings.BASE_DIR, "static/js/fluxo-caixa.js").read_text()
         for proibido in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):

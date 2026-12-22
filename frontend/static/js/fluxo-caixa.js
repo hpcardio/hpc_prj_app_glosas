@@ -1,13 +1,11 @@
-/* Contas a Pagar · Fluxo de Caixa. Só exibe: todos os totais vêm da API, em centavos. */
+/* Financeiro · Fluxo de Caixa (layout 2027). Só exibe: todos os totais vêm da API, em centavos. */
 (() => {
   'use strict';
   const raiz = document.getElementById('fluxo-caixa');
   if (!raiz) return;
   const $ = (id) => document.getElementById(`fx-${id}`);
   const ABAS = ['visao', 'lancamentos', 'saldos', 'pendencias'];
-  const LIMITE_URL = 2000;
-  const MAX_CAMINHOS = 60;
-  const DICA_FASE = {
+    const DICA_FASE = {
     realizado: ['Realizado no mês', 'ok'], projetado: ['Projetado', ''], aberto: ['Vencido ou vence hoje', 'atencao'],
     sem_programacao: ['Recebível sem previsão válida', 'atencao'], baixa_futura: ['Baixa com data futura', 'atencao'],
   };
@@ -19,18 +17,23 @@
 
   const inicial = new URLSearchParams(location.search);
   const valido = (nome, opcoes, padrao) => (opcoes.includes(inicial.get(nome)) ? inicial.get(nome) : padrao);
+  const MODOS = ['comparar', 'mes', 'anual'];
   const estado = {
     empresa: /^\d{1,4}$/.test(inicial.get('empresa') || '') ? inicial.get('empresa') : '',
-    horizonte: valido('horizonte', ['30', '60', '90'], '90'),
-    agrupar: valido('agrupar', ['dia', 'semana', 'mes'], 'semana'),
+    meses: valido('meses', ['3', '6', '12'], '3'),
     estimativas: inicial.get('estimativas') === 'true',
     contasFora: new Set(),
     aba: valido('aba', ABAS, 'visao'),
+    modo: valido('modo', MODOS, 'comparar'),
+    inicio: 0, // primeiro mês exibido em Comparar meses
+    largura: 3,
+    mes: 0, // mês de Por mês
+    soComRealizado: false,
     lanc: { fase: '', tipo: '', natureza: '', origem: '', q: '', page: 1 },
   };
-  let dados = null;
-  const abertos = new Set(); // caminhos abertos na matriz, em JSON
-  const filhos = new Map(); // caminho em JSON -> nós logo abaixo
+  let dados = null; // resumo: empresas, contas, pendências
+  let mensal = null; // previsto × realizado por mês
+  const recolhidos = new Set(); // grupos fechados (Receitas, Despesas)
   const emAndamento = {};
 
   // ------------------------------------------------------------ utilitários
@@ -61,7 +64,7 @@
   const selo = (texto, tipo) => el('span', { class: `fx-selo${tipo ? ` fx-selo--${tipo}` : ''}` }, texto);
 
   function filtros() {
-    const p = new URLSearchParams({ horizonte: estado.horizonte, agrupar: estado.agrupar });
+    const p = new URLSearchParams({ meses: estado.meses, agrupar: 'mes' });
     if (estado.empresa !== '') p.set('empresa', estado.empresa);
     if (estado.estimativas) p.set('estimativas', 'true');
     if (estado.contasFora.size) p.set('contas_fora', [...estado.contasFora].join(','));
@@ -106,7 +109,9 @@
   function guardarUrl() {
     const p = filtros();
     p.delete('contas_fora');
+    p.delete('agrupar');
     p.set('aba', estado.aba);
+    p.set('modo', estado.modo);
     history.replaceState(null, '', `?${p}`);
   }
 
@@ -118,13 +123,16 @@
     $('estado').hidden = Boolean(dados);
     $('erro').hidden = true;
     try {
-      const novos = await buscar('dados', raiz.dataset.urlDados, filtros());
-      emAndamento.matriz?.abort();
-      emAndamento.matriz = new AbortController();
-      const sinal = emAndamento.matriz.signal;
-      filhos.clear();
+      const [novos, meses] = await Promise.all([
+        buscar('dados', raiz.dataset.urlDados, filtros()),
+        buscar('mensal', raiz.dataset.urlMensal, filtros()),
+      ]);
       dados = novos;
-      await buscarFilhos([...abertos], sinal);
+      mensal = meses;
+      const total = mensal.meses.length;
+      estado.largura = Math.min(estado.largura, total);
+      estado.inicio = Math.min(estado.inicio, Math.max(0, total - estado.largura));
+      estado.mes = Math.min(estado.mes, total - 1);
       desenhar();
       mostrarAba();
     } catch (erro) {
@@ -135,180 +143,260 @@
     raiz.setAttribute('aria-busy', 'false');
   }
 
-  async function buscarFilhos(chaves, sinal) {
-    const faltam = chaves.filter((c) => !filhos.has(c));
-    const lotes = [];
-    let lote = [];
-    let tamanho = 0;
-    faltam.forEach((chave) => {
-      const peso = encodeURIComponent(chave).length;
-      if (lote.length && (lote.length >= MAX_CAMINHOS || tamanho + peso > LIMITE_URL)) {
-        lotes.push(lote); lote = []; tamanho = 0;
-      }
-      lote.push(chave); tamanho += peso;
-    });
-    if (lote.length) lotes.push(lote);
-    await Promise.all(lotes.map(async (partes) => {
-      const p = filtros();
-      p.set('caminhos', `[${partes.join(',')}]`);
-      const { nos } = await buscar('matriz', raiz.dataset.urlMatriz, p, sinal);
-      nos.forEach((no) => filhos.set(JSON.stringify(no.caminho), no.filhos));
-    }));
-  }
+  const nomeEmpresa = () => {
+    if (estado.empresa === '') return 'Todas as empresas · consolidado';
+    const e = dados.empresas.find((x) => String(x.codigo) === estado.empresa);
+    return e ? (e.codigo ? `${e.codigo} · ${e.nome}` : e.nome) : `Empresa ${estado.empresa}`;
+  };
+  const periodo = () => {
+    const m = mensal.meses;
+    return m.length === 1 ? m[0].rotulo : `${m[0].rotulo} a ${m[m.length - 1].rotulo}`;
+  };
 
   function desenhar() {
-    const i = dados.indicadores;
     const empresa = $('empresa');
     if (empresa.options.length === 1) {
       dados.empresas.forEach((e) => empresa.append(el('option', { value: e.codigo }, e.codigo ? `${e.codigo} · ${e.nome}` : e.nome)));
       dados.naturezas.forEach((n) => $('natureza').append(el('option', { value: n }, n)));
     }
     empresa.value = estado.empresa;
-    const hora = new Date(dados.capturado_em);
-    $('posicao').textContent = `${data(dados.referencia)}${Number.isNaN(hora.getTime()) ? '' : ` às ${hora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}`;
+    const hora = new Date(mensal.capturado_em);
+    $('posicao').textContent = `${data(mensal.referencia)}${Number.isNaN(hora.getTime()) ? '' : ` às ${hora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}`;
 
-    const semSaldo = i.saldo_inicial === null;
+    const t = mensal.totais;
+    const semSaldo = t.saldo_inicial === null;
+    $('escopo').textContent = `Projeção de ${periodo()} · ${nomeEmpresa()}.`;
     $('aviso').textContent = semSaldo
-      ? 'O saldo inicial está a confirmar porque nenhum extrato foi enviado para estas contas. As entradas e saídas abaixo continuam válidas.'
-      : `A projeção parte do saldo dos extratos${i.saldo_parcial ? ', que está parcial: há conta sem extrato ou com extrato anterior a hoje' : ''}.`;
-    $('inicial').textContent = dinheiro(i.saldo_inicial);
-    $('inicial-nota').textContent = semSaldo ? 'Sem extrato enviado. Ver contas' : `${i.saldo_parcial ? 'Saldo parcial' : 'Saldo dos extratos'}. Ver contas`;
-    $('entradas').textContent = dinheiro(i.entradas);
-    $('saidas').textContent = dinheiro(i.saidas);
-    $('saidas-nota').textContent = estado.estimativas ? 'Títulos a vencer e recorrência estimada' : 'Títulos a vencer no período';
-    const final = $('final');
-    final.textContent = dinheiro(i.saldo_final);
-    final.classList.toggle('fx-negativo', i.saldo_final !== null && i.saldo_final < 0);
-    if (semSaldo) $('final-nota').textContent = `Entradas menos saídas: ${dinheiro(i.liquido)}`;
-    else $('final-nota').textContent = i.menor_saldo < 0 ? `Menor saldo no período: ${dinheiro(i.menor_saldo)}` : 'Sem saldo negativo no período';
-    $('abertos-valor').textContent = dinheiro(i.abertos_valor);
-    $('abertos-nota').textContent = `${plural(i.abertos_qtd, 'parcela vencida ou que vence hoje', 'parcelas vencidas ou que vencem hoje')}. Ver lançamentos`;
-    $('recorrentes-qtd').textContent = plural(i.series_recorrentes, 'série identificada', 'séries identificadas');
-    desenharOrigem();
+      ? 'Saldo inicial a confirmar: nenhum extrato enviado para estas contas. Entradas e saídas continuam válidas.'
+      : `Saldo dos extratos (${mensal.contas_com_saldo} de ${plural(mensal.contas, 'conta', 'contas')}${mensal.saldo_parcial ? ', posição parcial' : ''}) como abertura. Entradas: remessas com previsão de pagamento. Vencidos ficam fora.`;
+    $('inicial').textContent = dinheiro(t.saldo_inicial);
+    $('inicial-nota').textContent = semSaldo ? 'Sem extrato enviado · ver contas' : `Extratos · ${mensal.contas_com_saldo} de ${plural(mensal.contas, 'conta', 'contas')}`;
+    $('entradas').textContent = dinheiro(t.entradas);
+    $('saidas').textContent = dinheiro(t.saidas);
+    $('saidas-nota').textContent = estado.estimativas ? 'Sem o passivo vencido · com recorrência estimada' : 'Sem o passivo vencido';
+    const ultimo = mensal.meses[mensal.meses.length - 1];
+    $('final-rotulo').textContent = `Saldo em ${ultimo.rotulo.split(' ')[0].toLowerCase()}`;
+    $('final').textContent = semSaldo ? dinheiro(null) : dinheiro(t.saldo_final);
+    const negativo = t.saldo_final !== null && t.saldo_final < 0;
+    $('card-final').classList.toggle('fx-card--negativo', negativo);
+    $('final-nota').textContent = semSaldo ? `Entradas menos saídas: ${dinheiro(t.entradas - t.saidas)}` : 'Após as saídas projetadas';
 
+    $('abertos-valor').textContent = `· ${dinheiro(mensal.abertos_valor)} vencidos fora`;
+    $('recorrentes-qtd').textContent = plural(mensal.series_recorrentes, 'série recorrente', 'séries recorrentes');
+    const o = mensal.origem_recorrencia;
+    $('origem-recorrente').hidden = !o;
+    if (o) $('origem-valor').textContent = `· ${dinheiro(o.recorrente.valor)}`;
+
+    desenharComposicao();
     desenharGrafico();
-    desenharMatriz();
     desenharContas();
     desenharPendencias();
   }
 
-  // Classificação de recorrentes: o acordo sai antes do subtotal de operação.
-  function desenharOrigem() {
-    const o = dados.origem_recorrencia;
-    $('origem').hidden = !o;
-    $('origem-recorrente').hidden = !o;
-    if (!o) return;
-    $('origem-valor').textContent = dinheiro(o.recorrente.valor);
-    $('origem-nota').textContent = `${plural(o.recorrente.qtd, 'parcela', 'parcelas')} de operação · em acordo, à parte: ${dinheiro(o.recorrente_acordo.valor)} · em revisão: ${dinheiro(o.sem_vinculo.valor)}. Versão ${o.versao}. Ver lançamentos`;
+  // ------------------------------------------------------------ composição
+
+  const vazio = (v) => v === null || v === undefined;
+  const celula = (v, { negrito = false, clique = null, rotulo = '' } = {}) => {
+    if (vazio(v)) return el('td', { class: 'fx-num fx-traco' }, '—');
+    const texto = numero(v);
+    const classe = `fx-num${v < 0 ? ' fx-negativo' : ''}${negrito ? ' fx-forte' : ''}`;
+    if (!clique || !v) return el('td', { class: classe }, texto);
+    return el('td', { class: classe }, el('button', { type: 'button', class: 'fx-valor', 'aria-label': `${rotulo}: ${texto}. Ver lançamentos`, onclick: clique }, texto));
+  };
+  function visiveis() {
+    return mensal.linhas.filter((l) => {
+      if (l.nivel === 1 && recolhidos.has(l.pai)) return false;
+      if (!estado.soComRealizado || l.nivel === 0) return true;
+      return l.realizado.some((v) => v);
+    });
+  }
+  function rotuloLinha(l) {
+    if (l.nivel === 1) return el('td', { class: 'fx-cat fx-cat--filho' }, l.rotulo);
+    const aberto = !recolhidos.has(l.id);
+    return el('td', { class: 'fx-cat' }, el('button', {
+      type: 'button', class: 'fx-grupo', 'aria-expanded': String(aberto),
+      onclick: () => { if (aberto) recolhidos.add(l.id); else recolhidos.delete(l.id); desenharComposicao(); },
+    }, el('span', { 'aria-hidden': 'true' }, aberto ? '−' : '+'), l.rotulo));
+  }
+  const abrirDaLinha = (l, fase) => () => abrirLancamentos({
+    fase, tipo: l.nivel === 0 ? l.direcao : '', natureza: l.natureza || '',
+  });
+  const classeLinha = (l) => (l.nivel === 0 ? `fx-linha-${l.direcao}` : '');
+
+  function tabelaComparar(indices) {
+    const meses = indices.map((i) => mensal.meses[i]);
+    const cab1 = el('tr', {}, el('th', { scope: 'col', rowspan: 2, class: 'fx-cat' }, 'Categoria · R$'),
+      ...meses.map((m) => el('th', { scope: 'colgroup', colspan: 2, class: 'fx-sep fx-centro' }, m.rotulo, m.corrente ? el('small', {}, ' · mês corrente') : null)));
+    const cab2 = el('tr', {}, ...meses.flatMap(() => [el('th', { scope: 'col', class: 'fx-num fx-sep' }, 'A realizar'), el('th', { scope: 'col', class: 'fx-num' }, 'Realizado¹')]));
+    const corpo = el('tbody');
+    const par = (valores, i, opcoes = {}) => [celula(valores.previsto[i], opcoes.previsto), celula(valores.realizado[i], opcoes.realizado)];
+    corpo.append(el('tr', { class: 'fx-linha-total' }, el('td', { class: 'fx-cat' }, 'Saldo inicial'),
+      ...indices.flatMap((i) => [celula(mensal.saldo_inicial[i], { negrito: true }), celula(null)])));
+    visiveis().forEach((l) => corpo.append(el('tr', { class: classeLinha(l) }, rotuloLinha(l),
+      ...indices.flatMap((i) => par(l, i, {
+        previsto: { clique: abrirDaLinha(l, 'projetado'), rotulo: `${l.rotulo}, ${mensal.meses[i].rotulo}, a realizar` },
+        realizado: { clique: abrirDaLinha(l, 'realizado'), rotulo: `${l.rotulo}, ${mensal.meses[i].rotulo}, realizado` },
+      })))));
+    const raiz2 = (d) => mensal.linhas.find((l) => l.id === d);
+    corpo.append(
+      el('tr', { class: 'fx-linha-total' }, el('td', { class: 'fx-cat' }, 'Movimento líquido'),
+        ...indices.flatMap((i) => {
+          const r = raiz2('entrada').realizado[i]; const s2 = raiz2('saida').realizado[i];
+          return [celula(mensal.liquido[i], { negrito: true }), celula(vazio(r) ? null : r - s2, { negrito: true })];
+        })),
+      el('tr', { class: 'fx-linha-total' }, el('td', { class: 'fx-cat' }, 'Saldo final'),
+        ...indices.flatMap((i) => [celula(mensal.saldo_final[i], { negrito: true }), celula(null)])),
+    );
+    return el('table', { class: 'fx-tabela fx-tabela--comparar' }, el('thead', {}, cab1, cab2), corpo);
+  }
+
+  function tabelaMes(i) {
+    const m = mensal.meses[i];
+    const situacao = () => (m.corrente ? selo('Parcial · em andamento', 'atencao') : selo('Previsto', ''));
+    const corpo = el('tbody');
+    corpo.append(el('tr', { class: 'fx-linha-total' }, el('td', { class: 'fx-cat' }, 'Saldo inicial'), celula(null), celula(mensal.saldo_inicial[i], { negrito: true }), celula(null), el('td', {})));
+    visiveis().forEach((l) => {
+      const r = l.realizado[i]; const p2 = l.previsto[i];
+      corpo.append(el('tr', { class: classeLinha(l) }, rotuloLinha(l),
+        celula(r, { clique: abrirDaLinha(l, 'realizado'), rotulo: `${l.rotulo}, realizado` }),
+        celula(p2, { clique: abrirDaLinha(l, 'projetado'), rotulo: `${l.rotulo}, a realizar` }),
+        celula((vazio(r) ? 0 : r) + p2, { negrito: l.nivel === 0 }),
+        el('td', {}, l.nivel === 0 ? situacao() : null)));
+    });
+    corpo.append(
+      el('tr', { class: 'fx-linha-total' }, el('td', { class: 'fx-cat' }, 'Movimento líquido previsto'), celula(null), celula(mensal.liquido[i], { negrito: true }), celula(null), el('td', {})),
+      el('tr', { class: 'fx-linha-total' }, el('td', { class: 'fx-cat' }, 'Saldo final'), celula(null), celula(mensal.saldo_final[i], { negrito: true }), celula(null), el('td', {})),
+    );
+    return el('table', { class: 'fx-tabela' }, el('thead', {}, el('tr', {},
+      el('th', { scope: 'col', class: 'fx-cat' }, `${m.rotulo} · R$`),
+      ...['Realizado¹', 'A realizar', 'Total do mês'].map((t) => el('th', { scope: 'col', class: 'fx-num' }, t)),
+      el('th', { scope: 'col' }, 'Situação'))), corpo);
+  }
+
+  function tabelaAnual() {
+    const n = mensal.meses.length;
+    const soma = (lista) => lista.reduce((a, b) => a + (b || 0), 0);
+    const corpo = el('tbody');
+    const linhaTotal = (rotulo, valores, total) => el('tr', { class: 'fx-linha-total' }, el('td', { class: 'fx-cat' }, rotulo),
+      ...valores.map((v) => celula(v, { negrito: true })), celula(total, { negrito: true }));
+    corpo.append(linhaTotal('Saldo inicial', mensal.saldo_inicial, mensal.saldo_inicial[0]));
+    visiveis().forEach((l) => corpo.append(el('tr', { class: classeLinha(l) }, rotuloLinha(l),
+      ...l.previsto.map((v, i) => celula(v, { clique: abrirDaLinha(l, 'projetado'), rotulo: `${l.rotulo}, ${mensal.meses[i].rotulo}` })),
+      celula(soma(l.previsto), { negrito: true }))));
+    corpo.append(
+      linhaTotal('Movimento líquido', mensal.liquido, soma(mensal.liquido)),
+      linhaTotal('Saldo final', mensal.saldo_final, mensal.saldo_final[n - 1]),
+    );
+    return el('table', { class: 'fx-tabela fx-tabela--anual' }, el('thead', {}, el('tr', {},
+      el('th', { scope: 'col', class: 'fx-cat' }, 'Categoria · a realizar · R$'),
+      ...mensal.meses.map((m) => el('th', { scope: 'col', class: 'fx-num' }, m.curto)),
+      el('th', { scope: 'col', class: 'fx-num fx-sep' }, 'Total'))), corpo);
+  }
+
+  function desenharComposicao() {
+    const n = mensal.meses.length;
+    raiz.querySelectorAll('[data-modo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === estado.modo)));
+    $('navega').hidden = estado.modo !== 'comparar';
+    $('navega-mes').hidden = estado.modo !== 'mes';
+    const largura = Math.min(estado.largura, n);
+    const janela = $('janela');
+    janela.replaceChildren(...Array.from({ length: Math.max(1, n - largura + 1) }, (_, i) => {
+      const a = mensal.meses[i]; const b = mensal.meses[i + largura - 1];
+      return el('option', { value: i }, largura === 1 ? a.rotulo : `${a.curto} – ${b.curto}`);
+    }));
+    janela.value = String(estado.inicio);
+    $('largura').value = String(largura);
+    $('anterior-mes').disabled = estado.inicio <= 0;
+    $('proximo-mes').disabled = estado.inicio + largura >= n;
+    $('mes').replaceChildren(...mensal.meses.map((m, i) => el('option', { value: i }, m.rotulo)));
+    $('mes').value = String(estado.mes);
+    $('so-diferencas').checked = estado.soComRealizado;
+
+    let tabela;
+    if (estado.modo === 'mes') tabela = tabelaMes(estado.mes);
+    else if (estado.modo === 'anual') tabela = tabelaAnual();
+    else tabela = tabelaComparar(Array.from({ length: largura }, (_, k) => estado.inicio + k));
+    const caixa = $('matriz');
+    const { scrollLeft, scrollTop } = caixa;
+    caixa.replaceChildren(tabela);
+    caixa.scrollLeft = scrollLeft;
+    caixa.scrollTop = scrollTop;
+    $('rodape-matriz').textContent = '¹ Realizado: pagamentos e recebimentos registrados no MV do dia 1º até hoje, só no mês corrente. A realizar: parcelas em aberto, remessas e estimativas a partir de amanhã. — indica ausência de informação. Clique no valor para ver os lançamentos.';
+  }
+
+  // CSV gerado na própria página, a partir dos mesmos números da tabela.
+  function exportarCsv() {
+    const texto = (v) => { const t = String(v ?? ''); return /^[=+\-@\t\r]/.test(t) ? `'${t}` : t; };
+    const valor = (v) => (vazio(v) ? '' : (v / 100).toFixed(2).replace('.', ','));
+    const linhas = [['Categoria', ...mensal.meses.flatMap((m) => [`${m.rotulo} · a realizar`, `${m.rotulo} · realizado`])]];
+    linhas.push(['Saldo inicial', ...mensal.saldo_inicial.flatMap((v) => [valor(v), ''])]);
+    mensal.linhas.forEach((l) => linhas.push([`${l.nivel ? '  ' : ''}${l.rotulo}`, ...l.previsto.flatMap((v, i) => [valor(v), valor(l.realizado[i])])]));
+    linhas.push(['Movimento líquido', ...mensal.liquido.flatMap((v) => [valor(v), ''])]);
+    linhas.push(['Saldo final', ...mensal.saldo_final.flatMap((v) => [valor(v), ''])]);
+    const csv = `\ufeff${linhas.map((l) => l.map((c) => `"${texto(c).replace(/"/g, '""')}"`).join(';')).join('\r\n')}`;
+    const link = el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `fluxo-de-caixa-${mensal.meses[0].chave}.csv` });
+    document.body.append(link);
+    link.click();
+    setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 0);
   }
 
   // ------------------------------------------------------------ gráfico
 
   function desenharGrafico() {
-    const pontos = dados.grafico;
-    const temSaldo = dados.indicadores.saldo_inicial !== null;
-    $('grafico-nota').textContent = `Por semana. A primeira coluna é o realizado do mês (${pontos[0].rotulo}); as demais são previstas.`;
+    const meses = mensal.meses;
+    const entrada = mensal.linhas.find((l) => l.id === 'entrada').previsto;
+    const saida = mensal.linhas.find((l) => l.id === 'saida').previsto;
+    const finais = mensal.saldo_final;
+    const temSaldo = finais[0] !== null;
+    $('grafico-nota').textContent = `${periodo()} · a realizar em cada mês · valores em R$`;
     $('legenda-saldo').hidden = !temSaldo;
-    const L = 1100; const A = 250; const esq = 74; const dir = 14; const topo = 14; const base = 34;
-    const saldos = temSaldo ? pontos.map((p) => p.saldo) : [0];
-    let max = Math.max(1, ...pontos.flatMap((p) => [p.entradas, p.saidas]), ...saldos);
+    const L = 1100; const A = 260; const esq = 74; const dir = 14; const topo = 14; const base = 34;
+    const saldos = temSaldo ? finais : [0];
+    let max = Math.max(1, ...entrada, ...saida, ...saldos);
     let min = Math.min(0, ...saldos);
-    // Eixo em degraus redondos (1, 2 ou 5), sempre com linha no zero.
     const bruto = (max - min) / 4;
     const potencia = 10 ** Math.floor(Math.log10(bruto));
     const degrau = [1, 2, 5, 10].map((n) => n * potencia).find((n) => n >= bruto);
     max = Math.ceil(max / degrau) * degrau;
     min = Math.floor(min / degrau) * degrau;
     const y = (v) => topo + ((max - v) / (max - min)) * (A - topo - base);
-    const passo = (L - esq - dir) / pontos.length;
+    const passo = (L - esq - dir) / meses.length;
     const x = (n) => esq + passo * (n + 0.5);
     const escala = max - min >= 1e8 ? [1e8, ' mi'] : [1e5, ' mil'];
-    const figura = svg('svg', { viewBox: `0 0 ${L} ${A}`, role: 'img', 'aria-label': 'Entradas, saídas e saldo por semana. Os mesmos valores estão na matriz abaixo.' });
-    figura.append(svg('rect', { x: esq, y: topo, width: passo, height: A - topo - base, fill: '#f1f5f7' }));
+    const figura = svg('svg', { viewBox: `0 0 ${L} ${A}`, role: 'img', 'aria-label': 'Entradas, saídas e saldo final por mês. Os mesmos valores estão na composição acima.' });
     for (let n = 0; n <= Math.round((max - min) / degrau); n += 1) {
       const v = min + degrau * n;
       figura.append(
-        svg('line', { x1: esq, x2: L - dir, y1: y(v), y2: y(v), stroke: '#e5ecf0' }),
-        svg('text', { x: esq - 8, y: y(v) + 4, 'text-anchor': 'end' }, `${(v / escala[0]).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}${v ? escala[1] : ''}`),
+        svg('line', { x1: esq, x2: L - dir, y1: y(v), y2: y(v), stroke: '#e5ecf0', 'stroke-dasharray': '3 4' }),
+        svg('text', { x: esq - 8, y: y(v) + 4, 'text-anchor': 'end' }, `${(v / escala[0]).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}${v ? escala[1] : ''}`),
       );
     }
     if (min < 0) figura.append(svg('line', { x1: esq, x2: L - dir, y1: y(0), y2: y(0), stroke: '#8fa3ad' }));
-    const largura = Math.min(18, passo * 0.28);
-    pontos.forEach((p, n) => {
-      [['Entradas', p.entradas, x(n) - largura - 1, '#4b9c8f'], ['Saídas', p.saidas, x(n) + 1, '#d0a77d']].forEach(([nome, valor, px, cor]) => {
-        figura.append(svg('rect', {
-          x: px, y: y(valor), width: largura, height: Math.max(0, y(0) - y(valor)), rx: 2, fill: cor, opacity: p.realizado ? 0.55 : 1,
-        }, svg('title', {}, `${p.rotulo} · ${nome}: ${dinheiro(valor)}`)));
+    const largura = Math.min(18, passo * 0.22);
+    meses.forEach((m, n) => {
+      [['Entradas', entrada[n], x(n) - largura - 2, '#45a58f'], ['Saídas', saida[n], x(n) + 2, '#e5b07a']].forEach(([nome, valor, px, cor]) => {
+        figura.append(svg('rect', { x: px, y: y(valor), width: largura, height: Math.max(0, y(0) - y(valor)), rx: 2, fill: cor },
+          svg('title', {}, `${m.rotulo} · ${nome}: ${dinheiro(valor)}`)));
       });
-      figura.append(svg('text', { x: x(n), y: A - 12, 'text-anchor': 'middle' }, p.rotulo));
+      figura.append(svg('text', { x: x(n), y: A - 12, 'text-anchor': 'middle' }, m.curto));
     });
     if (temSaldo) {
-      figura.append(svg('path', { d: pontos.map((p, n) => `${n ? 'L' : 'M'}${x(n)},${y(p.saldo)}`).join(' '), fill: 'none', stroke: '#1f6f86', 'stroke-width': 2.5 }));
-      pontos.forEach((p, n) => figura.append(svg('circle', { cx: x(n), cy: y(p.saldo), r: 4, fill: '#fff', stroke: '#1f6f86', 'stroke-width': 2 },
-        svg('title', {}, `${p.rotulo} · ${n ? 'Saldo projetado' : 'Saldo inicial'}: ${dinheiro(p.saldo)}`))));
+      figura.append(svg('path', { d: finais.map((v, n) => `${n ? 'L' : 'M'}${x(n)},${y(v)}`).join(' '), fill: 'none', stroke: '#176f87', 'stroke-width': 2.5 }));
+      finais.forEach((v, n) => figura.append(svg('circle', { cx: x(n), cy: y(v), r: 5, fill: '#fff', stroke: '#176f87', 'stroke-width': 2.5 },
+        svg('title', {}, `${meses[n].rotulo} · Saldo final: ${dinheiro(v)}`))));
     }
     $('grafico').replaceChildren(figura);
-  }
-
-  // ------------------------------------------------------------ matriz
-
-  function desenharMatriz() {
-    const m = dados.matriz;
-    const ultima = m.colunas.length + 1;
-    const classe = (n) => `fx-num${n === 0 ? ' fx-passado' : ''}${n === ultima ? ' fx-total-col' : ''}`;
-    const celulas = (valores, saldo) => valores.map((v, n) => el('td', { class: `${classe(n)}${v < 0 ? ' fx-negativo' : ''}` },
-      v === null ? (saldo && n === 0 ? 'A confirmar' : '—') : v === 0 && !saldo ? '—' : numero(v)));
-    const corpo = el('tbody');
-    const linha = (no) => {
-      const chave = JSON.stringify(no.caminho);
-      const aberto = abertos.has(chave) && filhos.has(chave);
-      const botao = el('button', {
-        type: 'button', class: 'fx-no', style: `--nivel:${no.nivel}`, 'data-chave': chave,
-        'aria-expanded': no.evento || !no.filhos ? false : String(aberto),
-        'aria-label': no.evento ? `Ver detalhe de ${no.rotulo}` : null,
-        disabled: !no.evento && !no.filhos,
-        onclick: () => (no.evento ? detalhar(no.evento) : alternar(chave)),
-      }, el('span', { class: 'fx-expande', 'aria-hidden': 'true' }, no.evento ? '›' : aberto ? '−' : '+'),
-      el('span', {}, no.rotulo), !no.evento && el('span', { class: 'fx-qtd', title: 'Itens neste grupo' }, inteiro(no.filhos)));
-      const selos = no.evento && (no.estimado || no.recorrente)
-        && el('div', { class: 'fx-selos' }, no.estimado ? selo('Estimativa', 'estimativa') : selo('Recorrente', 'ok'));
-      corpo.append(el('tr', { class: `${no.nivel === 0 ? 'fx-raiz' : ''}${no.evento ? ' fx-folha' : ''}` }, el('td', {}, botao, selos), ...celulas(no.valores)));
-      if (aberto) filhos.get(chave).forEach(linha);
-    };
-    m.raizes.forEach(linha);
-    corpo.append(
-      el('tr', { class: 'fx-liquido' }, el('td', {}, 'Entradas menos saídas'), ...celulas(m.liquido)),
-      el('tr', { class: 'fx-saldo' }, el('td', {}, 'Saldo ao fim do período'), ...celulas(m.saldo, true)),
-    );
-    const caixa = $('matriz');
-    const { scrollLeft, scrollTop } = caixa;
-    const foco = document.activeElement?.dataset?.chave;
-    caixa.replaceChildren(el('table', {}, el('thead', {}, el('tr', {},
-      el('th', { scope: 'col' }, 'Receitas / despesas'),
-      el('th', { scope: 'col', class: 'fx-num' }, m.realizado, el('small', {}, 'Realizado')),
-      ...m.colunas.map((c) => el('th', { scope: 'col', class: 'fx-num' }, c, el('small', {}, 'Previsto'))),
-      el('th', { scope: 'col', class: 'fx-num' }, 'Total', el('small', {}, 'Previsto')))), corpo));
-    caixa.scrollLeft = scrollLeft;
-    caixa.scrollTop = scrollTop;
-    if (foco) [...caixa.querySelectorAll('[data-chave]')].find((b) => b.dataset.chave === foco)?.focus({ preventScroll: true });
-  }
-
-  async function alternar(chave) {
-    if (abertos.delete(chave)) { desenharMatriz(); return; }
-    await abrir([chave]);
-  }
-  async function abrir(chaves) {
-    chaves.forEach((c) => abertos.add(c));
-    $('matriz').setAttribute('aria-busy', 'true');
-    const sinal = emAndamento.matriz.signal;
-    try {
-      await buscarFilhos(chaves, sinal);
-      if (!sinal.aborted) desenharMatriz();
-    } catch (erro) {
-      if (erro.name !== 'AbortError') chaves.forEach((c) => abertos.delete(c));
-      falhou(erro, () => abrir(chaves));
+    const t = mensal.totais;
+    const rodape = $('grafico-rodape');
+    if (!temSaldo) {
+      rodape.replaceChildren('Sem saldo inicial conhecido: envie os extratos para ver o saldo de cada mês.');
+    } else {
+      const negativo = t.primeiro_negativo && meses.find((m) => m.chave === t.primeiro_negativo);
+      rodape.replaceChildren(
+        el('strong', { class: negativo ? 'fx-negativo' : 'fx-positivo' }, negativo ? `Primeiro fechamento negativo em ${negativo.rotulo.split(' ')[0].toLowerCase()}` : 'Sem fechamento negativo no período'),
+        ` · Menor saldo de fim de mês: ${dinheiro(t.menor_saldo)}. Os ${dinheiro(mensal.abertos_valor)} vencidos não estão nas saídas.`,
+      );
     }
-    $('matriz').removeAttribute('aria-busy');
   }
 
   // ------------------------------------------------------------ lançamentos
@@ -457,10 +545,9 @@
       irPara(alvo.dataset.aba);
     });
   });
-  $('horizonte').value = estado.horizonte;
-  $('agrupar').value = estado.agrupar;
+  $('meses').value = estado.meses;
   $('estimativas').checked = estado.estimativas;
-  ['empresa', 'horizonte', 'agrupar'].forEach((nome) => $(nome).addEventListener('change', (ev) => {
+  ['empresa', 'meses'].forEach((nome) => $(nome).addEventListener('change', (ev) => {
     estado[nome] = ev.target.value;
     estado.lanc.page = 1;
     carregar();
@@ -478,10 +565,26 @@
   });
   $('anterior').addEventListener('click', () => { estado.lanc.page -= 1; carregarLancamentos(); });
   $('proxima').addEventListener('click', () => { estado.lanc.page += 1; carregarLancamentos(); });
-  $('abrir-categorias').addEventListener('click', () => abrir(dados.matriz.raizes.filter((r) => r.filhos).map((r) => JSON.stringify(r.caminho))));
-  $('recolher').addEventListener('click', () => { abertos.clear(); desenharMatriz(); });
-  $('ver-lancamentos').addEventListener('click', () => abrirLancamentos());
+  raiz.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => { estado.modo = b.dataset.modo; guardarUrl(); desenharComposicao(); }));
+  $('csv').addEventListener('click', exportarCsv);
+  $('janela').addEventListener('change', (ev) => { estado.inicio = Number(ev.target.value); desenharComposicao(); });
+  $('largura').addEventListener('change', (ev) => {
+    estado.largura = Number(ev.target.value);
+    estado.inicio = Math.min(estado.inicio, Math.max(0, mensal.meses.length - estado.largura));
+    desenharComposicao();
+  });
+  $('anterior-mes').addEventListener('click', () => { estado.inicio = Math.max(0, estado.inicio - 1); desenharComposicao(); });
+  $('proximo-mes').addEventListener('click', () => { estado.inicio += 1; desenharComposicao(); });
+  $('mes').addEventListener('change', (ev) => { estado.mes = Number(ev.target.value); desenharComposicao(); });
+  $('so-diferencas').addEventListener('change', (ev) => { estado.soComRealizado = ev.target.checked; desenharComposicao(); });
+  $('recolher').addEventListener('click', () => {
+    const tudo = recolhidos.size === 0;
+    ['entrada', 'saida'].forEach((g) => (tudo ? recolhidos.add(g) : recolhidos.delete(g)));
+    $('recolher').textContent = tudo ? 'Abrir grupos' : 'Recolher grupos';
+    desenharComposicao();
+  });
   $('kpi-inicial').addEventListener('click', () => irPara('saldos'));
+  $('ver-extratos').addEventListener('click', () => irPara('saldos'));
   $('abertos').addEventListener('click', () => abrirLancamentos({ fase: 'aberto' }));
   $('recorrentes').addEventListener('click', () => abrirLancamentos({ tipo: 'recorrente' }));
   $('origem-recorrente').addEventListener('click', () => abrirLancamentos({ fase: 'projetado', origem: 'recorrente' }));
