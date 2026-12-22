@@ -2753,6 +2753,12 @@ class LoginFlowTests(TestCase):
             count=1,
         )
         self.assertContains(response, 'Salvar telas visíveis')
+        # O painel "Gerenciar" fecha sem salvar: botão ×, Esc e clique fora.
+        self.assertContains(response, 'data-access-close aria-label="Fechar"')
+        self.assertContains(response, "event.key === 'Escape'")
+        self.assertContains(
+            response, "if (!details.contains(event.target)) details.removeAttribute('open');"
+        )
         self.assertContains(
             response,
             'value="conciliacao_manual"',
