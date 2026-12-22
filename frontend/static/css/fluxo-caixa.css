@@ -108,6 +108,9 @@ button.fx-card:hover{box-shadow:0 0 0 1px #176f87}
 .fx-page .fx-traco{color:#7d93a3}
 .fx-valor{border:0;background:none;padding:0;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
 .fx-valor:hover{text-decoration:underline;color:#176f87}
+.fx-alerta{display:inline-flex;align-items:center;gap:2px;margin-right:6px;padding:0 5px;border:1px solid #e0b25c;border-radius:9px;background:#fff7e6;color:#85580f;font-size:.75rem;font-weight:600;line-height:1.4;cursor:pointer}
+.fx-alerta:hover,.fx-alerta:focus-visible{background:#fdf0d8;outline:2px solid #85580f;outline-offset:1px}
+.fx-aviso-provisao{margin:0 0 10px;padding:8px 12px;border:1px solid #e0b25c;border-radius:8px;background:#fff7e6;color:#5c3d0a;font-size:.875rem}
 .fx-page .fx-tabela tbody tr:hover td{background:#f0f8fb}
 .fx-rodape{padding:12px 18px;color:#63798c;font-size:12px;border-top:1px solid #dce6ed;line-height:1.5}
 .fx-legenda{display:flex;gap:15px;font-size:12px;color:#536c7d;flex-wrap:wrap}

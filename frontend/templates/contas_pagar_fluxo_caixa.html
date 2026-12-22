@@ -4,7 +4,7 @@
 {% block page_title %}Fluxo de Caixa{% endblock %}
 {% block content_class %}fx-content{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/fluxo-caixa.css' %}?v=20261222-2027">
+<link rel="stylesheet" href="{% static 'css/fluxo-caixa.css' %}?v=20261222-provisao">
 <div class="fx-page" id="fluxo-caixa" aria-busy="true"
      data-url-dados="{% url 'contas_pagar_fluxo_caixa_dados' %}"
      data-url-mensal="{% url 'contas_pagar_fluxo_caixa_mensal' %}"
@@ -78,6 +78,7 @@
           <button type="button" class="fx-botao fx-botao--compacto" id="fx-recolher">Recolher grupos</button>
         </div>
       </div>
+      <p class="fx-aviso-provisao" id="fx-aviso-provisao" role="status" hidden></p>
       <div class="fx-rolagem" id="fx-matriz" tabindex="0" role="region" aria-label="Composição do fluxo por mês"></div>
       <p class="fx-rodape" id="fx-rodape-matriz"></p>
     </article>
@@ -134,7 +135,8 @@
 
   <template id="fx-fontes-texto">
     <p><strong>Realizado.</strong> Pagamentos e recebimentos registrados no MV do dia 1º até hoje, sem estornos e sem baixas que não passam por conta ou caixa. Não foram conciliados um a um com os extratos.</p>
-    <p><strong>Previsto × realizado.</strong> Em cada mês, Previsto é o que ainda vai acontecer; no mês corrente, de amanhã até o fim do mês. Realizado só existe no mês corrente. O saldo final de cada mês é o inicial mais o previsto: o realizado já está no saldo dos extratos e não é somado de novo.</p>
+    <p><strong>Provisão × realizado.</strong> Em cada mês, Provisão é o que ainda vai acontecer; no mês corrente, de amanhã até o fim do mês. Realizado só existe no mês corrente. O saldo final de cada mês é o inicial mais a provisão: o realizado já está no saldo dos extratos e não é somado de novo.</p>
+    <p><strong>Diferente da provisão (⚠).</strong> Pagamento do mês com valor diferente do valor da parcela no MV (juros, multa, desconto ou pagamento parcial), pago em dia diferente do vencimento (vencimento no fim de semana vale para a segunda-feira seguinte), ou de título lançado no MV no próprio dia do pagamento, que não estava provisionado. Recebimentos não são comparados.</p>
     <p><strong>Saídas previstas.</strong> Parcelas em aberto no MV com vencimento depois de hoje. Títulos vencidos, ou que vencem hoje, ficam separados, porque não têm data de pagamento programada.</p>
     <p><strong>Entradas previstas.</strong> Remessas do Fluxo do recebimento ainda não pagas, pelo valor líquido e na data prevista de pagamento. Os títulos a receber do MV não são somados, para não contar a mesma receita duas vezes.</p>
     <p><strong>Saldo inicial.</strong> Último extrato de cada conta enviado em Extratos e baixa. Conta sem extrato tem saldo a confirmar, que não é o mesmo que zero.</p>
@@ -145,5 +147,5 @@
     <p>Esta tela é de consulta: não altera títulos, dívidas nem histórico no MV.</p>
   </template>
 </div>
-<script src="{% static 'js/fluxo-caixa.js' %}?v=20261222-2027" defer></script>
+<script src="{% static 'js/fluxo-caixa.js' %}?v=20261222-provisao" defer></script>
 {% endblock %}

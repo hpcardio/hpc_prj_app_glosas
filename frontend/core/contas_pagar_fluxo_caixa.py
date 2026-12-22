@@ -21,7 +21,7 @@ FILTROS = ("empresa", "horizonte", "agrupar", "estimativas", "contas_fora", "mes
 FILTROS_LANCAMENTOS = ("fase", "tipo", "natureza", "origem", "q")
 FASES = (
     ("realizado", "Realizado no mês"),
-    ("projetado", "Projetado"),
+    ("projetado", "Provisão"),
     ("aberto", "Vencido ou vence hoje"),
     ("sem_programacao", "Recebível sem previsão válida"),
     ("baixa_futura", "Baixa com data futura"),
@@ -34,6 +34,7 @@ TIPOS = (
     ("interno", "Entre empresas do grupo"),
     ("presumido", "Natureza presumida"),
     ("transitoria", "Conta transitória"),
+    ("divergente", "Pago diferente da provisão"),
 )
 # Classificação de recorrentes (mesma versão do atalho da Operação). Só
 # aparece com o recurso ligado e uma versão ativa; o acordo vem primeiro.
@@ -47,6 +48,7 @@ COLUNAS_CSV = (
     "Identificador", "Empresa", "Fornecedor/cliente", "Documento", "Título", "Parcela", "Data", "Vencimento",
     "Situação", "Natureza", "Direção", "Valor (R$)", "Recorrente", "Acordo", "Entre empresas", "Estimativa",
     "Critério", "Origem", "Classificação de recorrentes", "Grupo de recorrência",
+    "Diferente da provisão", "Valor da provisão (R$)", "Diferença da provisão (R$)", "Dias do vencimento",
 )
 
 
@@ -146,6 +148,25 @@ def _sim(valor):
     return "Sim" if valor else "Não"
 
 
+def _reais(centavos):
+    if centavos is None:
+        return ""
+    sinal = "-" if centavos < 0 else ""
+    centavos = abs(int(centavos))
+    return f"{sinal}{centavos // 100},{centavos % 100:02d}"
+
+
+MOTIVOS_PROVISAO = {"valor": "Valor", "data": "Data", "sem_provisao": "Sem provisão"}
+
+
+def _divergencia_csv(divergencia):
+    if not divergencia:
+        return ("", "", "", "")
+    motivos = " e ".join(MOTIVOS_PROVISAO.get(t, t) for t in divergencia.get("tipos", []))
+    return (motivos, _reais(divergencia.get("valor_provisao")), _reais(divergencia.get("diferenca")),
+            divergencia.get("dias") or "")
+
+
 def _linha_csv(item):
     centavos = int(item["valor"])
     return [_celula(v) for v in (
@@ -157,7 +178,7 @@ def _linha_csv(item):
         _sim(item.get("recorrente")), _sim(item.get("acordo")), _sim(item.get("interno")),
         _sim(item.get("estimado")), item.get("criterio"), item.get("origem"),
         dict(ORIGENS).get(item.get("origem_recorrencia"), ""), item.get("grupo_recorrencia"),
-    )]
+    )] + [str(v) for v in _divergencia_csv(item.get("divergencia"))]  # números calculados aqui, com sinal
 
 
 @require_GET
