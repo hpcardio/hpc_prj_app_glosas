@@ -7,7 +7,7 @@
   <title>Receita Certa</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon-heart.svg' %}?v=20260611-3">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="{% static 'css/app.css' %}?v=20261209-contas-pagar-baixa" rel="stylesheet">
+  <link href="{% static 'css/app.css' %}?v=20261222-excluir-todos" rel="stylesheet">
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
@@ -868,16 +868,19 @@
       if (form.dataset.submitting === 'true') {
         return false;
       }
-      if (action !== 'desfazer' && !window.validateGlosaForm(form)) {
+      // Botões com data-confirm (ex.: "Excluir todos os recursos") não têm
+      // campos a validar e usam a própria mensagem de confirmação.
+      const confirmMessage = submitter ? (submitter.dataset.confirm || '') : '';
+      if (action !== 'desfazer' && !confirmMessage && !window.validateGlosaForm(form)) {
         return false;
       }
-      if (action === 'desfazer' || (action !== 'desfazer' && form.dataset.hasRegistro === 'true')) {
+      if (confirmMessage || action === 'desfazer' || form.dataset.hasRegistro === 'true') {
         const dialog = document.querySelector('.confirm-dialog-layer');
         if (dialog && dialog._x_dataStack) {
           const state = dialog._x_dataStack[0];
-          state.message = action === 'desfazer'
+          state.message = confirmMessage || (action === 'desfazer'
             ? 'Tem certeza que deseja desfazer este registro?'
-            : 'Tem certeza que deseja alterar este registro?';
+            : 'Tem certeza que deseja alterar este registro?');
           state.form = form;
           state.submitter = submitter;
           state.open = true;
@@ -1038,6 +1041,12 @@
       okButton.addEventListener('click', () => {
         layer.remove();
         if (data.ok) {
+          // Ações que mudam vários itens (ex.: excluir todos os recursos)
+          // recarregam a tela para mostrar o estado atualizado da API.
+          if (form?.dataset.recarregarAposOk === 'true') {
+            window.location.reload();
+            return;
+          }
           form.closest('.glosa-modal')?.querySelector('.glosa-modal-close')?.click();
         }
       });
