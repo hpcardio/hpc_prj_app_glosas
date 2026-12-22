@@ -238,6 +238,11 @@ urlpatterns = [
         name="contas_pagar_fluxo_caixa_dados",
     ),
     path(
+        "financeiro/contas-a-pagar/fluxo-de-caixa/mensal/",
+        contas_pagar_fluxo_caixa.mensal,
+        name="contas_pagar_fluxo_caixa_mensal",
+    ),
+    path(
         "financeiro/contas-a-pagar/fluxo-de-caixa/matriz/",
         contas_pagar_fluxo_caixa.matriz,
         name="contas_pagar_fluxo_caixa_matriz",
