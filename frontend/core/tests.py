@@ -4921,6 +4921,53 @@ class FollowUpGlosasTests(TestCase):
         self.assertEqual(response.status_code, 400)
         api_post.assert_not_called()
 
+    @patch('core.views.api_post')
+    def test_excluir_acatos_selecionados_usa_so_os_marcados(self, api_post):
+        api_post.return_value = {'tipo': 'acato', 'excluidos': 1}
+        response = self.client.post(
+            '/follow-up-glosas/',
+            {
+                'form_action': 'excluir_acatos_selecionados',
+                'ids_acatos': ['90', '91'],
+                'ids_acatos_selecionados': ['91', '91'],
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('dos itens selecionados', response.json()['message'])
+        self.assertEqual(
+            api_post.call_args.args[1], {'ids': [91], 'tipo': 'acato'}
+        )
+
+    @patch('core.views.api_post')
+    def test_excluir_selecionados_sem_marcados_nao_chama_a_api(self, api_post):
+        response = self.client.post(
+            '/follow-up-glosas/',
+            {'form_action': 'excluir_recursos_selecionados', 'ids_recursos': ['72']},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(
+            'Não há recursos dos itens selecionados', response.json()['message']
+        )
+        api_post.assert_not_called()
+
+    def test_botoes_de_excluir_selecionados_seguem_a_selecao(self):
+        tela = (
+            Path(settings.BASE_DIR) / 'templates' / 'follow_up_glosas.html'
+        ).read_text()
+        for trecho in (
+            'value="excluir_recursos_selecionados"',
+            'value="excluir_acatos_selecionados"',
+            'name="ids_recursos_selecionados"',
+            'name="ids_acatos_selecionados"',
+            "x-show=\"!selectedForms.length\"",
+            "selectedIds(tipo) {",
+        ):
+            self.assertIn(trecho, tela)
+
     def test_confirmacao_propria_e_recarga_apos_excluir_todos(self):
         layout = (Path(settings.BASE_DIR) / 'templates' / 'base.html').read_text()
         self.assertIn(
