@@ -14917,6 +14917,14 @@ body:not(.sidebar-collapsed) .indicator-grid {
   gap: 7px;
 }
 
+.follow-up-batch-toolbar .follow-up-excluir-todos {
+  display: flex;
+  gap: 7px;
+  margin: 0;
+  padding-left: 7px;
+  border-left: 1px solid #d4e1e8;
+}
+
 .follow-up-batch-toolbar button:disabled {
   cursor: not-allowed;
   opacity: 0.45;

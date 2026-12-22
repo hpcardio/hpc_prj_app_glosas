@@ -3829,6 +3829,8 @@ def prepare_follow_up_glosas_cards(cards):
                         "total_itens": 0,
                         "total_recursos": 0,
                         "total_acatos": 0,
+                        "ids_recursos": [],
+                        "ids_acatos": [],
                         "estado_dom_id": (
                             f"{card['detalhe_dom_id']}-atendimento-"
                             f"{len(ordem_atendimentos) + 1}"
@@ -3853,8 +3855,14 @@ def prepare_follow_up_glosas_cards(cards):
                 atendimento["total_itens"] += 1
                 if item["recurso_preenchido"]:
                     atendimento["total_recursos"] += 1
+                    atendimento["ids_recursos"].append(
+                        item["registro_recusa"]["id"]
+                    )
                 if item["acato_preenchido"]:
                     atendimento["total_acatos"] += 1
+                    atendimento["ids_acatos"].append(
+                        item["registro_acato"]["id"]
+                    )
             atendimentos_preparados = []
             for atendimento_key in ordem_atendimentos:
                 atendimento = atendimentos[atendimento_key]
@@ -6746,6 +6754,49 @@ def empresas_emissoras(request):
     )
 
 
+# Botões "Excluir todos os recursos/acatos" do atendimento no Follow-Up.
+EXCLUSAO_EM_LOTE = {
+    "excluir_todos_recursos": ("recurso", "ids_recursos", "recursos"),
+    "excluir_todos_acatos": ("acato", "ids_acatos", "acatos"),
+}
+
+
+def _excluir_tratativas_em_lote(request, configuracao):
+    tipo, campo, rotulo = configuracao
+    ids = list(
+        dict.fromkeys(
+            as_int_or_zero(valor) for valor in request.POST.getlist(campo)
+        )
+    )
+    ids = [registro_id for registro_id in ids if registro_id]
+    if not ids:
+        return modal_action_response(
+            request,
+            f"Não há {rotulo} neste atendimento para excluir.",
+            "error",
+            status=400,
+        )
+    try:
+        api_post(
+            f"{settings.API_REGISTRO_GLOSA_PATH}/excluir-em-lote",
+            {"ids": ids, "tipo": tipo},
+        )
+    except ApiError as exc:
+        return modal_action_response(
+            request,
+            f"Falha ao excluir os {rotulo}: {extract_api_error_message(exc)}",
+            "error",
+            status=400,
+        )
+    clear_filter_caches()
+    return modal_action_response(
+        request,
+        f"{rotulo.capitalize()} do atendimento excluídos no Follow-Up de "
+        f"Glosas: {len(ids)}.",
+        "warning",
+    )
+
+
 @require_http_methods(["GET", "POST"])
 def follow_up_glosas(request):
     if request.method == "POST":
@@ -6948,6 +6999,10 @@ def follow_up_glosas(request):
                     "error",
                     status=400,
                 )
+        if form_action in EXCLUSAO_EM_LOTE:
+            return _excluir_tratativas_em_lote(
+                request, EXCLUSAO_EM_LOTE[form_action]
+            )
         try:
             if form_action == "desfazer":
                 api_delete(f"{settings.API_REGISTRO_GLOSA_PATH}/{registro_id}")

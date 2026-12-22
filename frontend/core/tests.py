@@ -4822,6 +4822,108 @@ class FollowUpGlosasTests(TestCase):
         api_delete.assert_called_once()
         self.assertTrue(api_delete.call_args.args[0].endswith('/72'))
 
+    def _registro_do_item(self, payload):
+        return payload['cards'][0]['pacientes'][0]['itens'][0][
+            'registro_glosa'
+        ]
+
+    @patch('core.views.get_cached_api_payload', return_value={'itens': []})
+    @patch('core.views.api_get')
+    def test_excluir_todos_so_aparece_com_recursos_ou_acatos(
+        self, api_get, _termos
+    ):
+        api_get.return_value = self._api_payload()
+        response = self.client.get(
+            '/follow-up-glosas/', {'detalhar_vinculo': '12'}
+        )
+        self.assertContains(response, 'Recursar selecionados')
+        self.assertNotContains(response, 'excluir_todos_recursos')
+        self.assertNotContains(response, 'excluir_todos_acatos')
+
+        payload = self._api_payload()
+        self._registro_do_item(payload)['dt_recurso'] = '2026-07-20'
+        api_get.return_value = payload
+        cache.clear()
+        response = self.client.get(
+            '/follow-up-glosas/', {'detalhar_vinculo': '12'}
+        )
+        self.assertContains(response, 'Excluir todos os recursos (1)')
+        self.assertContains(
+            response, '<input type="hidden" name="ids_recursos" value="71">'
+        )
+        self.assertContains(response, 'data-recarregar-apos-ok="true"')
+        self.assertNotContains(response, 'excluir_todos_acatos')
+
+        payload = self._api_payload()
+        registro = self._registro_do_item(payload)
+        registro.update(dt_recurso='2026-07-20', sn_glosado='not')
+        api_get.return_value = payload
+        cache.clear()
+        response = self.client.get(
+            '/follow-up-glosas/', {'detalhar_vinculo': '12'}
+        )
+        self.assertContains(response, 'Excluir todos os acatos (1)')
+        self.assertContains(
+            response, '<input type="hidden" name="ids_acatos" value="71">'
+        )
+        self.assertNotContains(response, 'excluir_todos_recursos')
+
+    @patch('core.views.api_post')
+    def test_excluir_todos_os_recursos_chama_a_api_em_lote(self, api_post):
+        api_post.return_value = {'tipo': 'recurso', 'excluidos': 2}
+        response = self.client.post(
+            '/follow-up-glosas/',
+            {
+                'form_action': 'excluir_todos_recursos',
+                'ids_recursos': ['72', '73', '72'],
+                'ids_acatos': ['90'],
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['ok'])
+        path, payload = api_post.call_args.args
+        self.assertTrue(path.endswith('/glosas/excluir-em-lote'))
+        self.assertEqual(payload, {'ids': [72, 73], 'tipo': 'recurso'})
+
+    @patch('core.views.api_post')
+    def test_excluir_todos_os_acatos_mostra_erro_da_api(self, api_post):
+        api_post.side_effect = ApiError(
+            'Registros que nao sao acato: [5]. Atualize a tela e tente de novo.'
+        )
+        response = self.client.post(
+            '/follow-up-glosas/',
+            {'form_action': 'excluir_todos_acatos', 'ids_acatos': ['5']},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Falha ao excluir os acatos', response.json()['message'])
+        self.assertEqual(
+            api_post.call_args.args[1], {'ids': [5], 'tipo': 'acato'}
+        )
+
+    @patch('core.views.api_post')
+    def test_excluir_todos_sem_ids_nao_chama_a_api(self, api_post):
+        response = self.client.post(
+            '/follow-up-glosas/',
+            {'form_action': 'excluir_todos_recursos'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        api_post.assert_not_called()
+
+    def test_confirmacao_propria_e_recarga_apos_excluir_todos(self):
+        layout = (Path(settings.BASE_DIR) / 'templates' / 'base.html').read_text()
+        self.assertIn(
+            "state.message = confirmMessage || (action === 'desfazer'", layout
+        )
+        self.assertIn(
+            "if (form?.dataset.recarregarAposOk === 'true')", layout
+        )
+
     @patch('core.views.get_cached_api_payload')
     @patch('core.views.api_get')
     def test_modal_nao_reutiliza_valor_ao_trocar_tipo_de_tratativa(
