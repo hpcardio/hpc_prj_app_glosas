@@ -323,13 +323,17 @@
                     <div>
                       <button type="button" class="btn-glosar" :disabled="selectedForms.length < 2" @click="openBatch('recursar')">Recursar selecionados</button>
                       <button type="button" class="btn-acatar" :disabled="selectedForms.length < 2" @click="openBatch('acatar')">Acatar selecionados</button>
-                      {% if atendimento.total_recursos or atendimento.total_acatos %}<form method="post" class="follow-up-excluir-todos" data-has-registro="false" data-recarregar-apos-ok="true" onsubmit="return window.handleGlosaSubmit(this, event);">
+                      <form method="post" class="follow-up-excluir-todos" data-has-registro="false" data-recarregar-apos-ok="true" onsubmit="return window.handleGlosaSubmit(this, event);"{% if not atendimento.total_recursos and not atendimento.total_acatos %} x-show="selectedIds('recurso').length || selectedIds('acato').length" x-cloak{% endif %}>
                         {% csrf_token %}
                         {% for registro_id in atendimento.ids_recursos %}<input type="hidden" name="ids_recursos" value="{{ registro_id }}">{% endfor %}
                         {% for registro_id in atendimento.ids_acatos %}<input type="hidden" name="ids_acatos" value="{{ registro_id }}">{% endfor %}
-                        {% if atendimento.total_recursos %}<button class="btn btn-outline-danger btn-sm" name="form_action" value="excluir_todos_recursos" formnovalidate data-confirm="Excluir todos os {{ atendimento.total_recursos }} recurso(s) deste atendimento? Os itens voltam a ficar pendentes."><span class="submit-label">Excluir todos os recursos ({{ atendimento.total_recursos }})</span><span class="loading-label">Excluindo...</span></button>{% endif %}
-                        {% if atendimento.total_acatos %}<button class="btn btn-outline-danger btn-sm" name="form_action" value="excluir_todos_acatos" formnovalidate data-confirm="Excluir todos os {{ atendimento.total_acatos }} acato(s) deste atendimento? Os itens voltam a ficar pendentes."><span class="submit-label">Excluir todos os acatos ({{ atendimento.total_acatos }})</span><span class="loading-label">Excluindo...</span></button>{% endif %}
-                      </form>{% endif %}
+                        <template x-for="registroId in selectedIds('recurso')" :key="`r${registroId}`"><input type="hidden" name="ids_recursos_selecionados" :value="registroId"></template>
+                        <template x-for="registroId in selectedIds('acato')" :key="`a${registroId}`"><input type="hidden" name="ids_acatos_selecionados" :value="registroId"></template>
+                        {% if atendimento.total_recursos %}<button class="btn btn-outline-danger btn-sm" name="form_action" value="excluir_todos_recursos" formnovalidate x-show="!selectedForms.length" data-confirm="Excluir todos os {{ atendimento.total_recursos }} recurso(s) deste atendimento? Os itens voltam a ficar pendentes."><span class="submit-label">Excluir todos os recursos ({{ atendimento.total_recursos }})</span><span class="loading-label">Excluindo...</span></button>{% endif %}
+                        {% if atendimento.total_acatos %}<button class="btn btn-outline-danger btn-sm" name="form_action" value="excluir_todos_acatos" formnovalidate x-show="!selectedForms.length" data-confirm="Excluir todos os {{ atendimento.total_acatos }} acato(s) deste atendimento? Os itens voltam a ficar pendentes."><span class="submit-label">Excluir todos os acatos ({{ atendimento.total_acatos }})</span><span class="loading-label">Excluindo...</span></button>{% endif %}
+                        <button class="btn btn-outline-danger btn-sm" name="form_action" value="excluir_recursos_selecionados" formnovalidate x-show="selectedIds('recurso').length" x-cloak :data-confirm="`Excluir ${selectedIds('recurso').length} recurso(s) dos itens selecionados? Os itens voltam a ficar pendentes.`"><span class="submit-label" x-text="`Excluir recursos selecionados (${selectedIds('recurso').length})`">Excluir recursos selecionados</span><span class="loading-label">Excluindo...</span></button>
+                        <button class="btn btn-outline-danger btn-sm" name="form_action" value="excluir_acatos_selecionados" formnovalidate x-show="selectedIds('acato').length" x-cloak :data-confirm="`Excluir ${selectedIds('acato').length} acato(s) dos itens selecionados? Os itens voltam a ficar pendentes.`"><span class="submit-label" x-text="`Excluir acatos selecionados (${selectedIds('acato').length})`">Excluir acatos selecionados</span><span class="loading-label">Excluindo...</span></button>
+                      </form>
                     </div>
                   </div>{% endif %}
                   <div class="account-groups">
@@ -930,6 +934,12 @@
         } else {
           this.selectionError = '';
         }
+      },
+      // Ids dos recursos ou acatos já gravados nos itens marcados; o
+      // dataset do formulário é atualizado quando a tratativa é salva.
+      selectedIds(tipo) {
+        const campo = tipo === 'acato' ? 'registroAcatoId' : 'registroRecusaId';
+        return [...new Set(this.selectedFormElements().map((form) => form.dataset[campo]).filter(Boolean))];
       },
       selectedFormElements() {
         return this.selectedForms

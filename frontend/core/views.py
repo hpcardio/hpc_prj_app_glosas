@@ -6754,15 +6754,22 @@ def empresas_emissoras(request):
     )
 
 
-# Botões "Excluir todos os recursos/acatos" do atendimento no Follow-Up.
+# Botões "Excluir todos os recursos/acatos" do atendimento no Follow-Up e,
+# com itens marcados, "Excluir recursos/acatos selecionados".
 EXCLUSAO_EM_LOTE = {
-    "excluir_todos_recursos": ("recurso", "ids_recursos", "recursos"),
-    "excluir_todos_acatos": ("acato", "ids_acatos", "acatos"),
+    "excluir_todos_recursos": ("recurso", "ids_recursos", "recursos", "do atendimento"),
+    "excluir_todos_acatos": ("acato", "ids_acatos", "acatos", "do atendimento"),
+    "excluir_recursos_selecionados": (
+        "recurso", "ids_recursos_selecionados", "recursos", "dos itens selecionados",
+    ),
+    "excluir_acatos_selecionados": (
+        "acato", "ids_acatos_selecionados", "acatos", "dos itens selecionados",
+    ),
 }
 
 
 def _excluir_tratativas_em_lote(request, configuracao):
-    tipo, campo, rotulo = configuracao
+    tipo, campo, rotulo, escopo = configuracao
     ids = list(
         dict.fromkeys(
             as_int_or_zero(valor) for valor in request.POST.getlist(campo)
@@ -6772,7 +6779,7 @@ def _excluir_tratativas_em_lote(request, configuracao):
     if not ids:
         return modal_action_response(
             request,
-            f"Não há {rotulo} neste atendimento para excluir.",
+            f"Não há {rotulo} {escopo} para excluir.",
             "error",
             status=400,
         )
@@ -6791,7 +6798,7 @@ def _excluir_tratativas_em_lote(request, configuracao):
     clear_filter_caches()
     return modal_action_response(
         request,
-        f"{rotulo.capitalize()} do atendimento excluídos no Follow-Up de "
+        f"{rotulo.capitalize()} {escopo} excluídos no Follow-Up de "
         f"Glosas: {len(ids)}.",
         "warning",
     )
