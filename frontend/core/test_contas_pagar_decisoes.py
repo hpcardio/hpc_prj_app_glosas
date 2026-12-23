@@ -208,7 +208,7 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, ">Expandir</button>")
         self.assertContains(response, ">Colapsar todos</button>")
         self.assertContains(response, "<small>FORNECEDOR</small>")
-        self.assertContains(response, "1 atrasado(s)")
+        self.assertContains(response, "(1 em atraso)")
         self.assertContains(response, "<small>1º VENCIMENTO</small><strong>20/12/2026</strong>", html=False)
         self.assertContains(response, 'x-show="open" x-cloak')
         self.assertNotContains(response, "pagination-footer")

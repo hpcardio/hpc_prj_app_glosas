@@ -4,7 +4,7 @@
 {% block page_title %}Decisões de pagamento{% endblock %}
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-5">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-6">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -14,11 +14,16 @@
       <p>{% if passado %}O que estava decidido, o que vencia e o que foi baixado no MV neste dia.{% elif pode_decidir %}Marque os títulos que devem ser pagos. O operacional acompanha as decisões nesta tela.{% else %}Decisões da direção financeira para o dia: o que pagar e o que já foi baixado no MV.{% endif %}</p>
     </div>
     <nav class="dp-atalhos" aria-label="Navegação rápida">
-      {% for atalho in atalhos %}<a class="dp-atalho{% if atalho.ativo %} is-active{% endif %}" href="{{ atalho.url }}" @click="loading = true">{{ atalho.rotulo }}</a>{% endfor %}
+      <div class="dp-segmento" role="group" aria-label="Dia">
+        {% for atalho in atalhos %}{% if atalho.grupo == 'dia' %}<a class="dp-atalho{% if atalho.ativo %} is-active{% endif %}" href="{{ atalho.url }}" @click="loading = true"{% if atalho.ativo %} aria-current="page"{% endif %}>{{ atalho.rotulo }}</a>{% endif %}{% endfor %}
+      </div>
+      <div class="dp-segmento dp-segmento--semana" role="group" aria-label="Semana">
+        {% for atalho in atalhos %}{% if atalho.grupo == 'semana' %}<a class="dp-atalho{% if atalho.ativo %} is-active{% endif %}" href="{{ atalho.url }}" @click="loading = true">{{ atalho.rotulo }}</a>{% endif %}{% endfor %}
+      </div>
       <form method="get" class="dp-ir" @submit="loading = true">
         <label class="visually-hidden" for="dp-data">Ir para o dia</label>
-        <input id="dp-data" class="form-control" type="date" name="data" value="{{ dia|date:'Y-m-d' }}">
-        <button class="btn btn-outline-secondary btn-sm">Ir</button>
+        <input id="dp-data" class="form-control form-control-sm" type="date" name="data" value="{{ dia|date:'Y-m-d' }}">
+        <button class="btn btn-outline-primary btn-sm">Ir</button>
       </form>
     </nav>
     <p class="dp-carregando" x-show="loading" x-cloak role="status">Consultando o MV...</p>
@@ -30,9 +35,9 @@
       {% for cel in calendario %}
       <a class="dp-dia{% if cel.selecionado %} is-selected{% endif %}{% if cel.hoje %} is-today{% endif %}{% if cel.passado %} is-past{% endif %}{% if cel.nao_pago %} has-alert{% endif %}" href="{{ cel.url }}" @click="loading = true"{% if cel.selecionado %} aria-current="date"{% endif %}>
         <span class="dp-dia-cab"><strong>{{ cel.semana }}</strong> {{ cel.dia|date:"d/m" }}{% if cel.hoje %} <em>hoje</em>{% endif %}</span>
-        <span class="dp-dia-linha"><small>Devido</small><b>R$ {{ cel.devido|br_currency }}</b></span>
-        <span class="dp-dia-linha dp-decidido"><small>Decidido</small><b>R$ {{ cel.decidido|br_currency }}</b></span>
-        <span class="dp-dia-linha dp-realizado"><small>Realizado</small><b>R$ {{ cel.realizado|br_currency }}</b></span>
+        <span class="dp-dia-linha{% if cel.devido|br_currency == '0,00' %} is-zero{% endif %}"><small>Devido</small><b>R$ {{ cel.devido|br_currency }}</b></span>
+        <span class="dp-dia-linha dp-decidido{% if cel.decidido|br_currency == '0,00' %} is-zero{% endif %}"><small>Decidido</small><b>R$ {{ cel.decidido|br_currency }}</b></span>
+        <span class="dp-dia-linha dp-realizado{% if cel.realizado|br_currency == '0,00' %} is-zero{% endif %}"><small>Realizado</small><b>R$ {{ cel.realizado|br_currency }}</b></span>
         {% if cel.nao_pago %}<span class="dp-dia-alerta" title="Decidido e não pago">⚠ R$ {{ cel.decidido_pendente|br_currency }} não pago</span>{% endif %}
       </a>
       {% endfor %}
@@ -101,8 +106,8 @@
         </select>
       </div>
       <div class="filter-group dp-busca">
-        <label for="dp-q">Fornecedor, documento ou título</label>
-        <input id="dp-q" class="form-control" name="q" value="{{ filtros.q|default:'' }}" placeholder="Nome ou número">
+        <label for="dp-q">Busca</label>
+        <input id="dp-q" class="form-control" type="search" name="q" value="{{ filtros.q|default:'' }}" placeholder="Fornecedor, documento, título">
       </div>
       <div class="filter-actions">
         <button class="btn btn-primary">Filtrar</button>
@@ -175,7 +180,7 @@
               <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ grupo.nome }}">{{ grupo.nome }}</strong></span>
               <span class="follow-up-glosa-card-field"><small>ESSENCIALIDADE</small><strong><span class="dp-essencial dp-essencial--{{ grupo.nivel_criticidade|default:'sem' }}">{% if grupo.nivel_criticidade %}{{ grupo.nivel_criticidade }} · {% endif %}{{ grupo.criticidade_label }}</span></strong></span>
               <span class="follow-up-glosa-card-field"><small>TIPO</small><strong>{% for tipo in grupo.tipos %}<span class="dp-tipo dp-tipo--{{ tipo }}">{% if tipo == 'acordo' %}Acordo{% elif tipo == 'recorrente' %}Recorrente{% else %}Normal{% endif %}</span> {% endfor %}</strong></span>
-              <span class="follow-up-glosa-card-field"><small>TÍTULOS</small><strong>{{ grupo.titulos|length }}{% if grupo.atrasados %} <span class="dp-atraso">· {{ grupo.atrasados }} atrasado(s)</span>{% endif %}</strong></span>
+              <span class="follow-up-glosa-card-field"><small>TÍTULOS</small><strong>{{ grupo.titulos|length }}{% if grupo.atrasados %} <span class="dp-atraso">({{ grupo.atrasados }} em atraso)</span>{% endif %}</strong></span>
               <span class="follow-up-glosa-card-field"><small>1º VENCIMENTO</small><strong>{{ grupo.vencimento|api_date|default:"-" }}</strong></span>
               <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>SALDO</small><strong>R$ {{ grupo.saldo|br_currency }}</strong></span>
               <span class="follow-up-glosa-card-field follow-up-glosa-card-value dp-decidido"><small>DECIDIDO</small><strong>R$ {{ grupo.decidido|br_currency }}</strong></span>

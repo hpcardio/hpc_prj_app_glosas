@@ -264,16 +264,16 @@ def calendario(dados, dia, hoje):
 
 
 def atalhos(dia, hoje):
-    def link(rotulo, data, ativo=False):
-        return {"rotulo": rotulo, "url": "?" + urlencode({"data": data.isoformat()}), "ativo": ativo}
+    def link(rotulo, data, ativo=False, grupo="dia"):
+        return {"rotulo": rotulo, "url": "?" + urlencode({"data": data.isoformat()}), "ativo": ativo, "grupo": grupo}
 
     return [
         link("Ontem", hoje - timedelta(days=1), dia == hoje - timedelta(days=1)),
         link("Hoje", hoje, dia == hoje),
         link("Amanhã", hoje + timedelta(days=1), dia == hoje + timedelta(days=1)),
-        link("‹ Semana anterior", dia - timedelta(days=7)),
-        link("Esta semana", hoje, dia.isocalendar()[:2] == hoje.isocalendar()[:2]),
-        link("Próxima semana ›", dia + timedelta(days=7)),
+        link("‹ Semana anterior", dia - timedelta(days=7), grupo="semana"),
+        link("Esta semana", hoje, dia.isocalendar()[:2] == hoje.isocalendar()[:2], grupo="semana"),
+        link("Próxima semana ›", dia + timedelta(days=7), grupo="semana"),
     ]
 
 
