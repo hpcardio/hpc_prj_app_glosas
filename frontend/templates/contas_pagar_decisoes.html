@@ -4,7 +4,7 @@
 {% block page_title %}Decisões de pagamento{% endblock %}
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-8">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-9">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -198,6 +198,11 @@
             </span>
           </div>
           <div id="dp-fornecedor-{{ forloop.counter }}" class="follow-up-glosa-card-body" x-show="open" x-cloak>
+            <section class="account-group-section follow-up-glosa-grupo-procedimento dp-titulos-secao">
+            <header class="account-group-header">
+              <span class="account-group-title">Títulos do fornecedor</span>
+              <strong class="account-group-count">{{ grupo.titulos|length }} título{{ grupo.titulos|length|pluralize }}</strong>
+            </header>
             <table class="table dp-titulos">
               <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:10%"><col style="width:22%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col></colgroup>
               <thead>
@@ -225,6 +230,7 @@
                 {% endfor %}
               </tbody>
             </table>
+            </section>
           </div>
         </article>
         {% empty %}
