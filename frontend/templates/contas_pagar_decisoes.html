@@ -4,7 +4,7 @@
 {% block page_title %}Decisões de pagamento{% endblock %}
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-6">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-7">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -200,8 +200,8 @@
                 {% for t in grupo.titulos %}
                 <tr class="{% if t.atrasado %}is-overdue{% endif %}">
                   {% if pode_decidir %}<td class="dp-col-check">{% if t.selecionavel %}<input type="checkbox" class="form-check-input" name="parcelas" value="{{ t.codigo_parcela }}" aria-label="Pagar o título {{ t.codigo_contas_pagar }}/{{ t.numero_parcela }}">{% endif %}</td>{% endif %}
-                  <td class="dp-mono">{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %}<small>{{ t.empresa|default:'' }}</small></td>
-                  <td>{{ t.numero_documento|default:'-' }}<small>{{ t.descricao_conta|default:'' }}</small>{% if t.codigo_conta_contabil %}<small class="dp-classif" title="Conta contábil">Conta {{ t.codigo_conta_contabil }}{% if t.conta_contabil %} · {{ t.conta_contabil }}{% endif %}</small>{% endif %}{% if t.centros_custo %}<small class="dp-classif" title="Centro de custo">C. custo: {% for c in t.centros_custo %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}</td>
+                  <td class="dp-titulo-cel"><strong class="dp-titulo-num">{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}<span>/{{ t.numero_parcela }}</span>{% endif %}</strong>{% if t.empresa %}<small class="dp-titulo-emp" title="{{ t.empresa }}">{{ t.empresa }}</small>{% endif %}</td>
+                  <td><strong class="dp-doc-num">{{ t.numero_documento|default:'-' }}</strong>{% if t.descricao_conta %}<small class="dp-doc-desc">{{ t.descricao_conta }}</small>{% endif %}{% if t.codigo_conta_contabil %}<small class="dp-classif" title="Conta contábil">Conta {{ t.codigo_conta_contabil }}{% if t.conta_contabil %} · {{ t.conta_contabil }}{% endif %}</small>{% endif %}{% if t.centros_custo %}<small class="dp-classif" title="Centro de custo">C. custo: {% for c in t.centros_custo %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}</td>
                   <td><span class="dp-tipo dp-tipo--{{ t.tipo }}">{% if t.tipo == 'acordo' %}Acordo{% elif t.tipo == 'recorrente' %}Recorrente{% else %}Normal{% endif %}</span>{% if t.tipo == 'acordo' and t.recorrente %}<small>também recorrente</small>{% endif %}</td>
                   <td>{{ t.data_vencimento|api_date }}{% if t.atrasado %}<small class="dp-atraso">em atraso</small>{% endif %}{% if t.data_vencimento_original %}<small>orig. {{ t.data_vencimento_original|api_date }}</small>{% endif %}</td>
                   <td class="dp-num">R$ {{ t.valor|br_currency }}</td>
