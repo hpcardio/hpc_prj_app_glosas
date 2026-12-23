@@ -4,7 +4,7 @@
 {% block page_title %}Decisões de pagamento{% endblock %}
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-7">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-8">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -71,10 +71,17 @@
         </select>
       </div>
       <div class="filter-group">
-        <label for="dp-essencialidade">Essencialidade</label>
+        <label for="dp-essencialidade">Criticidade</label>
         <select id="dp-essencialidade" name="essencialidade" class="form-select">
           <option value="">Todas</option>
           {% for valor, rotulo in essencialidades %}<option value="{{ valor }}" {% if filtros.essencialidade == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group dp-filtro-largo">
+        <label for="dp-classificacao">Classificação</label>
+        <select id="dp-classificacao" name="classificacao" class="form-select">
+          <option value="">Todas</option>
+          {% for valor, rotulo in classificacoes %}<option value="{{ valor }}" {% if filtros.classificacao == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
         </select>
       </div>
       <div class="filter-group">
@@ -107,7 +114,7 @@
       </div>
       <div class="filter-group dp-busca">
         <label for="dp-q">Busca</label>
-        <input id="dp-q" class="form-control" type="search" name="q" value="{{ filtros.q|default:'' }}" placeholder="Fornecedor, documento, título">
+        <input id="dp-q" class="form-control" type="search" name="q" value="{{ filtros.q|default:'' }}" placeholder="Fornecedor ou número" title="Fornecedor, documento ou título">
       </div>
       <div class="filter-actions">
         <button class="btn btn-primary">Filtrar</button>
@@ -178,8 +185,8 @@
             <div class="follow-up-glosa-card-header dp-card-header dp-card-header--{{ grupo.nivel_criticidade|default:'sem' }}" @click="if (!$event.target.closest('input')) open = !open">
               <button type="button" class="follow-up-glosa-chevron" :class="{ 'is-open': open }" @click.stop="open = !open" :aria-expanded="open" aria-controls="dp-fornecedor-{{ forloop.counter }}" aria-label="Expandir ou recolher fornecedor">&#9654;</button>
               <span class="follow-up-glosa-card-field"><small>FORNECEDOR</small><strong title="{{ grupo.nome }}">{{ grupo.nome }}</strong></span>
-              <span class="follow-up-glosa-card-field"><small>ESSENCIALIDADE</small><strong><span class="dp-essencial dp-essencial--{{ grupo.nivel_criticidade|default:'sem' }}">{% if grupo.nivel_criticidade %}{{ grupo.nivel_criticidade }} · {% endif %}{{ grupo.criticidade_label }}</span></strong></span>
-              <span class="follow-up-glosa-card-field"><small>TIPO</small><strong>{% for tipo in grupo.tipos %}<span class="dp-tipo dp-tipo--{{ tipo }}">{% if tipo == 'acordo' %}Acordo{% elif tipo == 'recorrente' %}Recorrente{% else %}Normal{% endif %}</span> {% endfor %}</strong></span>
+              <span class="follow-up-glosa-card-field"><small>CRITICIDADE</small><strong><span class="dp-essencial dp-essencial--{{ grupo.nivel_criticidade|default:'sem' }}">{% if grupo.nivel_criticidade %}{{ grupo.nivel_criticidade }} · {% endif %}{{ grupo.criticidade_label }}</span></strong></span>
+              <span class="follow-up-glosa-card-field"><small>TIPO</small><strong>{% for tipo in grupo.tipos %}<span class="dp-tipo dp-tipo--{{ tipo }}">{% if tipo == 'acordo' %}Acordo{% else %}Recorrente{% endif %}</span> {% endfor %}</strong></span>
               <span class="follow-up-glosa-card-field"><small>TÍTULOS</small><strong>{{ grupo.titulos|length }}{% if grupo.atrasados %} <span class="dp-atraso">({{ grupo.atrasados }} em atraso)</span>{% endif %}</strong></span>
               <span class="follow-up-glosa-card-field"><small>1º VENCIMENTO</small><strong>{{ grupo.vencimento|api_date|default:"-" }}</strong></span>
               <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>SALDO</small><strong>R$ {{ grupo.saldo|br_currency }}</strong></span>
@@ -201,8 +208,8 @@
                 <tr class="{% if t.atrasado %}is-overdue{% endif %}">
                   {% if pode_decidir %}<td class="dp-col-check">{% if t.selecionavel %}<input type="checkbox" class="form-check-input" name="parcelas" value="{{ t.codigo_parcela }}" aria-label="Pagar o título {{ t.codigo_contas_pagar }}/{{ t.numero_parcela }}">{% endif %}</td>{% endif %}
                   <td class="dp-titulo-cel"><strong class="dp-titulo-num">{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}<span>/{{ t.numero_parcela }}</span>{% endif %}</strong>{% if t.empresa %}<small class="dp-titulo-emp" title="{{ t.empresa }}">{{ t.empresa }}</small>{% endif %}</td>
-                  <td><strong class="dp-doc-num">{{ t.numero_documento|default:'-' }}</strong>{% if t.descricao_conta %}<small class="dp-doc-desc">{{ t.descricao_conta }}</small>{% endif %}{% if t.codigo_conta_contabil %}<small class="dp-classif" title="Conta contábil">Conta {{ t.codigo_conta_contabil }}{% if t.conta_contabil %} · {{ t.conta_contabil }}{% endif %}</small>{% endif %}{% if t.centros_custo %}<small class="dp-classif" title="Centro de custo">C. custo: {% for c in t.centros_custo %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}</td>
-                  <td><span class="dp-tipo dp-tipo--{{ t.tipo }}">{% if t.tipo == 'acordo' %}Acordo{% elif t.tipo == 'recorrente' %}Recorrente{% else %}Normal{% endif %}</span>{% if t.tipo == 'acordo' and t.recorrente %}<small>também recorrente</small>{% endif %}</td>
+                  <td><strong class="dp-doc-num">{{ t.numero_documento|default:'-' }}</strong>{% if t.descricao_conta %}<small class="dp-doc-desc">{{ t.descricao_conta }}</small>{% endif %}{% if t.codigo_conta_contabil %}<small class="dp-classif" title="Conta contábil">Conta {{ t.codigo_conta_contabil }}{% if t.conta_contabil %} · {{ t.conta_contabil }}{% endif %}</small>{% endif %}{% if t.classificacao %}<small class="dp-classif" title="Classificação no MV (M_CONPAG_RES)">Classif.: {{ t.classificacao }}</small>{% endif %}{% if t.centros_custo %}<small class="dp-classif" title="Centro de custo">C. custo: {% for c in t.centros_custo %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}</td>
+                  <td><span class="dp-tipo dp-tipo--{{ t.tipo }}">{% if t.tipo == 'acordo' %}Acordo{% else %}Recorrente{% endif %}</span></td>
                   <td>{{ t.data_vencimento|api_date }}{% if t.atrasado %}<small class="dp-atraso">em atraso</small>{% endif %}{% if t.data_vencimento_original %}<small>orig. {{ t.data_vencimento_original|api_date }}</small>{% endif %}</td>
                   <td class="dp-num">R$ {{ t.valor|br_currency }}</td>
                   <td class="dp-num">R$ {{ t.saldo|br_currency }}</td>
@@ -238,7 +245,8 @@
   <p class="dp-legenda">
     <b>Devido</b>: valor dos títulos que vencem no dia. <b>Decidido</b>: títulos marcados pela direção para pagar no dia.
     <b>Realizado</b>: baixas registradas no MV no dia. Uma decisão conta como paga quando o MV baixa o valor decidido a partir do dia da decisão.
-    Essencialidade: nível de criticidade do fornecedor na Operação. Recorrentes: versão de recorrentes carregada.
+    Criticidade: nível de criticidade do fornecedor na Operação. Tipo: acordo ou recorrente (todo título que não é acordo).
+    Classificação: campo Classificação do título no MV (M_CONPAG_RES).
   </p>
   {% endif %}
 </section>

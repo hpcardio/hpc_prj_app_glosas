@@ -28,11 +28,14 @@ POR_PAGINA = 20
 FUSO = ZoneInfo("America/Sao_Paulo")
 RE_DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DIAS_SEMANA = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+# Para o financeiro só há dois tipos: acordo ou recorrente. A API ainda
+# separa "recorrente" (versão de recorrentes) de "normal"; aqui os dois
+# são Recorrente.
 TIPOS = (
     ("acordo", "Acordo"),
     ("recorrente", "Recorrente"),
-    ("normal", "Normal"),
 )
+SEM_CLASSIFICACAO = "__sem__"
 ESSENCIALIDADES = (
     ("5", "5 · Extrema"),
     ("4", "4 · Alta"),
@@ -89,6 +92,9 @@ def _filtros(request):
     vencimento = request.GET.get("vencimento", "")
     if vencimento in dict(VENCIMENTOS):
         filtros["vencimento"] = vencimento
+    classificacao = (request.GET.get("classificacao") or "").strip()[:120]
+    if classificacao:
+        filtros["classificacao"] = classificacao
     for campo in ("centro_custo", "conta"):
         valor = (request.GET.get(campo) or "").strip()
         if valor.isdigit():
@@ -103,6 +109,9 @@ def _passa(item, filtros, dia):
     decisao = item.get("decisao")
     decidido_no_dia = bool(decisao and decisao.get("data_pagamento") == dia)
     if filtros.get("tipo") and item.get("tipo") != filtros["tipo"]:
+        return False
+    classificacao = filtros.get("classificacao")
+    if classificacao and (_classificacao(item) or SEM_CLASSIFICACAO) != classificacao:
         return False
     essencialidade = filtros.get("essencialidade")
     if essencialidade:
@@ -135,6 +144,20 @@ def _passa(item, filtros, dia):
     ):
         return False
     return True
+
+
+def _tipo(item):
+    return "acordo" if item.get("tipo") == "acordo" else "recorrente"
+
+
+def _classificacao(item):
+    return (item.get("classificacao") or "").strip()
+
+
+def opcoes_de_classificacao(itens):
+    """Classificações do MV (M_CONPAG_RES) presentes na pauta do dia."""
+    nomes = sorted({_classificacao(i) for i in itens} - {""}, key=str.casefold)
+    return [(SEM_CLASSIFICACAO, "Sem classificação"), *((nome, nome) for nome in nomes)]
 
 
 def opcoes_de_filtro(itens):
@@ -339,7 +362,7 @@ def contas_pagar_decisoes(request):
 
     hoje = _data((dados or {}).get("hoje"), hoje_local)
     dia_texto = dia.isoformat()
-    todos = (dados or {}).get("itens", [])
+    todos = [{**i, "tipo": _tipo(i)} for i in (dados or {}).get("itens", [])]
     centros_custo, contas_contabeis = opcoes_de_filtro(todos)
     itens = [i for i in todos if _passa(i, filtros, dia_texto)]
     grupos = agrupar(itens, dia_texto)
@@ -367,6 +390,7 @@ def contas_pagar_decisoes(request):
         "filtros": filtros,
         "tipos": TIPOS,
         "essencialidades": ESSENCIALIDADES,
+        "classificacoes": opcoes_de_classificacao(todos),
         "situacoes": SITUACOES,
         "vencimentos": VENCIMENTOS,
         "centros_custo": centros_custo,

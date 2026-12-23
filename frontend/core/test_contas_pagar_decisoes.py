@@ -220,17 +220,17 @@ class DecisoesPagamentoTests(TestCase):
         dados["itens"] = [
             _item(100 + n, 500 + n, f"FORNECEDOR {n:02d}", 1, "normal", HOJE, "10.00") for n in range(45)
         ]
-        response, _ = self._get({"data": HOJE, "tipo": "normal"}, dados)
+        response, _ = self._get({"data": HOJE, "tipo": "recorrente"}, dados)
         self.assertContains(response, "1-20 de 45 fornecedores exibidos")
         self.assertContains(response, "FORNECEDOR 19")
         self.assertNotContains(response, "FORNECEDOR 20")
-        self.assertContains(response, 'href="?data=2026-12-23&amp;tipo=normal&amp;page=2"')
+        self.assertContains(response, 'href="?data=2026-12-23&amp;tipo=recorrente&amp;page=2"')
         self.assertContains(response, "<span>Títulos</span><strong>45</strong>", html=False)
         self.assertContains(response, "Página 1 de 3")
-        response, _ = self._get({"data": HOJE, "tipo": "normal", "page": "3"}, dados)
+        response, _ = self._get({"data": HOJE, "tipo": "recorrente", "page": "3"}, dados)
         self.assertContains(response, "41-45 de 45 fornecedores exibidos")
         self.assertContains(response, "FORNECEDOR 44")
-        self.assertContains(response, 'name="voltar" value="?data=2026-12-23&amp;tipo=normal&amp;page=3"')
+        self.assertContains(response, 'name="voltar" value="?data=2026-12-23&amp;tipo=recorrente&amp;page=3"')
         response, _ = self._get({"data": HOJE, "page": "99"}, dados)
         self.assertContains(response, "41-45 de 45 fornecedores exibidos")
         response, _ = self._get({"data": HOJE, "page": "abc"}, dados)
@@ -248,6 +248,43 @@ class DecisoesPagamentoTests(TestCase):
             })
         api_post.assert_called_once_with(API, {"data": HOJE, "parcelas": [1, 2], "observacao": "prioridade"})
         self.assertRedirects(response, URL + "?data=2026-12-23&tipo=acordo", fetch_redirect_response=False)
+
+    def test_tipo_so_acordo_ou_recorrente(self):
+        dados = payload()
+        dados["itens"].append(_item(9, 90, "AGUA DELTA", 1, "recorrente", HOJE, "15.00"))
+        response, _ = self._get({"data": HOJE}, dados)
+        self.assertContains(response, '<option value="recorrente" >Recorrente</option>', html=False)
+        self.assertNotContains(response, '<option value="normal"')
+        self.assertNotContains(response, "dp-tipo--normal")
+        self.assertNotContains(response, ">Normal<")
+        response, _ = self._get({"data": HOJE, "tipo": "recorrente"}, dados)
+        self.assertContains(response, "LAVANDERIA ALFA")  # "normal" na API
+        self.assertContains(response, "AGUA DELTA")
+        self.assertNotContains(response, "CLINICA BETA")
+
+    def test_rotulo_criticidade(self):
+        response, _ = self._get({"data": HOJE})
+        self.assertContains(response, '<label for="dp-essencialidade">Criticidade</label>', html=False)
+        self.assertContains(response, "<small>CRITICIDADE</small>")
+        self.assertNotContains(response, "ESSENCIALIDADE")
+
+    def test_filtro_por_classificacao_do_mv(self):
+        dados = payload()
+        dados["itens"][1]["classificacao"] = "ACORDO"
+        dados["itens"][2]["classificacao"] = "CORRENTE EM ACORDO"
+        response, _ = self._get({"data": HOJE}, dados)
+        self.assertContains(response, '<option value="__sem__" >Sem classificação</option>', html=False)
+        conteudo = response.content.decode()
+        self.assertLess(conteudo.index('<option value="ACORDO" >'), conteudo.index('<option value="CORRENTE EM ACORDO" >'))
+        self.assertContains(response, "Classif.: ACORDO")
+        response, _ = self._get({"data": HOJE, "classificacao": "ACORDO"}, dados)
+        self.assertContains(response, "CLINICA BETA")
+        self.assertNotContains(response, "LAVANDERIA ALFA")
+        self.assertContains(response, "<span>Títulos</span><strong>1</strong>", html=False)
+        self.assertContains(response, '<option value="ACORDO" selected>ACORDO</option>', html=False)
+        response, _ = self._get({"data": HOJE, "classificacao": "__sem__"}, dados)
+        self.assertContains(response, "LAVANDERIA ALFA")
+        self.assertNotContains(response, "Classif.: ACORDO")
 
     def test_post_desfazer_e_erro_da_api(self):
         with patch(API_POST, side_effect=ApiError("proibido", status_code=403)) as api_post, \
