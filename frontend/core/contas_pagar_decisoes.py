@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from django.contrib import messages
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -341,6 +342,49 @@ def _registrar(request):
         ))
         return
     messages.success(request, resposta.get("detail") or "Decisão registrada.")
+
+
+def _json(dados, status=200):
+    resposta = JsonResponse(dados, status=status)
+    resposta["Cache-Control"] = "private, no-store"
+    return resposta
+
+
+def _erro_json(exc, padrao):
+    status = exc.status_code if exc.status_code and 400 <= exc.status_code <= 599 else 502
+    return _json({"detail": _mensagem_de_erro(exc, padrao)}, status=status)
+
+
+def _texto_post(request, campo, limite):
+    return (request.POST.get(campo) or "").strip()[:limite]
+
+
+@require_http_methods(["GET", "POST"])
+def contas_pagar_decisoes_vencimento(request, codigo_parcela):
+    """Histórico de vencimento do título (GET) e pedido de alteração (POST).
+
+    A API só aceita a alteração quando a gravação no MV estiver ligada.
+    """
+    caminho = f"{DECISOES_PATH}/vencimentos/{codigo_parcela}"
+    if request.method == "GET":
+        try:
+            return _json(api_get(caminho, timeout=TIMEOUT))
+        except ApiError as exc:
+            return _erro_json(exc, "O histórico demorou mais que o esperado. Tente de novo em instantes.")
+    novo = _data(request.POST.get("vencimento_novo"))
+    motivo = request.POST.get("codigo_motivo", "")
+    justificativa = _texto_post(request, "justificativa", 2000)
+    if novo is None or not motivo.isdigit() or len(justificativa) < 10:
+        return _json({"detail": "Informe o novo vencimento, o motivo e a justificativa (mínimo de 10 caracteres)."}, 422)
+    try:
+        resposta = api_post(caminho, {
+            "vencimento_novo": novo.isoformat(),
+            "codigo_motivo": int(motivo),
+            "justificativa": justificativa,
+        })
+    except ApiError as exc:
+        return _erro_json(exc, "A alteração demorou mais que o esperado. Confira o histórico antes de tentar de novo.")
+    return _json(resposta or {"detail": "Vencimento alterado."})
 
 
 @require_http_methods(["GET", "POST"])
