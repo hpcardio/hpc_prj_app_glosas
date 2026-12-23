@@ -1240,20 +1240,32 @@
         const previousValue = acato ? state.valorAcatado : state.valorRecusado;
         const previousAmount = Number(String(previousValue || '').replace(/\D/g, '')) / 100;
         const delta = Number(payload.valor_recursado || 0) - previousAmount;
-        const updateTotal = (element) => {
-          if (!element) return;
-          const current = Number(element.textContent.replace(/[^\d-]/g, '')) / 100;
-          element.textContent = (current + delta).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        const readAmount = (element) => Number(element.textContent.replace(/[^\d-]/g, '')) / 100;
+        const updateTotal = (element, change = delta) => {
+          if (!element || !change) return;
+          element.textContent = (readAmount(element) + change).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         };
-        updateTotal(row.querySelector('.cell-valor--treated'));
+        // Pendente do item como na API: max(glosado - tratado, 0). A
+        // diferença desce para os cards da remessa, do processo e o resumo,
+        // sem esperar o recarregamento da tela.
+        const treatedCell = row.querySelector('.cell-valor--treated');
+        const glosaText = String(form.dataset.glosaValue || '').trim();
+        const glosa = Number(glosaText.includes(',') ? glosaText.replace(/\./g, '').replace(',', '.') : glosaText) || 0;
+        const treatedBefore = treatedCell ? readAmount(treatedCell) : previousAmount;
+        const pendingOf = (treated) => Math.max(Math.round((glosa - treated) * 100) / 100, 0);
+        const pendingDelta = Math.round((pendingOf(treatedBefore + delta) - pendingOf(treatedBefore)) * 100) / 100;
+        updateTotal(treatedCell);
         ['remessa', 'processo'].forEach((kind) => {
-          updateTotal(row.closest?.(`[data-follow-up-expansion-kind="${kind}"]`)?.querySelector('.follow-up-glosa-card-value--treated strong'));
+          const card = row.closest?.(`[data-follow-up-expansion-kind="${kind}"]`);
+          updateTotal(card?.querySelector('.follow-up-glosa-card-value--treated strong'));
+          updateTotal(card?.querySelector('[data-follow-up-total="pendente"]'), pendingDelta);
         });
         updateTotal(window.document?.querySelector(
           acato
             ? '[data-glosa-summary-accepted]'
             : '[data-glosa-summary-recursed]'
         ));
+        updateTotal(window.document?.querySelector('[data-glosa-summary-pending]'), pendingDelta);
         const fields = {
           [acato ? 'registroAcatoId' : 'registroRecusaId']: payload.id || '',
           [acato ? 'processoAcato' : 'processoRecusa']: payload.processo_recurso || '',
