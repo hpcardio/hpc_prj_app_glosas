@@ -46,6 +46,10 @@ SITUACOES = (
     ("decidido", "Decidido pagar"),
     ("pago", "Pago no dia"),
 )
+VENCIMENTOS = (
+    ("do_dia", "Vence no dia"),
+    ("em_atraso", "Em atraso"),
+)
 SITUACAO_DECISAO = {
     "aguardando": ("Pagar · aguardando", "is-waiting"),
     "pago": ("Pagar · pago", "is-paid"),
@@ -82,6 +86,9 @@ def _filtros(request):
     situacao = request.GET.get("situacao", "")
     if situacao in dict(SITUACOES):
         filtros["situacao"] = situacao
+    vencimento = request.GET.get("vencimento", "")
+    if vencimento in dict(VENCIMENTOS):
+        filtros["vencimento"] = vencimento
     for campo in ("centro_custo", "conta"):
         valor = (request.GET.get(campo) or "").strip()
         if valor.isdigit():
@@ -110,6 +117,11 @@ def _passa(item, filtros, dia):
     if situacao == "decidido" and not decidido_no_dia:
         return False
     if situacao == "pago" and _dec(item.get("pago_no_dia")) <= 0:
+        return False
+    vencimento = item.get("data_vencimento") or ""
+    if filtros.get("vencimento") == "do_dia" and vencimento != dia:
+        return False
+    if filtros.get("vencimento") == "em_atraso" and not (vencimento and vencimento < dia):
         return False
     centro = filtros.get("centro_custo")
     if centro and centro not in {str(c.get("codigo")) for c in item.get("centros_custo") or []}:
@@ -356,6 +368,7 @@ def contas_pagar_decisoes(request):
         "tipos": TIPOS,
         "essencialidades": ESSENCIALIDADES,
         "situacoes": SITUACOES,
+        "vencimentos": VENCIMENTOS,
         "centros_custo": centros_custo,
         "contas_contabeis": contas_contabeis,
         "centros_custo_indisponiveis": bool((dados or {}).get("centros_custo_indisponiveis")),

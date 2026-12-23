@@ -174,6 +174,24 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, "<span>Títulos</span><strong>4</strong>", html=False)
         api_get.assert_called_once_with(API, {"data": HOJE}, timeout=90)
 
+    def test_filtro_de_vencimento_e_pauta_de_outro_dia(self):
+        response, _ = self._get({"data": HOJE, "vencimento": "em_atraso"})
+        self.assertContains(response, "LAVANDERIA ALFA")
+        self.assertContains(response, "CLINICA BETA")
+        self.assertNotContains(response, "ENERGIA GAMA")
+        self.assertContains(response, "<span>Títulos</span><strong>2</strong>", html=False)
+        self.assertContains(response, "todo o saldo em atraso")
+        response, _ = self._get({"data": HOJE, "vencimento": "do_dia"})
+        self.assertNotContains(response, "LAVANDERIA ALFA")
+        self.assertContains(response, "ENERGIA GAMA")
+        self.assertContains(response, "<span>Títulos</span><strong>2</strong>", html=False)
+        dados = payload()
+        dados["data"] = "2026-12-24"
+        dados["itens"] = dados["itens"][3:]
+        response, _ = self._get({"data": "2026-12-24"}, dados)
+        self.assertNotContains(response, "Em atraso na pauta")
+        self.assertContains(response, "somente o que vence, foi decidido ou foi pago neste dia")
+
     def test_aviso_quando_centro_de_custo_indisponivel(self):
         dados = payload()
         dados["centros_custo_indisponiveis"] = True
