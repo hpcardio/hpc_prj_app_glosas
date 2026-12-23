@@ -217,3 +217,26 @@ class VencimentoAnteriorTests(TestCase):
         self.assertEqual(
             valor("225900", "Data da prorrogação no MV").date().isoformat(), "2026-11-12"
         )
+
+
+class AvisoDadosDoMvTests(TestCase):
+    """MV sem resposta: a API serve a última leitura boa (dados_mv_em)."""
+
+    setUp = existing_tests.ContasPagarTests.setUp
+
+    @patch("core.views.api_get")
+    def test_operacao_avisa_o_horario_da_ultima_leitura(self, api_get):
+        api_get.return_value = {
+            **payload_com_acordo(), "dados_mv_em": "2026-12-23T09:00:00-03:00",
+        }
+        response = lazy_get(self.client, URL)
+        self.assertContains(response, 'class="payables-stale-notice" role="status"')
+        self.assertContains(response, "O MV não respondeu agora.")
+        self.assertContains(response, "dados lidos em 23/12/2026 às 09:00")
+
+    @patch("core.views.api_get")
+    def test_sem_reserva_nao_mostra_aviso(self, api_get):
+        for valor in (None, "", "data-invalida"):
+            api_get.return_value = {**payload_com_acordo(), "dados_mv_em": valor}
+            response = lazy_get(self.client, URL)
+            self.assertNotContains(response, "payables-stale-notice")

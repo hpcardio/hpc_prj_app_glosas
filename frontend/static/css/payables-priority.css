@@ -177,3 +177,5 @@
 
 .payables-recurrence-search { display: flex; gap: .5rem; align-items: center; margin: .25rem 0 .75rem; max-width: 640px; }
 .payables-recurrence-search .form-control { flex: 1; }
+/* MV sem resposta: a Operação mostra a última leitura boa, com o horário. */
+.payables-stale-notice { margin: 0 0 12px; padding: 10px 16px; border: 1px solid #f0c36d; border-radius: 8px; background: #fff8e6; color: #7a4b00; }
