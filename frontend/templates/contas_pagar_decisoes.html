@@ -47,7 +47,7 @@
 
   <section class="dp-resumo" aria-label="Resumo do dia">
     <article class="dp-card"><small>Devido no dia</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Títulos que vencem em {{ dia|date:"d/m" }}</span></article>
-    {% if not passado %}<article class="dp-card dp-card--alerta"><small>Em atraso na pauta</small><strong>R$ {{ resumo.em_atraso|br_currency }}</strong><span>Saldo vencido antes deste dia</span></article>{% endif %}
+    {% if dia == hoje %}<article class="dp-card dp-card--alerta"><small>Em atraso na pauta</small><strong>R$ {{ resumo.em_atraso|br_currency }}</strong><span>Saldo vencido antes deste dia</span></article>{% endif %}
     <article class="dp-card dp-card--decidido"><small>Decidido pagar</small><strong>R$ {{ resumo.decidido|br_currency }}</strong><span>{{ resumo.decisoes }} título(s) marcado(s)</span></article>
     <article class="dp-card dp-card--realizado"><small>Realizado (MV)</small><strong>R$ {{ resumo.realizado|br_currency }}</strong><span>Baixas no MV neste dia</span></article>
     <article class="dp-card{% if passado and resumo.decidido_pendente != '0.00' %} dp-card--erro{% endif %}"><small>{% if passado %}Decidido e não pago{% else %}Decidido aguardando{% endif %}</small><strong>R$ {{ resumo.decidido_pendente|br_currency }}</strong><span>Das decisões deste dia</span></article>
@@ -77,6 +77,13 @@
         <select id="dp-situacao" name="situacao" class="form-select">
           <option value="">Todas</option>
           {% for valor, rotulo in situacoes %}<option value="{{ valor }}" {% if filtros.situacao == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="dp-vencimento">Vencimento</label>
+        <select id="dp-vencimento" name="vencimento" class="form-select">
+          <option value="">Todos</option>
+          {% for valor, rotulo in vencimentos %}<option value="{{ valor }}" {% if filtros.vencimento == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
         </select>
       </div>
       <div class="filter-group dp-filtro-largo">
@@ -111,7 +118,7 @@
       <div class="results-heading">
         <div>
           <span class="panel-title">Pauta de {{ dia|date:"d/m/Y" }}</span>
-          {% if pagination.total %}<span class="results-subtitle">{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} fornecedores exibidos · mais essenciais primeiro</span>{% endif %}
+          <span class="results-subtitle">{% if pagination.total %}{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} fornecedores exibidos · {% endif %}{% if dia == hoje %}vence hoje, decidido ou pago hoje e todo o saldo em atraso{% else %}somente o que vence, foi decidido ou foi pago neste dia{% endif %}</span>
         </div>
         {% if grupos %}
         <div class="collapse-actions">
