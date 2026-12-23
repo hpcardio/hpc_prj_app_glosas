@@ -208,6 +208,11 @@ urlpatterns = [
         name="contas_pagar_decisoes",
     ),
     path(
+        "financeiro/contas-a-pagar/decisoes/vencimentos/<int:codigo_parcela>/",
+        contas_pagar_decisoes.contas_pagar_decisoes_vencimento,
+        name="contas_pagar_decisoes_vencimento",
+    ),
+    path(
         "financeiro/contas-a-pagar/recorrentes/historico/",
         contas_pagar_recorrentes.historico,
         name="contas_pagar_recorrentes_historico",

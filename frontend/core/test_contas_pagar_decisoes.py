@@ -286,6 +286,60 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, "LAVANDERIA ALFA")
         self.assertNotContains(response, "Classif.: ACORDO")
 
+    def test_cada_titulo_tem_historico_de_vencimento(self):
+        response, _ = self._get({"data": HOJE})
+        self.assertContains(response, "dpHistorico('/financeiro/contas-a-pagar/decisoes/vencimentos/1/')")
+        self.assertContains(response, 'aria-controls="dp-hist-1"')
+        self.assertContains(response, 'class="dp-hist-row" id="dp-hist-1" x-show="aberto" x-cloak')
+        self.assertContains(response, "<th>Matrícula</th><th>Usuário</th><th>Origem</th>", html=False)
+        # A alteração só aparece quando a API permitir (gravação no MV ligada).
+        self.assertContains(response, 'x-if="dados && dados.pode_alterar_vencimento"', html=False)
+
+    def test_historico_de_vencimento_vem_da_api(self):
+        historico = {"codigo_parcela": 1, "historico": [], "historico_mv_indisponivel": False,
+                     "motivos": [], "pode_alterar_vencimento": False}
+        with patch(API_GET, return_value=historico) as api_get:
+            response = self.client.get(URL + "vencimentos/1/")
+        api_get.assert_called_once_with(API + "/vencimentos/1", timeout=90)
+        self.assertEqual(response.json(), historico)
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        with patch(API_GET, side_effect=ApiError("fora", status_code=None)):
+            response = self.client.get(URL + "vencimentos/1/")
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("demorou", response.json()["detail"])
+
+    def test_alteracao_de_vencimento_valida_antes_de_chamar_a_api(self):
+        with patch(API_POST) as api_post:
+            response = self.client.post(URL + "vencimentos/1/", {
+                "vencimento_novo": "2026-12-30", "codigo_motivo": "3", "justificativa": "curta",
+            })
+        self.assertEqual(response.status_code, 422)
+        api_post.assert_not_called()
+        with patch(API_POST, return_value={"detail": "ok"}) as api_post:
+            response = self.client.post(URL + "vencimentos/1/", {
+                "vencimento_novo": "2026-12-30", "codigo_motivo": "3",
+                "justificativa": "  Fornecedor pediu para pagar no fim do mês  ",
+            })
+        api_post.assert_called_once_with(API + "/vencimentos/1", {
+            "vencimento_novo": "2026-12-30", "codigo_motivo": 3,
+            "justificativa": "Fornecedor pediu para pagar no fim do mês",
+        })
+        self.assertEqual(response.json(), {"detail": "ok"})
+        with patch(API_POST, side_effect=ApiError("proibido", status_code=403)), \
+                patch("core.views.extract_api_error_message", return_value="Só a direção financeira."):
+            response = self.client.post(URL + "vencimentos/1/", {
+                "vencimento_novo": "2026-12-30", "codigo_motivo": "3", "justificativa": "Justificativa válida",
+            })
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["detail"], "Só a direção financeira.")
+
+    def test_historico_exige_acesso_a_tela(self):
+        self._entrar(("follow_up_glosas",))
+        with patch(API_GET) as api_get:
+            response = self.client.get(URL + "vencimentos/1/")
+        api_get.assert_not_called()
+        self.assertNotEqual(response.status_code, 200)
+
     def test_post_desfazer_e_erro_da_api(self):
         with patch(API_POST, side_effect=ApiError("proibido", status_code=403)) as api_post, \
                 patch("core.views.extract_api_error_message", return_value="Só a direção financeira registra decisões de pagamento."):
