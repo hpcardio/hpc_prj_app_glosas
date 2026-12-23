@@ -9720,6 +9720,7 @@ def _contas_pagar(request, modo):
             "pagination": pagination,
             "opcoes_empresa": payload.get("opcoes_empresa", []),
             "recorrencia_info": payload.get("recorrencia") or {},
+            "dados_mv_em": horario_dados_mv(payload.get("dados_mv_em")),
             "atalhos_recorrencia": recorrencia_links(filtros) if modo == "operacao" else [],
             "busca_recorrencia_campos": [
                 (k, v) for k, v in filtros.items() if v and v != "todos" and k not in {"q", "page"}
@@ -9751,6 +9752,21 @@ def recorrencia_links(filtros):
          "url": "?" + urlencode({**base, **({"recorrencia": valor} if valor else {})})}
         for valor, rotulo in (("", "Todas"), *RECORRENCIA_ATALHOS)
     ]
+
+
+def horario_dados_mv(valor):
+    """Horário da última leitura boa do MV, quando a API serviu a reserva.
+
+    A API só envia ``dados_mv_em`` quando o MV falhou; a tela avisa que os
+    números não são do momento.
+    """
+    if not valor:
+        return ""
+    try:
+        lido_em = datetime.fromisoformat(str(valor))
+    except ValueError:
+        return ""
+    return lido_em.strftime("%d/%m/%Y às %H:%M")
 
 
 @require_http_methods(["GET", "POST"])
