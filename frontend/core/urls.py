@@ -6,7 +6,7 @@ from . import supplier_payments
 from . import supplier_bulk
 from . import contas_pagar_baixas
 from . import contas_pagar_fluxo_caixa
-from . import contas_pagar_juros
+from . import contas_pagar_decisoes, contas_pagar_juros
 from . import contas_pagar_recorrentes
 
 urlpatterns = [
@@ -201,6 +201,11 @@ urlpatterns = [
         "financeiro/contas-a-pagar/juros/",
         contas_pagar_juros.contas_pagar_juros,
         name="contas_pagar_juros",
+    ),
+    path(
+        "financeiro/contas-a-pagar/decisoes/",
+        contas_pagar_decisoes.contas_pagar_decisoes,
+        name="contas_pagar_decisoes",
     ),
     path(
         "financeiro/contas-a-pagar/recorrentes/historico/",

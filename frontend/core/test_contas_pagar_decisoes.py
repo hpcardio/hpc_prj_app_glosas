@@ -1,0 +1,190 @@
+"""Tela Contas a Pagar · Decisões de pagamento, com dados fictícios."""
+
+from datetime import date
+from unittest.mock import patch
+
+from django.test import TestCase
+
+from core.access import RESTRICTED_KEYS
+from core.services import ApiError
+
+URL = "/financeiro/contas-a-pagar/decisoes/"
+API = "/app_glosas/financeiro/contas-a-pagar/decisoes"
+API_GET = "core.contas_pagar_decisoes.api_get"
+API_POST = "core.contas_pagar_decisoes.api_post"
+HOJE = "2026-12-23"
+
+
+def _item(parcela, fornecedor, nome, nivel, tipo, vencimento, saldo, decisao=None, **extra):
+    return {
+        "codigo_parcela": parcela, "codigo_fornecedor": fornecedor, "nome_fornecedor": nome,
+        "codigo_contas_pagar": parcela + 1000, "numero_documento": f"NF-{parcela}", "numero_parcela": 1,
+        "descricao_conta": "Serviço", "empresa": "HOSPITAL", "classificacao": None,
+        "data_vencimento": vencimento, "data_vencimento_original": None, "valor": saldo, "saldo": saldo,
+        "quitado": saldo == "0.00", "atrasado": vencimento < HOJE and saldo != "0.00", "tipo": tipo,
+        "recorrente": tipo == "recorrente", "nivel_criticidade": nivel,
+        "criticidade_label": {5: "Extrema", 1: "Não crítica"}.get(nivel, "Sem classificação"),
+        "pago_no_dia": "0.00", "decisao": decisao, **extra,
+    }
+
+
+def _decisao(id_, data, valor, situacao):
+    return {
+        "id": id_, "codigo_parcela": 0, "data_pagamento": data, "valor": valor, "situacao": situacao,
+        "pago": "0.00", "decidido_por_nome": "Diretora Financeira", "decidido_em": "2026-12-23T09:10:00",
+        "observacao": "Reunião 23/12",
+    }
+
+
+def _dia(data, devido="0.00", decidido="0.00", realizado="0.00", pendente="0.00"):
+    return {
+        "data": data, "devido": devido, "decidido": decidido, "decidido_pago": "0.00",
+        "decidido_pendente": pendente, "realizado": realizado, "titulos_devidos": 1, "decisoes": 0,
+    }
+
+
+def payload(pode_decidir=True):
+    return {
+        "data": HOJE, "hoje": HOJE, "inicio": "2026-12-21", "fim": "2026-12-27", "pode_decidir": pode_decidir,
+        "resumo": {
+            "devido": "50.00", "em_atraso": "130.00", "decidido": "100.00", "decidido_pago": "0.00",
+            "decidido_pendente": "100.00", "realizado": "30.00", "pago_sem_decisao": "30.00", "decisoes": 1,
+        },
+        "calendario": [
+            _dia("2026-12-21"),
+            _dia("2026-12-22", devido="40.00", realizado="40.00", decidido="70.00", pendente="70.00"),
+            _dia(HOJE, devido="50.00", decidido="100.00", realizado="30.00", pendente="100.00"),
+            _dia("2026-12-24", devido="80.00"),
+            _dia("2026-12-25"), _dia("2026-12-26"), _dia("2026-12-27"),
+        ],
+        "totais_periodo": {
+            "devido": "230.00", "decidido": "170.00", "decidido_pago": "0.00", "decidido_pendente": "170.00",
+            "realizado": "70.00", "titulos_devidos": 4, "decisoes": 2,
+        },
+        "itens": [
+            _item(1, 10, "LAVANDERIA ALFA", 5, "normal", "2026-12-20", "100.00",
+                  _decisao(7, HOJE, "100.00", "aguardando")),
+            _item(5, 20, "CLINICA BETA", None, "acordo", "2026-12-21", "30.00", pago_no_dia="30.00"),
+            _item(2, 20, "CLINICA BETA", None, "acordo", HOJE, "50.00"),
+            _item(3, 30, "ENERGIA GAMA", 1, "recorrente", HOJE, "80.00",
+                  _decisao(8, "2026-12-24", "80.00", "aguardando")),
+        ],
+    }
+
+
+class DecisoesPagamentoTests(TestCase):
+    def _entrar(self, telas=("contas_pagar_operacao",), perfil="usuario"):
+        session = self.client.session
+        session["api_access_token"] = "token"
+        session["api_user"] = {"id": 4, "nome": "Financeiro", "perfil": perfil, "telas_permitidas": list(telas)}
+        session.save()
+
+    def setUp(self):
+        self._entrar()
+
+    def _get(self, params=None, dados=None):
+        with patch(API_GET, return_value=dados or payload()) as api_get, \
+                patch("core.contas_pagar_decisoes.datetime") as relogio:
+            relogio.now.return_value.date.return_value = date(2026, 12, 23)
+            response = self.client.get(URL, params or {})
+        return response, api_get
+
+    def test_tela_mostra_calendario_resumo_e_pauta_por_fornecedor(self):
+        # Operacional: vê tudo, sem marcar nem desfazer.
+        response, api_get = self._get({"data": HOJE}, payload(pode_decidir=False))
+        api_get.assert_called_once_with(API, {"data": HOJE}, timeout=90)
+        self.assertContains(response, '<span class="nav-label">7. Decisões de pagamento</span>')
+        self.assertContains(response, "Qua, 23/12/2026 · hoje")
+        # Atalhos e semana com devido, decidido e realizado.
+        self.assertContains(response, '>Ontem</a>')
+        self.assertContains(response, 'href="?data=2026-12-22"')
+        self.assertContains(response, "Próxima semana ›")
+        self.assertContains(response, "⚠ R$ 70,00 não pago")
+        self.assertContains(response, "R$ 230,00")
+        # Resumo do dia.
+        self.assertContains(response, "Em atraso na pauta")
+        self.assertContains(response, "Pago sem decisão")
+        # Pauta: fornecedor, essencialidade, tipo e situação da decisão.
+        conteudo = response.content.decode()
+        self.assertLess(conteudo.index("LAVANDERIA ALFA"), conteudo.index("CLINICA BETA"))
+        self.assertContains(response, "5 · Extrema")
+        self.assertContains(response, 'dp-tipo dp-tipo--acordo')
+        self.assertContains(response, "Pagar · aguardando")
+        self.assertContains(response, "Pagar em 24/12")
+        self.assertContains(response, "Pago sem decisão")
+        self.assertContains(response, "Diretora Financeira")
+        self.assertNotContains(response, 'name="parcelas"')
+        self.assertContains(response, "Somente a direção financeira registra decisões")
+
+    def test_direcao_marca_titulos_e_desfaz(self):
+        response, _ = self._get({"data": HOJE})
+        self.assertContains(response, 'name="parcelas" value="1"')
+        self.assertContains(response, 'name="data_decisao" value="2026-12-23"')
+        self.assertContains(response, 'name="desfazer_id" value="7"')
+
+    def test_somente_leitura_quando_a_api_nao_permite(self):
+        response, _ = self._get({"data": HOJE}, payload(pode_decidir=False))
+        self.assertNotContains(response, 'name="parcelas"')
+        self.assertNotContains(response, 'name="desfazer_id"')
+
+    def test_dia_passado_nao_permite_decidir(self):
+        dados = payload()
+        dados["data"] = "2026-12-22"
+        response, _ = self._get({"data": "2026-12-22"}, dados)
+        self.assertContains(response, "· dia anterior")
+        self.assertContains(response, "Decidido e não pago")
+        self.assertNotContains(response, 'name="parcelas"')
+
+    def test_filtros_recortam_a_pauta(self):
+        response, api_get = self._get({"data": HOJE, "tipo": "acordo", "essencialidade": "sem", "q": "beta"})
+        api_get.assert_called_once_with(API, {"data": HOJE}, timeout=90)
+        self.assertContains(response, "CLINICA BETA")
+        self.assertNotContains(response, "LAVANDERIA ALFA")
+        self.assertContains(response, "2 título(s) de 1 fornecedor(es) · saldo em aberto R$ 80,00")
+        response, _ = self._get({"data": HOJE, "situacao": "decidido"})
+        self.assertContains(response, "LAVANDERIA ALFA")
+        self.assertNotContains(response, "ENERGIA GAMA")
+        response, _ = self._get({"data": HOJE, "situacao": "pago"})
+        self.assertContains(response, "1 título(s) de 1 fornecedor(es)")
+
+    def test_parametros_invalidos_usam_hoje(self):
+        _, api_get = self._get({"data": "23/12/2026", "tipo": "x"})
+        api_get.assert_called_once_with(API, {"data": HOJE}, timeout=90)
+
+    def test_post_decidir_envia_titulos_e_volta_ao_dia(self):
+        with patch(API_POST, return_value={"detail": "2 título(s) marcado(s) para pagar em 23/12/2026."}) as api_post:
+            response = self.client.post(URL, {
+                "parcelas": ["1", "2", "x"], "data_decisao": HOJE, "observacao": " prioridade ",
+                "voltar": "?data=2026-12-23&tipo=acordo",
+            })
+        api_post.assert_called_once_with(API, {"data": HOJE, "parcelas": [1, 2], "observacao": "prioridade"})
+        self.assertRedirects(response, URL + "?data=2026-12-23&tipo=acordo", fetch_redirect_response=False)
+
+    def test_post_desfazer_e_erro_da_api(self):
+        with patch(API_POST, side_effect=ApiError("proibido", status_code=403)) as api_post, \
+                patch("core.views.extract_api_error_message", return_value="Só a direção financeira registra decisões de pagamento."):
+            response = self.client.post(URL, {"desfazer_id": "7", "voltar": "//externo"}, follow=False)
+        api_post.assert_called_once_with(API + "/cancelar", {"ids": [7]})
+        self.assertRedirects(response, URL + "?", fetch_redirect_response=False)
+
+    def test_post_sem_titulos_nao_chama_a_api(self):
+        with patch(API_POST) as api_post:
+            self.client.post(URL, {"data_decisao": HOJE})
+        api_post.assert_not_called()
+
+    def test_erro_da_api_mostra_mensagem(self):
+        with patch(API_GET, side_effect=ApiError("fora", status_code=None)):
+            response = self.client.get(URL)
+        self.assertContains(response, "Não foi possível carregar as decisões")
+
+    def test_acesso(self):
+        self.assertIn("contas_pagar_decisoes_direcao", RESTRICTED_KEYS)
+        for telas in (("contas_pagar_gestao",), ("contas_pagar_decisoes_direcao",)):
+            self._entrar(telas)
+            response, _ = self._get({"data": HOJE})
+            self.assertEqual(response.status_code, 200)
+        self._entrar(("follow_up_glosas",))
+        with patch(API_GET) as api_get:
+            response = self.client.get(URL)
+        api_get.assert_not_called()
+        self.assertNotEqual(response.status_code, 200)
