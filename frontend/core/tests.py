@@ -395,6 +395,29 @@ class ContaAtendimentoRegistroTests(TestCase):
         self.assertIn('data-glosa-summary-recursed', base)
         self.assertIn('data-glosa-summary-accepted', base)
 
+    def test_follow_up_atualiza_valor_pendente_ao_salvar_tratativa(self):
+        # Sem recarregar a tela, recurso/acato salvo também baixa o pendente
+        # dos cards da remessa, do processo e do resumo (max(glosado - tratado, 0)).
+        base = (
+            Path(__file__).resolve().parent.parent
+            / 'templates'
+            / 'base.html'
+        ).read_text()
+
+        self.assertIn(
+            'const pendingOf = (treated) => Math.max(Math.round((glosa - treated) * 100) / 100, 0);',
+            base,
+        )
+        self.assertIn(
+            "updateTotal(card?.querySelector('[data-follow-up-total=\"pendente\"]'), pendingDelta);",
+            base,
+        )
+        self.assertIn(
+            "updateTotal(window.document?.querySelector('[data-glosa-summary-pending]'), pendingDelta);",
+            base,
+        )
+        self.assertIn('const glosa = Number(glosaText.includes', base)
+
     @patch('core.views.api_post')
     def test_triagem_registra_tratamento_multiplo_item_a_item(self, api_post):
         session = self.client.session
