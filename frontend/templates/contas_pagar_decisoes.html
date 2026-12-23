@@ -4,7 +4,7 @@
 {% block page_title %}Decisões de pagamento{% endblock %}
 {% block content_class %}follow-up-compact{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-3">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-4">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -79,6 +79,20 @@
           {% for valor, rotulo in situacoes %}<option value="{{ valor }}" {% if filtros.situacao == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
         </select>
       </div>
+      <div class="filter-group dp-filtro-largo">
+        <label for="dp-centro-custo">Centro de custo</label>
+        <select id="dp-centro-custo" name="centro_custo" class="form-select"{% if centros_custo_indisponiveis %} disabled title="Centro de custo indisponível nesta consulta ao MV"{% endif %}>
+          <option value="">Todos</option>
+          {% for valor, rotulo in centros_custo %}<option value="{{ valor }}" {% if filtros.centro_custo == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group dp-filtro-largo">
+        <label for="dp-conta">Conta contábil</label>
+        <select id="dp-conta" name="conta" class="form-select">
+          <option value="">Todas</option>
+          {% for valor, rotulo in contas_contabeis %}<option value="{{ valor }}" {% if filtros.conta == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
+      </div>
       <div class="filter-group dp-busca">
         <label for="dp-q">Fornecedor, documento ou título</label>
         <input id="dp-q" class="form-control" name="q" value="{{ filtros.q|default:'' }}" placeholder="Nome ou número">
@@ -89,6 +103,7 @@
       </div>
       </div>
     </form>
+    {% if centros_custo_indisponiveis %}<p class="dp-aviso" role="status">O MV não respondeu ao consultar os centros de custo. A pauta está completa, mas o filtro por centro de custo ficou indisponível; tente de novo em instantes.</p>{% endif %}
   </section>
 
   <section class="panel results-summary-panel follow-up-glosa-results dp-pauta">
@@ -165,7 +180,7 @@
           </div>
           <div id="dp-fornecedor-{{ forloop.counter }}" class="follow-up-glosa-card-body" x-show="open" x-cloak>
             <table class="table dp-titulos">
-              <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:11%"><col style="width:17%"><col style="width:10%"><col style="width:11%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col></colgroup>
+              <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:10%"><col style="width:22%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col></colgroup>
               <thead>
                 <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th>Decisão</th></tr>
               </thead>
@@ -174,7 +189,7 @@
                 <tr class="{% if t.atrasado %}is-overdue{% endif %}">
                   {% if pode_decidir %}<td class="dp-col-check">{% if t.selecionavel %}<input type="checkbox" class="form-check-input" name="parcelas" value="{{ t.codigo_parcela }}" aria-label="Pagar o título {{ t.codigo_contas_pagar }}/{{ t.numero_parcela }}">{% endif %}</td>{% endif %}
                   <td class="dp-mono">{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %}<small>{{ t.empresa|default:'' }}</small></td>
-                  <td>{{ t.numero_documento|default:'-' }}<small>{{ t.descricao_conta|default:'' }}</small></td>
+                  <td>{{ t.numero_documento|default:'-' }}<small>{{ t.descricao_conta|default:'' }}</small>{% if t.codigo_conta_contabil %}<small class="dp-classif" title="Conta contábil">Conta {{ t.codigo_conta_contabil }}{% if t.conta_contabil %} · {{ t.conta_contabil }}{% endif %}</small>{% endif %}{% if t.centros_custo %}<small class="dp-classif" title="Centro de custo">C. custo: {% for c in t.centros_custo %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}</td>
                   <td><span class="dp-tipo dp-tipo--{{ t.tipo }}">{% if t.tipo == 'acordo' %}Acordo{% elif t.tipo == 'recorrente' %}Recorrente{% else %}Normal{% endif %}</span>{% if t.tipo == 'acordo' and t.recorrente %}<small>também recorrente</small>{% endif %}</td>
                   <td>{{ t.data_vencimento|api_date }}{% if t.atrasado %}<small class="dp-atraso">em atraso</small>{% endif %}{% if t.data_vencimento_original %}<small>orig. {{ t.data_vencimento_original|api_date }}</small>{% endif %}</td>
                   <td class="dp-num">R$ {{ t.valor|br_currency }}</td>

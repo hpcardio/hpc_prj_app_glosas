@@ -63,9 +63,13 @@ def payload(pode_decidir=True):
         },
         "itens": [
             _item(1, 10, "LAVANDERIA ALFA", 5, "normal", "2026-12-20", "100.00",
-                  _decisao(7, HOJE, "100.00", "aguardando")),
+                  _decisao(7, HOJE, "100.00", "aguardando"),
+                  codigo_conta_contabil=4101, conta_contabil="SERVICOS DE LAVANDERIA",
+                  centros_custo=[{"codigo": 3, "nome": "CENTRO CIRURGICO"}, {"codigo": 7, "nome": "UTI ADULTO"}]),
             _item(5, 20, "CLINICA BETA", None, "acordo", "2026-12-21", "30.00", pago_no_dia="30.00"),
-            _item(2, 20, "CLINICA BETA", None, "acordo", HOJE, "50.00"),
+            _item(2, 20, "CLINICA BETA", None, "acordo", HOJE, "50.00",
+                  codigo_conta_contabil=4200, conta_contabil="SERVICOS MEDICOS",
+                  centros_custo=[{"codigo": 7, "nome": "UTI ADULTO"}]),
             _item(3, 30, "ENERGIA GAMA", 1, "recorrente", HOJE, "80.00",
                   _decisao(8, "2026-12-24", "80.00", "aguardando")),
         ],
@@ -147,6 +151,37 @@ class DecisoesPagamentoTests(TestCase):
         self.assertNotContains(response, "ENERGIA GAMA")
         response, _ = self._get({"data": HOJE, "situacao": "pago"})
         self.assertContains(response, "<span>Títulos</span><strong>1</strong>", html=False)
+
+    def test_filtros_por_centro_de_custo_e_conta_contabil(self):
+        response, _ = self._get({"data": HOJE})
+        self.assertContains(response, '<option value="3" >3 · CENTRO CIRURGICO</option>', html=False)
+        self.assertContains(response, '<option value="7" >7 · UTI ADULTO</option>', html=False)
+        self.assertContains(response, '<option value="4101" >4101 · SERVICOS DE LAVANDERIA</option>', html=False)
+        self.assertContains(response, "Conta 4101 · SERVICOS DE LAVANDERIA")
+        self.assertContains(response, "C. custo: CENTRO CIRURGICO, UTI ADULTO")
+        response, _ = self._get({"data": HOJE, "centro_custo": "7"})
+        self.assertContains(response, "LAVANDERIA ALFA")
+        self.assertContains(response, "CLINICA BETA")
+        self.assertNotContains(response, "ENERGIA GAMA")
+        self.assertContains(response, '<option value="7" selected>7 · UTI ADULTO</option>', html=False)
+        self.assertContains(response, "<span>Títulos</span><strong>2</strong>", html=False)
+        response, _ = self._get({"data": HOJE, "centro_custo": "3", "conta": "4200"})
+        self.assertContains(response, "Nenhum título na pauta deste dia com esses filtros")
+        response, _ = self._get({"data": HOJE, "conta": "4200"})
+        self.assertContains(response, "CLINICA BETA")
+        self.assertNotContains(response, "LAVANDERIA ALFA")
+        response, api_get = self._get({"data": HOJE, "centro_custo": "abc", "conta": "1;x"})
+        self.assertContains(response, "<span>Títulos</span><strong>4</strong>", html=False)
+        api_get.assert_called_once_with(API, {"data": HOJE}, timeout=90)
+
+    def test_aviso_quando_centro_de_custo_indisponivel(self):
+        dados = payload()
+        dados["centros_custo_indisponiveis"] = True
+        response, _ = self._get({"data": HOJE}, dados)
+        self.assertContains(response, "O MV não respondeu ao consultar os centros de custo")
+        self.assertContains(response, 'name="centro_custo" class="form-select" disabled')
+        response, _ = self._get({"data": HOJE})
+        self.assertNotContains(response, "O MV não respondeu ao consultar os centros de custo")
 
     def test_pauta_em_cards_recolhidos_com_expandir_e_colapsar(self):
         response, _ = self._get({"data": HOJE})
