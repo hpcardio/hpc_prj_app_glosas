@@ -82,6 +82,10 @@ def _filtros(request):
     situacao = request.GET.get("situacao", "")
     if situacao in dict(SITUACOES):
         filtros["situacao"] = situacao
+    for campo in ("centro_custo", "conta"):
+        valor = (request.GET.get(campo) or "").strip()
+        if valor.isdigit():
+            filtros[campo] = valor
     busca = (request.GET.get("q") or "").strip()[:120]
     if busca:
         filtros["q"] = busca
@@ -107,6 +111,11 @@ def _passa(item, filtros, dia):
         return False
     if situacao == "pago" and _dec(item.get("pago_no_dia")) <= 0:
         return False
+    centro = filtros.get("centro_custo")
+    if centro and centro not in {str(c.get("codigo")) for c in item.get("centros_custo") or []}:
+        return False
+    if filtros.get("conta") and str(item.get("codigo_conta_contabil")) != filtros["conta"]:
+        return False
     busca = (filtros.get("q") or "").casefold()
     if busca and not any(
         busca in str(item.get(campo) or "").casefold()
@@ -114,6 +123,25 @@ def _passa(item, filtros, dia):
     ):
         return False
     return True
+
+
+def opcoes_de_filtro(itens):
+    """Centros de custo e contas contábeis presentes na pauta do dia."""
+    centros, contas = {}, {}
+    for item in itens:
+        for centro in item.get("centros_custo") or []:
+            centros[str(centro.get("codigo"))] = centro.get("nome") or ""
+        codigo = item.get("codigo_conta_contabil")
+        if codigo is not None:
+            contas[str(codigo)] = item.get("conta_contabil") or ""
+
+    def ordenar(opcoes):
+        return [
+            (codigo, f"{codigo} · {nome}" if nome else codigo)
+            for codigo, nome in sorted(opcoes.items(), key=lambda par: (par[1].casefold(), par[0]))
+        ]
+
+    return ordenar(centros), ordenar(contas)
 
 
 def _situacao(item, dia):
@@ -299,7 +327,9 @@ def contas_pagar_decisoes(request):
 
     hoje = _data((dados or {}).get("hoje"), hoje_local)
     dia_texto = dia.isoformat()
-    itens = [i for i in (dados or {}).get("itens", []) if _passa(i, filtros, dia_texto)]
+    todos = (dados or {}).get("itens", [])
+    centros_custo, contas_contabeis = opcoes_de_filtro(todos)
+    itens = [i for i in todos if _passa(i, filtros, dia_texto)]
     grupos = agrupar(itens, dia_texto)
     query = {"data": dia_texto, **filtros}
     grupos_da_pagina, pagination = paginar(grupos, _pagina(request), query)
@@ -326,6 +356,9 @@ def contas_pagar_decisoes(request):
         "tipos": TIPOS,
         "essencialidades": ESSENCIALIDADES,
         "situacoes": SITUACOES,
+        "centros_custo": centros_custo,
+        "contas_contabeis": contas_contabeis,
+        "centros_custo_indisponiveis": bool((dados or {}).get("centros_custo_indisponiveis")),
         "voltar": "?" + urlencode({**query, "page": pagination["page"]}),
     }
     return render(request, "contas_pagar_decisoes.html", contexto)
