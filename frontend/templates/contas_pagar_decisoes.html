@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% load static core_extras %}
+{% block breadcrumb_label %}Financeiro · Contas a Pagar{% endblock %}
+{% block page_title %}Decisões de pagamento{% endblock %}
+{% block content_class %}follow-up-compact{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-2">
+
+<section class="dp-page" x-data="{ loading: false }">
+  <header class="panel dp-toolbar">
+    <div class="dp-toolbar-dia">
+      <span class="dp-eyebrow">Reunião da direção financeira</span>
+      <h2>{{ dia_semana }}, {{ dia|date:"d/m/Y" }}{% if dia == hoje %} · hoje{% elif passado %} · dia anterior{% endif %}</h2>
+      <p>{% if passado %}O que estava decidido, o que vencia e o que foi baixado no MV neste dia.{% elif pode_decidir %}Marque os títulos que devem ser pagos. O operacional acompanha as decisões nesta tela.{% else %}Decisões da direção financeira para o dia: o que pagar e o que já foi baixado no MV.{% endif %}</p>
+    </div>
+    <nav class="dp-atalhos" aria-label="Navegação rápida">
+      {% for atalho in atalhos %}<a class="dp-atalho{% if atalho.ativo %} is-active{% endif %}" href="{{ atalho.url }}" @click="loading = true">{{ atalho.rotulo }}</a>{% endfor %}
+      <form method="get" class="dp-ir" @submit="loading = true">
+        <label class="visually-hidden" for="dp-data">Ir para o dia</label>
+        <input id="dp-data" class="form-control" type="date" name="data" value="{{ dia|date:'Y-m-d' }}">
+        <button class="btn btn-outline-secondary btn-sm">Ir</button>
+      </form>
+    </nav>
+    <p class="dp-carregando" x-show="loading" x-cloak role="status">Consultando o MV...</p>
+  </header>
+
+  {% if dados %}
+  <section class="panel dp-semana" aria-label="Semana">
+    <div class="dp-semana-dias">
+      {% for cel in calendario %}
+      <a class="dp-dia{% if cel.selecionado %} is-selected{% endif %}{% if cel.hoje %} is-today{% endif %}{% if cel.passado %} is-past{% endif %}{% if cel.nao_pago %} has-alert{% endif %}" href="{{ cel.url }}" @click="loading = true"{% if cel.selecionado %} aria-current="date"{% endif %}>
+        <span class="dp-dia-cab"><strong>{{ cel.semana }}</strong> {{ cel.dia|date:"d/m" }}{% if cel.hoje %} <em>hoje</em>{% endif %}</span>
+        <span class="dp-dia-linha"><small>Devido</small><b>R$ {{ cel.devido|br_currency }}</b></span>
+        <span class="dp-dia-linha dp-decidido"><small>Decidido</small><b>R$ {{ cel.decidido|br_currency }}</b></span>
+        <span class="dp-dia-linha dp-realizado"><small>Realizado</small><b>R$ {{ cel.realizado|br_currency }}</b></span>
+        {% if cel.nao_pago %}<span class="dp-dia-alerta" title="Decidido e não pago">⚠ R$ {{ cel.decidido_pendente|br_currency }} não pago</span>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+    <div class="dp-semana-totais">
+      <span><small>Devido na semana</small><strong>R$ {{ totais_periodo.devido|br_currency }}</strong></span>
+      <span class="dp-decidido"><small>Decidido na semana</small><strong>R$ {{ totais_periodo.decidido|br_currency }}</strong></span>
+      <span class="dp-realizado"><small>Realizado na semana</small><strong>R$ {{ totais_periodo.realizado|br_currency }}</strong></span>
+      <span class="dp-pendente"><small>Decidido ainda não pago</small><strong>R$ {{ totais_periodo.decidido_pendente|br_currency }}</strong></span>
+    </div>
+  </section>
+
+  <section class="dp-resumo" aria-label="Resumo do dia">
+    <article class="dp-card"><small>Devido no dia</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Títulos que vencem em {{ dia|date:"d/m" }}</span></article>
+    {% if not passado %}<article class="dp-card dp-card--alerta"><small>Em atraso na pauta</small><strong>R$ {{ resumo.em_atraso|br_currency }}</strong><span>Saldo vencido antes deste dia</span></article>{% endif %}
+    <article class="dp-card dp-card--decidido"><small>Decidido pagar</small><strong>R$ {{ resumo.decidido|br_currency }}</strong><span>{{ resumo.decisoes }} título(s) marcado(s)</span></article>
+    <article class="dp-card dp-card--realizado"><small>Realizado (MV)</small><strong>R$ {{ resumo.realizado|br_currency }}</strong><span>Baixas no MV neste dia</span></article>
+    <article class="dp-card{% if passado and resumo.decidido_pendente != '0.00' %} dp-card--erro{% endif %}"><small>{% if passado %}Decidido e não pago{% else %}Decidido aguardando{% endif %}</small><strong>R$ {{ resumo.decidido_pendente|br_currency }}</strong><span>Das decisões deste dia</span></article>
+    <article class="dp-card"><small>Pago sem decisão</small><strong>R$ {{ resumo.pago_sem_decisao|br_currency }}</strong><span>Baixas fora da pauta decidida</span></article>
+  </section>
+
+  <section class="panel filter-panel dp-filtros">
+    <form method="get" class="remessa-filters" @submit="loading = true">
+      <div class="filter-row">
+      <input type="hidden" name="data" value="{{ dia|date:'Y-m-d' }}">
+      <div class="filter-group">
+        <label for="dp-tipo">Tipo</label>
+        <select id="dp-tipo" name="tipo" class="form-select">
+          <option value="">Todos</option>
+          {% for valor, rotulo in tipos %}<option value="{{ valor }}" {% if filtros.tipo == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="dp-essencialidade">Essencialidade</label>
+        <select id="dp-essencialidade" name="essencialidade" class="form-select">
+          <option value="">Todas</option>
+          {% for valor, rotulo in essencialidades %}<option value="{{ valor }}" {% if filtros.essencialidade == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="dp-situacao">Situação</label>
+        <select id="dp-situacao" name="situacao" class="form-select">
+          <option value="">Todas</option>
+          {% for valor, rotulo in situacoes %}<option value="{{ valor }}" {% if filtros.situacao == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-group dp-busca">
+        <label for="dp-q">Fornecedor, documento ou título</label>
+        <input id="dp-q" class="form-control" name="q" value="{{ filtros.q|default:'' }}" placeholder="Nome ou número">
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-primary">Filtrar</button>
+        <a class="btn btn-outline-secondary" href="?data={{ dia|date:'Y-m-d' }}">Limpar</a>
+      </div>
+      </div>
+    </form>
+  </section>
+
+  <form method="post" class="panel dp-pauta" x-data="{ marcados: 0, contar() { this.marcados = this.$el.querySelectorAll('input[name=parcelas]:checked').length } }" @change="contar()">
+    {% csrf_token %}
+    <input type="hidden" name="voltar" value="{{ voltar }}">
+    <div class="dp-pauta-cab">
+      <div>
+        <h3>Pauta de {{ dia|date:"d/m/Y" }}</h3>
+        <p>{{ quantidade_titulos }} título(s) de {{ grupos|length }} fornecedor(es) · saldo em aberto R$ {{ total_filtrado|br_currency }}. Mais essenciais primeiro.</p>
+      </div>
+      {% if pode_decidir %}
+      <div class="dp-decidir">
+        <label for="dp-data-decisao">Pagar em</label>
+        <input id="dp-data-decisao" class="form-control" type="date" name="data_decisao" value="{{ data_decisao }}" min="{{ hoje|date:'Y-m-d' }}">
+        <input class="form-control dp-obs" name="observacao" maxlength="500" placeholder="Observação da reunião (opcional)">
+        <button class="btn btn-primary" :disabled="!marcados" x-text="marcados ? `Marcar ${marcados} para pagar` : 'Marcar para pagar'">Marcar para pagar</button>
+      </div>
+      {% elif not passado %}
+      <p class="dp-somente-leitura">Somente a direção financeira registra decisões. Aqui você acompanha o que foi decidido.</p>
+      {% endif %}
+    </div>
+
+    {% for grupo in grupos %}
+    <div class="dp-fornecedor" x-data="{ aberto: true }">
+      <div class="dp-fornecedor-cab">
+        {% if pode_decidir %}<input type="checkbox" class="form-check-input" title="Selecionar os títulos deste fornecedor" aria-label="Selecionar os títulos de {{ grupo.nome }}" @change="$el.closest('.dp-fornecedor').querySelectorAll('input[name=parcelas]').forEach((c) => { c.checked = $el.checked })">{% endif %}
+        <button type="button" class="dp-chevron" :class="{ 'is-open': aberto }" @click="aberto = !aberto" :aria-expanded="aberto" aria-label="Mostrar ou ocultar títulos">&#9654;</button>
+        <strong class="dp-fornecedor-nome">{{ grupo.nome }}</strong>
+        <span class="dp-essencial dp-essencial--{{ grupo.nivel_criticidade|default:'sem' }}" title="Essencialidade do fornecedor">{% if grupo.nivel_criticidade %}{{ grupo.nivel_criticidade }} · {% endif %}{{ grupo.criticidade_label }}</span>
+        {% for tipo in grupo.tipos %}<span class="dp-tipo dp-tipo--{{ tipo }}">{% if tipo == 'acordo' %}Acordo{% elif tipo == 'recorrente' %}Recorrente{% else %}Normal{% endif %}</span>{% endfor %}
+        <span class="dp-fornecedor-totais">
+          <span><small>Saldo</small> R$ {{ grupo.saldo|br_currency }}</span>
+          {% if grupo.decidido %}<span class="dp-decidido"><small>Decidido</small> R$ {{ grupo.decidido|br_currency }}</span>{% endif %}
+          {% if grupo.pago_no_dia %}<span class="dp-realizado"><small>Pago no dia</small> R$ {{ grupo.pago_no_dia|br_currency }}</span>{% endif %}
+        </span>
+      </div>
+      <table class="table dp-titulos" x-show="aberto">
+        <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:11%"><col style="width:17%"><col style="width:10%"><col style="width:11%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col></colgroup>
+        <thead>
+          <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th>Decisão</th></tr>
+        </thead>
+        <tbody>
+          {% for t in grupo.titulos %}
+          <tr class="{% if t.atrasado %}is-overdue{% endif %}">
+            {% if pode_decidir %}<td class="dp-col-check">{% if t.selecionavel %}<input type="checkbox" class="form-check-input" name="parcelas" value="{{ t.codigo_parcela }}" aria-label="Pagar o título {{ t.codigo_contas_pagar }}/{{ t.numero_parcela }}">{% endif %}</td>{% endif %}
+            <td class="dp-mono">{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %}<small>{{ t.empresa|default:'' }}</small></td>
+            <td>{{ t.numero_documento|default:'-' }}<small>{{ t.descricao_conta|default:'' }}</small></td>
+            <td><span class="dp-tipo dp-tipo--{{ t.tipo }}">{% if t.tipo == 'acordo' %}Acordo{% elif t.tipo == 'recorrente' %}Recorrente{% else %}Normal{% endif %}</span>{% if t.tipo == 'acordo' and t.recorrente %}<small>também recorrente</small>{% endif %}</td>
+            <td>{{ t.data_vencimento|api_date }}{% if t.atrasado %}<small class="dp-atraso">em atraso</small>{% endif %}{% if t.data_vencimento_original %}<small>orig. {{ t.data_vencimento_original|api_date }}</small>{% endif %}</td>
+            <td class="dp-num">R$ {{ t.valor|br_currency }}</td>
+            <td class="dp-num">R$ {{ t.saldo|br_currency }}</td>
+            <td class="dp-num">{% if t.pago_no_dia != '0.00' %}R$ {{ t.pago_no_dia|br_currency }}{% else %}—{% endif %}</td>
+            <td>
+              <span class="dp-situacao {{ t.situacao_classe }}">{{ t.situacao_rotulo }}</span>
+              {% if t.decisao %}
+              <small title="{{ t.decisao.observacao|default:'' }}">R$ {{ t.decisao.valor|br_currency }} · {{ t.decisao.decidido_por_nome }} em {{ t.decisao.decidido_em|api_datetime }}{% if t.decisao.observacao %} · {{ t.decisao.observacao|truncatechars:60 }}{% endif %}</small>
+              {% if pode_decidir and t.decisao.situacao != 'pago' %}<button class="btn btn-link btn-sm dp-desfazer" name="desfazer_id" value="{{ t.decisao.id }}" formnovalidate @click="if (!confirm('Desfazer a decisão de pagar este título?')) $event.preventDefault()">Desfazer</button>{% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% empty %}
+    <p class="empty-state">Nenhum título na pauta deste dia{% if filtros %} com esses filtros{% endif %}.</p>
+    {% endfor %}
+  </form>
+
+  <p class="dp-legenda">
+    <b>Devido</b>: valor dos títulos que vencem no dia. <b>Decidido</b>: títulos marcados pela direção para pagar no dia.
+    <b>Realizado</b>: baixas registradas no MV no dia. Uma decisão conta como paga quando o MV baixa o valor decidido a partir do dia da decisão.
+    Essencialidade: nível de criticidade do fornecedor na Operação. Recorrentes: versão de recorrentes carregada.
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

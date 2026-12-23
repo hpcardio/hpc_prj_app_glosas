@@ -1,0 +1,285 @@
+"""Contas a Pagar · Decisões de pagamento da reunião diária da direção.
+
+A direção marca, título a título, o que deve ser pago em cada dia; o
+operacional vê as decisões na mesma tela. O calendário mostra, por dia, o
+devido (títulos que vencem), o decidido e o realizado (baixas do MV).
+
+Os números vêm prontos da API (``/contas-a-pagar/decisoes``); aqui só se
+recorta a pauta do dia pelos filtros e se agrupa por fornecedor. Quem pode
+decidir é a API que diz (``pode_decidir``) e confere de novo ao gravar.
+"""
+
+import re
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
+
+from django.contrib import messages
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
+
+from .services import ApiError, api_get, api_post
+
+DECISOES_PATH = "/app_glosas/financeiro/contas-a-pagar/decisoes"
+TIMEOUT = 90
+FUSO = ZoneInfo("America/Sao_Paulo")
+RE_DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DIAS_SEMANA = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+TIPOS = (
+    ("acordo", "Acordo"),
+    ("recorrente", "Recorrente"),
+    ("normal", "Normal"),
+)
+ESSENCIALIDADES = (
+    ("5", "5 · Extrema"),
+    ("4", "4 · Alta"),
+    ("3", "3 · Moderada"),
+    ("2", "2 · Baixa"),
+    ("1", "1 · Não crítica"),
+    ("sem", "Sem classificação"),
+)
+SITUACOES = (
+    ("sem_decisao", "Sem decisão"),
+    ("decidido", "Decidido pagar"),
+    ("pago", "Pago no dia"),
+)
+SITUACAO_DECISAO = {
+    "aguardando": ("Pagar · aguardando", "is-waiting"),
+    "pago": ("Pagar · pago", "is-paid"),
+    "parcial": ("Pagar · pago em parte", "is-partial"),
+    "nao_pago": ("Pagar · não pago", "is-late"),
+}
+
+
+def _dec(valor):
+    try:
+        return Decimal(str(valor or 0))
+    except InvalidOperation:
+        return Decimal("0")
+
+
+def _data(valor, padrao=None):
+    texto = (valor or "").strip()
+    if RE_DATA.match(texto):
+        try:
+            return date.fromisoformat(texto)
+        except ValueError:
+            pass
+    return padrao
+
+
+def _filtros(request):
+    filtros = {}
+    tipo = request.GET.get("tipo", "")
+    if tipo in dict(TIPOS):
+        filtros["tipo"] = tipo
+    essencialidade = request.GET.get("essencialidade", "")
+    if essencialidade in dict(ESSENCIALIDADES):
+        filtros["essencialidade"] = essencialidade
+    situacao = request.GET.get("situacao", "")
+    if situacao in dict(SITUACOES):
+        filtros["situacao"] = situacao
+    busca = (request.GET.get("q") or "").strip()[:120]
+    if busca:
+        filtros["q"] = busca
+    return filtros
+
+
+def _passa(item, filtros, dia):
+    decisao = item.get("decisao")
+    decidido_no_dia = bool(decisao and decisao.get("data_pagamento") == dia)
+    if filtros.get("tipo") and item.get("tipo") != filtros["tipo"]:
+        return False
+    essencialidade = filtros.get("essencialidade")
+    if essencialidade:
+        nivel = item.get("nivel_criticidade")
+        if essencialidade == "sem" and nivel is not None:
+            return False
+        if essencialidade != "sem" and str(nivel) != essencialidade:
+            return False
+    situacao = filtros.get("situacao")
+    if situacao == "sem_decisao" and decisao:
+        return False
+    if situacao == "decidido" and not decidido_no_dia:
+        return False
+    if situacao == "pago" and _dec(item.get("pago_no_dia")) <= 0:
+        return False
+    busca = (filtros.get("q") or "").casefold()
+    if busca and not any(
+        busca in str(item.get(campo) or "").casefold()
+        for campo in ("nome_fornecedor", "numero_documento", "codigo_contas_pagar", "codigo_parcela")
+    ):
+        return False
+    return True
+
+
+def _situacao(item, dia):
+    decisao = item.get("decisao")
+    if decisao:
+        if decisao.get("data_pagamento") != dia:
+            data = date.fromisoformat(decisao["data_pagamento"]).strftime("%d/%m")
+            return f"Pagar em {data}", "is-other-day"
+        return SITUACAO_DECISAO.get(decisao.get("situacao"), ("Pagar", "is-waiting"))
+    if _dec(item.get("pago_no_dia")) > 0:
+        return "Pago sem decisão", "is-unplanned"
+    if _dec(item.get("saldo")) > 0:
+        return "Sem decisão", "is-open"
+    return "Quitado", "is-closed"
+
+
+def agrupar(itens, dia):
+    """Títulos da pauta agrupados por fornecedor, na ordem da API."""
+    grupos = {}
+    for item in itens:
+        rotulo, classe = _situacao(item, dia)
+        decisao = item.get("decisao")
+        item = {
+            **item,
+            "situacao_rotulo": rotulo,
+            "situacao_classe": classe,
+            "selecionavel": _dec(item.get("saldo")) > 0,
+            "decidido_no_dia": bool(decisao and decisao.get("data_pagamento") == dia),
+        }
+        grupo = grupos.setdefault(
+            str(item["codigo_fornecedor"]),
+            {
+                "codigo": str(item["codigo_fornecedor"]),
+                "nome": item.get("nome_fornecedor"),
+                "nivel_criticidade": item.get("nivel_criticidade"),
+                "criticidade_label": item.get("criticidade_label"),
+                "tipos": [],
+                "saldo": Decimal("0"),
+                "decidido": Decimal("0"),
+                "pago_no_dia": Decimal("0"),
+                "titulos": [],
+            },
+        )
+        if item.get("tipo") not in grupo["tipos"]:
+            grupo["tipos"].append(item.get("tipo"))
+        grupo["saldo"] += _dec(item.get("saldo"))
+        grupo["pago_no_dia"] += _dec(item.get("pago_no_dia"))
+        if item["decidido_no_dia"]:
+            grupo["decidido"] += _dec(decisao.get("valor"))
+        grupo["titulos"].append(item)
+    return list(grupos.values())
+
+
+def calendario(dados, dia, hoje):
+    dias = []
+    for cel in dados.get("calendario", []):
+        data = date.fromisoformat(cel["data"])
+        dias.append({
+            **cel,
+            "dia": data,
+            "semana": DIAS_SEMANA[data.weekday()],
+            "url": "?" + urlencode({"data": cel["data"]}),
+            "selecionado": data == dia,
+            "hoje": data == hoje,
+            "passado": data < hoje,
+            "nao_pago": data < hoje and _dec(cel.get("decidido_pendente")) > 0,
+        })
+    return dias
+
+
+def atalhos(dia, hoje):
+    def link(rotulo, data, ativo=False):
+        return {"rotulo": rotulo, "url": "?" + urlencode({"data": data.isoformat()}), "ativo": ativo}
+
+    return [
+        link("Ontem", hoje - timedelta(days=1), dia == hoje - timedelta(days=1)),
+        link("Hoje", hoje, dia == hoje),
+        link("Amanhã", hoje + timedelta(days=1), dia == hoje + timedelta(days=1)),
+        link("‹ Semana anterior", dia - timedelta(days=7)),
+        link("Esta semana", hoje, dia.isocalendar()[:2] == hoje.isocalendar()[:2]),
+        link("Próxima semana ›", dia + timedelta(days=7)),
+    ]
+
+
+def _voltar(request):
+    destino = request.POST.get("voltar") or ""
+    return destino if destino.startswith("?") else "?"
+
+
+def _mensagem_de_erro(exc, padrao):
+    from .views import extract_api_error_message  # noqa: PLC0415 - views importa este módulo pelas rotas
+
+    if exc.status_code is None:
+        return padrao
+    return extract_api_error_message(exc)
+
+
+def _registrar(request):
+    desfazer = request.POST.get("desfazer_id", "")
+    try:
+        if desfazer:
+            if not desfazer.isdigit():
+                messages.error(request, "Decisão inválida.")
+                return
+            resposta = api_post(f"{DECISOES_PATH}/cancelar", {"ids": [int(desfazer)]})
+        else:
+            parcelas = [int(p) for p in request.POST.getlist("parcelas") if p.isdigit()]
+            data = _data(request.POST.get("data_decisao"))
+            if not parcelas:
+                messages.error(request, "Selecione ao menos um título para marcar como pagar.")
+                return
+            if data is None:
+                messages.error(request, "Informe o dia do pagamento.")
+                return
+            resposta = api_post(DECISOES_PATH, {
+                "data": data.isoformat(),
+                "parcelas": parcelas,
+                "observacao": (request.POST.get("observacao") or "").strip()[:500] or None,
+            })
+    except ApiError as exc:
+        messages.error(request, "Não foi possível registrar: " + _mensagem_de_erro(
+            exc, "a API não respondeu a tempo. Confira a tela antes de repetir."
+        ))
+        return
+    messages.success(request, resposta.get("detail") or "Decisão registrada.")
+
+
+@require_http_methods(["GET", "POST"])
+def contas_pagar_decisoes(request):
+    if request.method == "POST":
+        _registrar(request)
+        return redirect(request.path + _voltar(request))
+
+    hoje_local = datetime.now(FUSO).date()
+    dia = _data(request.GET.get("data"), hoje_local)
+    filtros = _filtros(request)
+    try:
+        dados = api_get(DECISOES_PATH, {"data": dia.isoformat()}, timeout=TIMEOUT)
+    except ApiError as exc:
+        messages.error(request, "Não foi possível carregar as decisões: " + _mensagem_de_erro(
+            exc, "a consulta ao MV demorou mais que o esperado. Tente de novo em instantes."
+        ))
+        dados = None
+
+    hoje = _data((dados or {}).get("hoje"), hoje_local)
+    dia_texto = dia.isoformat()
+    itens = [i for i in (dados or {}).get("itens", []) if _passa(i, filtros, dia_texto)]
+    grupos = agrupar(itens, dia_texto)
+    query = {"data": dia_texto, **filtros}
+    contexto = {
+        "dados": dados,
+        "dia": dia,
+        "dia_semana": DIAS_SEMANA[dia.weekday()],
+        "hoje": hoje,
+        "passado": dia < hoje,
+        "pode_decidir": bool((dados or {}).get("pode_decidir")) and dia >= hoje,
+        "data_decisao": max(dia, hoje).isoformat(),
+        "calendario": calendario(dados or {}, dia, hoje),
+        "atalhos": atalhos(dia, hoje),
+        "resumo": (dados or {}).get("resumo", {}),
+        "totais_periodo": (dados or {}).get("totais_periodo", {}),
+        "grupos": grupos,
+        "quantidade_titulos": len(itens),
+        "total_filtrado": sum((_dec(i.get("saldo")) for i in itens), Decimal("0")),
+        "filtros": filtros,
+        "tipos": TIPOS,
+        "essencialidades": ESSENCIALIDADES,
+        "situacoes": SITUACOES,
+        "voltar": "?" + urlencode(query),
+    }
+    return render(request, "contas_pagar_decisoes.html", contexto)

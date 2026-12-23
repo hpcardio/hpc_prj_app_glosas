@@ -1,0 +1,90 @@
+/* Contas a Pagar · Decisões de pagamento (reunião da direção financeira). */
+.dp-page { display: grid; gap: 14px; }
+.dp-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 16px 18px; }
+.dp-toolbar h2 { margin: 2px 0 4px; font-size: 1.25rem; color: #10364a; }
+.dp-toolbar p { margin: 0; color: #4b6472; font-size: .88rem; }
+.dp-eyebrow { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #0f6b5d; }
+.dp-atalhos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dp-atalho { padding: 6px 12px; border: 1px solid #c9dbe3; border-radius: 999px; color: #10364a; font-size: .85rem; text-decoration: none; background: #fff; }
+.dp-atalho:hover { border-color: #0f6b5d; color: #0f6b5d; }
+.dp-atalho.is-active { background: #0f6b5d; border-color: #0f6b5d; color: #fff; }
+.dp-ir { display: flex; gap: 6px; align-items: center; margin-left: 6px; }
+.dp-ir input { width: 150px; }
+.dp-carregando { width: 100%; margin: 0; color: #0f6b5d; font-weight: 700; }
+
+.dp-semana { padding: 12px; }
+.dp-semana-dias { display: grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); gap: 8px; overflow-x: auto; }
+.dp-dia { display: grid; gap: 3px; padding: 10px; border: 1px solid #dbe7ec; border-radius: 10px; color: #10364a; text-decoration: none; background: #fbfdfe; }
+.dp-dia:hover { border-color: #0f6b5d; }
+.dp-dia.is-past { background: #f4f7f9; }
+.dp-dia.is-today { border-color: #0f6b5d; }
+.dp-dia.is-selected { border: 2px solid #0f6b5d; background: #eef8f5; box-shadow: 0 1px 4px rgba(15, 107, 93, .2); }
+.dp-dia.has-alert { border-color: #e0a100; }
+.dp-dia-cab { font-size: .85rem; }
+.dp-dia-cab em { font-style: normal; font-size: .7rem; color: #fff; background: #0f6b5d; border-radius: 6px; padding: 1px 6px; }
+.dp-dia-linha { display: flex; justify-content: space-between; gap: 6px; font-size: .78rem; }
+.dp-dia-linha small { color: #5e7682; }
+.dp-dia-alerta { font-size: .72rem; font-weight: 700; color: #8a5a00; }
+.dp-decidido b, .dp-decidido strong { color: #1d4ed8; }
+.dp-realizado b, .dp-realizado strong { color: #0f6b5d; }
+.dp-pendente strong { color: #8a5a00; }
+.dp-semana-totais { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e3edf1; }
+.dp-semana-totais span { display: grid; }
+.dp-semana-totais small { color: #5e7682; font-size: .75rem; }
+
+.dp-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.dp-card { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid #dbe7ec; border-left: 4px solid #8aa4b1; border-radius: 10px; background: #fff; }
+.dp-card small { font-size: .72rem; font-weight: 700; text-transform: uppercase; color: #5e7682; }
+.dp-card strong { font-size: 1.15rem; color: #10364a; }
+.dp-card span { font-size: .78rem; color: #5e7682; }
+.dp-card--alerta { border-left-color: #c2410c; }
+.dp-card--decidido { border-left-color: #1d4ed8; }
+.dp-card--realizado { border-left-color: #0f6b5d; }
+.dp-card--erro { border-left-color: #b91c1c; background: #fff5f5; }
+
+.dp-busca { min-width: 240px; }
+.dp-pauta { padding: 0; }
+.dp-pauta-cab { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; background: #fff; border-bottom: 1px solid #e3edf1; }
+.dp-pauta-cab h3 { margin: 0; font-size: 1rem; }
+.dp-pauta-cab p { margin: 2px 0 0; font-size: .82rem; color: #5e7682; }
+.dp-decidir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dp-decidir input[type=date] { width: 150px; }
+.dp-obs { width: 260px; }
+.dp-somente-leitura { margin: 0; font-size: .82rem; color: #4b6472; }
+
+.dp-fornecedor { border-bottom: 1px solid #e3edf1; }
+.dp-fornecedor-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #f7fafb; }
+.dp-fornecedor-nome { color: #10364a; }
+.dp-fornecedor-totais { display: flex; gap: 14px; margin-left: auto; font-size: .85rem; }
+.dp-fornecedor-totais small { color: #5e7682; }
+.dp-chevron { border: 0; background: none; color: #5e7682; transition: transform .15s; }
+.dp-chevron.is-open { transform: rotate(90deg); }
+.dp-essencial { padding: 2px 8px; border-radius: 999px; font-size: .74rem; font-weight: 700; background: #eef2f4; color: #4b6472; }
+.dp-essencial--5 { background: #fde2e2; color: #991b1b; }
+.dp-essencial--4 { background: #ffedd5; color: #9a3412; }
+.dp-essencial--3 { background: #fef3c7; color: #854d0e; }
+.dp-essencial--2 { background: #e0f2fe; color: #075985; }
+.dp-tipo { padding: 2px 8px; border-radius: 6px; font-size: .74rem; font-weight: 700; }
+.dp-tipo--acordo { background: #ede9fe; color: #5b21b6; }
+.dp-tipo--recorrente { background: #dcfce7; color: #166534; }
+.dp-tipo--normal { background: #eef2f4; color: #4b6472; }
+
+.dp-titulos { margin: 0; font-size: .84rem; table-layout: fixed; width: 100%; }
+.dp-titulos th { font-size: .72rem; text-transform: uppercase; color: #5e7682; }
+.dp-titulos td small { display: block; color: #6b808b; font-size: .74rem; }
+.dp-titulos tr.is-overdue td:first-child { box-shadow: inset 3px 0 0 #c2410c; }
+.dp-col-check { width: 36px; }
+.dp-num { text-align: right; white-space: nowrap; }
+.dp-mono { font-family: ui-monospace, monospace; }
+.dp-atraso { color: #c2410c !important; font-weight: 700; }
+.dp-situacao { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: .76rem; font-weight: 700; }
+.dp-situacao.is-waiting { background: #dbeafe; color: #1d4ed8; }
+.dp-situacao.is-paid { background: #dcfce7; color: #166534; }
+.dp-situacao.is-partial { background: #fef3c7; color: #854d0e; }
+.dp-situacao.is-late { background: #fee2e2; color: #991b1b; }
+.dp-situacao.is-other-day { background: #e0e7ff; color: #3730a3; }
+.dp-situacao.is-unplanned { background: #fff7ed; color: #9a3412; }
+.dp-situacao.is-open { background: #eef2f4; color: #4b6472; }
+.dp-situacao.is-closed { background: #f1f5f9; color: #64748b; }
+.dp-desfazer { padding: 0; font-size: .76rem; }
+.dp-legenda { margin: 0; font-size: .78rem; color: #5e7682; }

@@ -86,6 +86,11 @@ SCREEN_GROUPS = (
                 "route_name": "contas_pagar_gestao",
             },
             {
+                "key": "contas_pagar_decisoes_direcao",
+                "label": "Contas a Pagar · Decidir pagamentos (direção)",
+                "route_name": "contas_pagar_decisoes",
+            },
+            {
                 "key": "contas_pagar_nfse_setor",
                 "label": "Contas a Pagar · NFS-e do setor",
                 "route_name": "contas_pagar_nfse_setor",
@@ -149,7 +154,7 @@ SCREEN_GROUPS = (
     },
 )
 
-RESTRICTED_KEYS = {'spu_automacao', 'contas_pagar_nfse_setor', 'contas_pagar_nfse_regras', 'contas_receber_fluxo', 'fluxo_caixa'}
+RESTRICTED_KEYS = {'spu_automacao', 'contas_pagar_nfse_setor', 'contas_pagar_nfse_regras', 'contas_receber_fluxo', 'fluxo_caixa', 'contas_pagar_decisoes_direcao'}
 SCREEN_GROUPS = SCREEN_GROUPS + ({'label': 'Automação', 'screens': (
     {'key': 'spu_automacao', 'label': 'Desktop SPU', 'route_name': 'spu_recaptcha_viewer'},
 )},)
@@ -216,6 +221,11 @@ ROUTE_PERMISSIONS = {
     "contas_pagar_baixas": "contas_pagar_nfse_regras",
     "contas_pagar_extratos": "contas_pagar_nfse_regras",
     "contas_pagar_juros": "contas_pagar_gestao",
+    "contas_pagar_decisoes": (
+        "contas_pagar_operacao",
+        "contas_pagar_gestao",
+        "contas_pagar_decisoes_direcao",
+    ),
     "contas_pagar_recorrentes_historico": "contas_pagar_operacao",
     "contas_pagar_recorrentes_historico_titulos": "contas_pagar_operacao",
     "contas_pagar_recorrentes_versoes": "contas_pagar_operacao",
