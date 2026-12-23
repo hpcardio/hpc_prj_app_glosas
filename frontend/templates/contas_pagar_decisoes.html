@@ -2,9 +2,9 @@
 {% load static core_extras %}
 {% block breadcrumb_label %}Financeiro · Contas a Pagar{% endblock %}
 {% block page_title %}Decisões de pagamento{% endblock %}
-{% block content_class %}follow-up-compact{% endblock %}
+{% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-4">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-5">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -159,7 +159,7 @@
       <p class="dp-somente-leitura">Somente a direção financeira registra decisões. Aqui você acompanha o que foi decidido.</p>
       {% endif %}
 
-      <div class="results-list follow-up-glosa-list">
+      <div class="results-list follow-up-glosa-list dp-pauta-lista" tabindex="0" aria-label="Fornecedores da pauta">
         {% for grupo in grupos %}
         <article class="follow-up-glosa-card dp-fornecedor" x-data="{ open: false }" @expand-dp-pauta.window="open = true" @collapse-dp-pauta.window="open = false">
           <div class="follow-up-glosa-card-header-row">

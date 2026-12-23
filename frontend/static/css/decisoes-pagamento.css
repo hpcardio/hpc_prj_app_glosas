@@ -48,7 +48,12 @@
 .dp-classif { color: #3f5f6e !important; }
 .dp-aviso { margin: 8px 0 0; padding: 6px 10px; border-radius: 6px; background: #fff7ed; color: #9a3412; font-size: .82rem; }
 /* Pauta: mesmo card da Follow-up de glosas, um card por fornecedor. */
-.dp-pauta-form { display: grid; gap: 8px; }
+.dp-pauta-form { display: grid; gap: 8px; min-height: 0; }
+/* A página rola (content--natural-scroll) e a pauta tem rolagem própria,
+   na altura da tela, para chegar a todos os cards da página. */
+.dp-page > .dp-pauta { flex: none; overflow: visible; }
+.dp-pauta-lista { max-height: calc(100vh - 150px); min-height: 220px; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; scrollbar-gutter: stable; }
+.dp-pauta-lista:focus-visible { outline: 2px solid #0f6b5d; outline-offset: 2px; }
 .dp-decidir { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #cddce5; border-radius: 8px; background: #fff; box-shadow: 0 2px 8px rgba(16, 42, 58, .06); }
 .dp-decidir label { font-size: .82rem; font-weight: 700; color: #10364a; }
 .dp-decidir input[type=date] { width: 150px; }

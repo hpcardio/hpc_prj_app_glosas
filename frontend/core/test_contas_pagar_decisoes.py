@@ -194,6 +194,8 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, "<small>1º VENCIMENTO</small><strong>20/12/2026</strong>", html=False)
         self.assertContains(response, 'x-show="open" x-cloak')
         self.assertNotContains(response, "pagination-footer")
+        self.assertContains(response, '<main class="content follow-up-compact content--natural-scroll">')
+        self.assertContains(response, 'class="results-list follow-up-glosa-list dp-pauta-lista"')
 
     def test_pauta_paginada_por_fornecedor(self):
         dados = payload()
