@@ -12,6 +12,7 @@ decidir é a API que diz (``pode_decidir``) e confere de novo ao gravar.
 import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from math import ceil
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -23,6 +24,7 @@ from .services import ApiError, api_get, api_post
 
 DECISOES_PATH = "/app_glosas/financeiro/contas-a-pagar/decisoes"
 TIMEOUT = 90
+POR_PAGINA = 20
 FUSO = ZoneInfo("America/Sao_Paulo")
 RE_DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DIAS_SEMANA = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
@@ -152,6 +154,8 @@ def agrupar(itens, dia):
                 "saldo": Decimal("0"),
                 "decidido": Decimal("0"),
                 "pago_no_dia": Decimal("0"),
+                "vencimento": None,
+                "atrasados": 0,
                 "titulos": [],
             },
         )
@@ -161,8 +165,45 @@ def agrupar(itens, dia):
         grupo["pago_no_dia"] += _dec(item.get("pago_no_dia"))
         if item["decidido_no_dia"]:
             grupo["decidido"] += _dec(decisao.get("valor"))
+        vencimento = item.get("data_vencimento")
+        if vencimento and (grupo["vencimento"] is None or vencimento < grupo["vencimento"]):
+            grupo["vencimento"] = vencimento
+        grupo["atrasados"] += 1 if item.get("atrasado") else 0
         grupo["titulos"].append(item)
     return list(grupos.values())
+
+
+def _pagina(request):
+    texto = request.GET.get("page") or ""
+    return int(texto) if texto.isdigit() and int(texto) > 0 else 1
+
+
+def paginar(grupos, pagina, query):
+    """Fornecedores da página, no formato de paginação da Follow-up."""
+    total = len(grupos)
+    total_paginas = max(ceil(total / POR_PAGINA), 1)
+    pagina = min(pagina, total_paginas)
+    inicio = (pagina - 1) * POR_PAGINA
+    da_pagina = grupos[inicio:inicio + POR_PAGINA]
+
+    def url(numero):
+        return "?" + urlencode({**query, "page": numero})
+
+    return da_pagina, {
+        "page": pagina,
+        "total_pages": total_paginas,
+        "page_options": [
+            {"number": n, "selected": n == pagina} for n in range(1, total_paginas + 1)
+        ],
+        "has_previous": pagina > 1,
+        "has_next": pagina < total_paginas,
+        "previous_url": url(pagina - 1) if pagina > 1 else "",
+        "next_url": url(pagina + 1) if pagina < total_paginas else "",
+        "start": inicio + 1 if total else 0,
+        "end": inicio + len(da_pagina),
+        "total": total,
+        "query": query,
+    }
 
 
 def calendario(dados, dia, hoje):
@@ -261,6 +302,7 @@ def contas_pagar_decisoes(request):
     itens = [i for i in (dados or {}).get("itens", []) if _passa(i, filtros, dia_texto)]
     grupos = agrupar(itens, dia_texto)
     query = {"data": dia_texto, **filtros}
+    grupos_da_pagina, pagination = paginar(grupos, _pagina(request), query)
     contexto = {
         "dados": dados,
         "dia": dia,
@@ -273,13 +315,17 @@ def contas_pagar_decisoes(request):
         "atalhos": atalhos(dia, hoje),
         "resumo": (dados or {}).get("resumo", {}),
         "totais_periodo": (dados or {}).get("totais_periodo", {}),
-        "grupos": grupos,
+        "grupos": grupos_da_pagina,
+        "pagination": pagination,
+        "quantidade_fornecedores": len(grupos),
         "quantidade_titulos": len(itens),
+        "decidido_filtrado": sum((g["decidido"] for g in grupos), Decimal("0")),
+        "pago_filtrado": sum((g["pago_no_dia"] for g in grupos), Decimal("0")),
         "total_filtrado": sum((_dec(i.get("saldo")) for i in itens), Decimal("0")),
         "filtros": filtros,
         "tipos": TIPOS,
         "essencialidades": ESSENCIALIDADES,
         "situacoes": SITUACOES,
-        "voltar": "?" + urlencode(query),
+        "voltar": "?" + urlencode({**query, "page": pagination["page"]}),
     }
     return render(request, "contas_pagar_decisoes.html", contexto)
