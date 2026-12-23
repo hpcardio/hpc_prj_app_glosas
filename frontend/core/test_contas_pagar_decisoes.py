@@ -140,12 +140,46 @@ class DecisoesPagamentoTests(TestCase):
         api_get.assert_called_once_with(API, {"data": HOJE}, timeout=90)
         self.assertContains(response, "CLINICA BETA")
         self.assertNotContains(response, "LAVANDERIA ALFA")
-        self.assertContains(response, "2 título(s) de 1 fornecedor(es) · saldo em aberto R$ 80,00")
+        self.assertContains(response, "1-1 de 1 fornecedores exibidos")
+        self.assertContains(response, "<span>Saldo em aberto</span><strong>R$ 80,00</strong>", html=False)
         response, _ = self._get({"data": HOJE, "situacao": "decidido"})
         self.assertContains(response, "LAVANDERIA ALFA")
         self.assertNotContains(response, "ENERGIA GAMA")
         response, _ = self._get({"data": HOJE, "situacao": "pago"})
-        self.assertContains(response, "1 título(s) de 1 fornecedor(es)")
+        self.assertContains(response, "<span>Títulos</span><strong>1</strong>", html=False)
+
+    def test_pauta_em_cards_recolhidos_com_expandir_e_colapsar(self):
+        response, _ = self._get({"data": HOJE})
+        self.assertContains(response, 'class="follow-up-glosa-card dp-fornecedor" x-data="{ open: false }"', count=3)
+        self.assertContains(response, "expand-dp-pauta")
+        self.assertContains(response, ">Expandir</button>")
+        self.assertContains(response, ">Colapsar todos</button>")
+        self.assertContains(response, "<small>FORNECEDOR</small>")
+        self.assertContains(response, "1 atrasado(s)")
+        self.assertContains(response, "<small>1º VENCIMENTO</small><strong>20/12/2026</strong>", html=False)
+        self.assertContains(response, 'x-show="open" x-cloak')
+        self.assertNotContains(response, "pagination-footer")
+
+    def test_pauta_paginada_por_fornecedor(self):
+        dados = payload()
+        dados["itens"] = [
+            _item(100 + n, 500 + n, f"FORNECEDOR {n:02d}", 1, "normal", HOJE, "10.00") for n in range(45)
+        ]
+        response, _ = self._get({"data": HOJE, "tipo": "normal"}, dados)
+        self.assertContains(response, "1-20 de 45 fornecedores exibidos")
+        self.assertContains(response, "FORNECEDOR 19")
+        self.assertNotContains(response, "FORNECEDOR 20")
+        self.assertContains(response, 'href="?data=2026-12-23&amp;tipo=normal&amp;page=2"')
+        self.assertContains(response, "<span>Títulos</span><strong>45</strong>", html=False)
+        self.assertContains(response, "Página 1 de 3")
+        response, _ = self._get({"data": HOJE, "tipo": "normal", "page": "3"}, dados)
+        self.assertContains(response, "41-45 de 45 fornecedores exibidos")
+        self.assertContains(response, "FORNECEDOR 44")
+        self.assertContains(response, 'name="voltar" value="?data=2026-12-23&amp;tipo=normal&amp;page=3"')
+        response, _ = self._get({"data": HOJE, "page": "99"}, dados)
+        self.assertContains(response, "41-45 de 45 fornecedores exibidos")
+        response, _ = self._get({"data": HOJE, "page": "abc"}, dados)
+        self.assertContains(response, "1-20 de 45 fornecedores exibidos")
 
     def test_parametros_invalidos_usam_hoje(self):
         _, api_get = self._get({"data": "23/12/2026", "tipo": "x"})
