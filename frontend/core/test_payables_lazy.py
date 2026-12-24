@@ -102,8 +102,9 @@ class PayablesSummaryCardFilterTests(TestCase):
         self.assertContains(response, 'href="?vencidos_dia_anterior=true&amp;componente=acordos"')
         self.assertContains(response, 'href="?componente=vencidos_sem_acordo" role="switch"')
         # Clicks are handled in place by payables-lazy.js (no full reload):
-        # toggle, 7 cards and the "remove filter" note.
-        self.assertContains(response, "data-payables-filter", count=9)
+        # toggle, 8 cards (inclui Acordos vencidos e a vencer), o botão de
+        # acordos e a nota "remover filtro".
+        self.assertContains(response, "data-payables-filter", count=11)
         self.assertContains(response, 'name="componente" value="vencidos_sem_acordo"')
         self.assertIn("componente=vencidos_sem_acordo", response.context["export_url"])
 
@@ -149,6 +150,7 @@ class PayablesPurchaseOrderProvisionTests(TestCase):
             self.assertEqual(api_get.call_args.kwargs["params"]["excluir_provisoes_oc"], "true")
         self.client.get(self.url, {"export": "xlsx"})
         self.assertEqual(api_get.call_args.kwargs["params"]["excluir_provisoes_oc"], "true")
+        # Gestão e Acompanhamento também deixam de fora as provisões da OC.
         for modo in ("gestao", "acompanhamento"):
             self.client.get(f"/financeiro/contas-a-pagar/{modo}/", {"fragmento": "resumo"})
-            self.assertNotIn("excluir_provisoes_oc", api_get.call_args.kwargs["params"])
+            self.assertEqual(api_get.call_args.kwargs["params"]["excluir_provisoes_oc"], "true")

@@ -179,3 +179,22 @@
 .payables-recurrence-search .form-control { flex: 1; }
 /* MV sem resposta: a Operação mostra a última leitura boa, com o horário. */
 .payables-stale-notice { margin: 0 0 12px; padding: 10px 16px; border: 1px solid #f0c36d; border-radius: 8px; background: #fff8e6; color: #7a4b00; }
+
+.payables-kpis.provision-cards:not(.payables-kpis--operational) { grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+
+.rc-head,.rc-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:1rem 0}
+.rc-head strong {font-size:1.15rem;color:#173949}
+.payables-kpis.payables-kpis--operational.rc-debt {grid-template-columns:repeat(4,minmax(0,1fr))}
+.payables-kpis.rc-debt .is-balance {background:#eaf7f4;border-color:#86cebf}
+.payables-kpis.payables-kpis--operational.rc-support {grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+.rc-extra summary {cursor:pointer;color:#176879;font-weight:650;padding:12px 0}
+@media(max-width:1200px){.payables-kpis.payables-kpis--operational.rc-debt {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.payables-kpis.payables-kpis--operational.rc-debt {grid-template-columns:1fr}}
+
+.payables-page--operation .rc-debt .payables-kpi-heading {min-height:2.6rem;align-items:center}
+.payables-page--operation .rc-debt article > strong {font-size:clamp(1.05rem,1.45vw,1.5rem);font-variant-numeric:tabular-nums}
+.payables-page--operation .rc-actions {justify-content:flex-start;gap:12px 18px}
+.payables-page--operation .rc-actions .btn-primary {margin-left:auto}
+.payables-page--operation .rc-extra {border-top:1px solid #dce7eb;margin-bottom:16px}
+.payables-page--operation .rc-support {margin:8px 0 16px}
+@media(max-width:980px){.rc-actions .btn,.rc-head .btn {max-width:100%;white-space:normal}.payables-page--operation .rc-actions .btn-primary{margin-left:0}}

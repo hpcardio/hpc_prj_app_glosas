@@ -46,6 +46,8 @@ ESSENCIALIDADES = (
     ("sem", "Sem classificação"),
 )
 SITUACOES = (
+    ("aberto", "Em aberto"),
+    ("todas", "Todas"),
     ("sem_decisao", "Sem decisão"),
     ("decidido", "Decidido pagar"),
     ("pago", "Pago no dia"),
@@ -87,7 +89,7 @@ def _filtros(request):
     essencialidade = request.GET.get("essencialidade", "")
     if essencialidade in dict(ESSENCIALIDADES):
         filtros["essencialidade"] = essencialidade
-    situacao = request.GET.get("situacao", "")
+    situacao = request.GET.get("situacao") or "aberto"
     if situacao in dict(SITUACOES):
         filtros["situacao"] = situacao
     vencimento = request.GET.get("vencimento", "")
@@ -122,6 +124,8 @@ def _passa(item, filtros, dia):
         if essencialidade != "sem" and str(nivel) != essencialidade:
             return False
     situacao = filtros.get("situacao")
+    if situacao in ("aberto", "sem_decisao") and _dec(item.get("saldo")) <= 0:
+        return False
     if situacao == "sem_decisao" and decisao:
         return False
     if situacao == "decidido" and not decidido_no_dia:
@@ -215,6 +219,7 @@ def agrupar(itens, dia):
                 "nivel_criticidade": item.get("nivel_criticidade"),
                 "criticidade_label": item.get("criticidade_label"),
                 "tipos": [],
+                "original": Decimal("0"),
                 "saldo": Decimal("0"),
                 "decidido": Decimal("0"),
                 "pago_no_dia": Decimal("0"),
@@ -225,6 +230,7 @@ def agrupar(itens, dia):
         )
         if item.get("tipo") not in grupo["tipos"]:
             grupo["tipos"].append(item.get("tipo"))
+        grupo["original"] += _dec(item.get("valor"))
         grupo["saldo"] += _dec(item.get("saldo"))
         grupo["pago_no_dia"] += _dec(item.get("pago_no_dia"))
         if item["decidido_no_dia"]:
