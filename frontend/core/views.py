@@ -9551,12 +9551,37 @@ def _contas_pagar(request, modo):
     # Contas Vencidas lists paid titles beside the open ones, and suppliers
     # whose titles are all paid (list, picker, detail and export); totals and
     # summary stay on open titles.
-    # Operação also hides purchase-order provisions (MV "Previsão de
-    # Materiais"); document provisions stay.
+    from . import provisoes
     params_operacao = (
         {"incluir_pagos": "true", "excluir_provisoes_oc": "true"}
-        if modo == "operacao" else {}
+        if modo == "operacao" else {"excluir_provisoes_oc": "true"}
     )
+
+    if modo == "operacao" and request.GET.get("visao") == "provisoes":
+        try:
+            data = api_get(CONTAS_PAGAR_PATH, params={
+                **provisoes.escopo(filtros), "painel_previsoes": "lista", "exportar": "true",
+            }, timeout=45)
+            return provisoes.painel(request, data, filtros)
+        except ApiError as exc:
+            messages.error(request, format_api_error(exc, "Provisões"))
+            return redirect(reverse(route_name))
+
+    faixa_acordo = filtros.get("componente") if filtros.get("componente") in (
+        "acordos_vencidos", "acordos_a_vencer"
+    ) else None
+    if modo == "operacao" and (request.GET.get("export") in ("vencidos","divida")
+                               or (faixa_acordo and request.GET.get("export") == "xlsx")):
+        try:
+            data = api_get(CONTAS_PAGAR_PATH, params={
+                **filtros, "exportar": "true", "excluir_provisoes_oc": "true",
+            }, timeout=90)
+            if int(data.get("total_pages") or 1) != 1 or data.get("dados_mv_em"):
+                raise ApiError("Sem leitura atual completa. Tente novamente.")
+            return provisoes.vencidos(data, incluir_acordos=request.GET.get("export") == "divida", faixa=faixa_acordo)
+        except ApiError as exc:
+            messages.error(request, format_api_error(exc, "Vencidos"))
+            return redirect(f"{reverse(route_name)}?{urlencode(filtros)}")
 
     if modo in {"operacao", "gestao"} and request.GET.get("export") == "xlsx":
         try:
@@ -9634,6 +9659,7 @@ def _contas_pagar(request, modo):
             CONTAS_PAGAR_PATH,
             params={**filtros, "page": page, "page_size": 20, "incluir_titulos": "false",
                     **({"incluir_opcoes": "true"} if modo in {"operacao", "gestao"} else {}),
+
                     **params_operacao},
             timeout=45,
         )
@@ -9709,6 +9735,11 @@ def _contas_pagar(request, modo):
             "faixas_atraso": AGES,
             "evolucao": trend_history(payload.get("historico", [])),
             "export_url": f"?{urlencode({**filtros, 'export': 'xlsx'})}",
+            "provisoes": payload.get("provisoes"),
+            "link_provisoes": "?" + urlencode({**provisoes.escopo(filtros), "visao":"provisoes"}),
+            "faixa_acordo": faixa_acordo,
+            "export_divida": "?" + urlencode({**filtros, "export":"divida"}),
+            "export_vencidos": "?" + urlencode({**filtros, "export":"vencidos"}),
             "cards_filtro": summary_card_links(filtros) if modo == "operacao" else {},
             "fornecedores": payload.get("fornecedores", []),
             "resumo": payload.get("resumo", {}),

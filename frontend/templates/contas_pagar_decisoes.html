@@ -4,7 +4,7 @@
 {% block page_title %}Decisões de pagamento{% endblock %}
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261223-10">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261224-28">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -51,7 +51,7 @@
   </section>
 
   <section class="dp-resumo" aria-label="Resumo do dia">
-    <article class="dp-card"><small>Devido no dia</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Títulos que vencem em {{ dia|date:"d/m" }}</span></article>
+    <article class="dp-card"><small>Devido no dia</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Saldo aberto com vencimento em {{ dia|date:"d/m" }}</span></article>
     {% if dia == hoje %}<article class="dp-card dp-card--alerta"><small>Em atraso na pauta</small><strong>R$ {{ resumo.em_atraso|br_currency }}</strong><span>Saldo vencido antes deste dia</span></article>{% endif %}
     <article class="dp-card dp-card--decidido"><small>Decidido pagar</small><strong>R$ {{ resumo.decidido|br_currency }}</strong><span>{{ resumo.decisoes }} título(s) marcado(s)</span></article>
     <article class="dp-card dp-card--realizado"><small>Realizado (MV)</small><strong>R$ {{ resumo.realizado|br_currency }}</strong><span>Baixas no MV neste dia</span></article>
@@ -87,7 +87,6 @@
       <div class="filter-group">
         <label for="dp-situacao">Situação</label>
         <select id="dp-situacao" name="situacao" class="form-select">
-          <option value="">Todas</option>
           {% for valor, rotulo in situacoes %}<option value="{{ valor }}" {% if filtros.situacao == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
         </select>
       </div>
@@ -130,7 +129,7 @@
       <div class="results-heading">
         <div>
           <span class="panel-title">Pauta de {{ dia|date:"d/m/Y" }}</span>
-          <span class="results-subtitle">{% if pagination.total %}{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} fornecedores exibidos · {% endif %}{% if dia == hoje %}vence hoje, decidido ou pago hoje e todo o saldo em atraso{% else %}somente o que vence, foi decidido ou foi pago neste dia{% endif %}</span>
+          <span class="results-subtitle">{% if pagination.total %}{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} fornecedores exibidos · {% endif %}{% if filtros.situacao == "aberto" %}Somente saldos em aberto{% if dia == hoje %}, inclusive atrasados{% endif %}. Para consultar quitados, escolha “Todas” em Situação.{% else %}Vencimentos, decisões e pagamentos do dia{% if dia == hoje %} e atrasados em aberto{% endif %}{% endif %}</span>
         </div>
         {% if grupos %}
         <div class="collapse-actions">
@@ -189,12 +188,13 @@
               <span class="follow-up-glosa-card-field"><small>TIPO</small><strong>{% for tipo in grupo.tipos %}<span class="dp-tipo dp-tipo--{{ tipo }}">{% if tipo == 'acordo' %}Acordo{% else %}Recorrente{% endif %}</span> {% endfor %}</strong></span>
               <span class="follow-up-glosa-card-field"><small>TÍTULOS</small><strong>{{ grupo.titulos|length }}{% if grupo.atrasados %} <span class="dp-atraso">({{ grupo.atrasados }} em atraso)</span>{% endif %}</strong></span>
               <span class="follow-up-glosa-card-field"><small>1º VENCIMENTO</small><strong>{{ grupo.vencimento|api_date|default:"-" }}</strong></span>
+              <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>VALOR ORIGINAL</small><strong>R$ {{ grupo.original|br_currency }}</strong></span>
               <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>SALDO</small><strong>R$ {{ grupo.saldo|br_currency }}</strong></span>
               <span class="follow-up-glosa-card-field follow-up-glosa-card-value dp-decidido"><small>DECIDIDO</small><strong>R$ {{ grupo.decidido|br_currency }}</strong></span>
               <span class="follow-up-glosa-card-field follow-up-glosa-card-value dp-realizado"><small>PAGO NO DIA</small><strong>R$ {{ grupo.pago_no_dia|br_currency }}</strong></span>
             </div>
             <span class="follow-up-glosa-pdf-slot dp-todos-slot">
-              {% if pode_decidir %}<label class="dp-todos" title="Selecionar todos os títulos deste fornecedor"><input type="checkbox" class="form-check-input" aria-label="Selecionar os títulos de {{ grupo.nome }}" @change="$el.closest('.dp-fornecedor').querySelectorAll('input[name=parcelas]').forEach((c) => { c.checked = $el.checked })"><span>Todos</span></label>{% endif %}
+              {% if pode_decidir and grupo.saldo %}<label class="dp-todos" title="Selecionar todos os títulos deste fornecedor"><input type="checkbox" class="form-check-input" aria-label="Selecionar os títulos de {{ grupo.nome }}" @change="$el.closest('.dp-fornecedor').querySelectorAll('input[name=parcelas]').forEach((c) => { c.checked = $el.checked })"><span>Todos</span></label>{% endif %}
             </span>
           </div>
           <div id="dp-fornecedor-{{ forloop.counter }}" class="follow-up-glosa-card-body" x-show="open" x-cloak>
@@ -206,7 +206,7 @@
             <table class="table dp-titulos">
               <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:10%"><col style="width:22%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col></colgroup>
               <thead>
-                <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th>Decisão</th></tr>
+                <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor original</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th>Decisão</th></tr>
               </thead>
               {% for t in grupo.titulos %}
               <tbody class="dp-titulo" x-data="dpHistorico('{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}')">
@@ -333,7 +333,7 @@
   </script>
 
   <p class="dp-legenda">
-    <b>Devido</b>: valor dos títulos que vencem no dia. <b>Decidido</b>: títulos marcados pela direção para pagar no dia.
+    <b>Devido</b>: saldo atual em aberto dos títulos com vencimento no dia. Os filtros afetam somente a lista. <b>Decidido</b>: títulos marcados pela direção para pagar no dia.
     <b>Realizado</b>: baixas registradas no MV no dia. Uma decisão conta como paga quando o MV baixa o valor decidido a partir do dia da decisão.
     Criticidade: nível de criticidade do fornecedor na Operação. Tipo: acordo ou recorrente (todo título que não é acordo).
     Classificação: campo Classificação do título no MV (M_CONPAG_RES).

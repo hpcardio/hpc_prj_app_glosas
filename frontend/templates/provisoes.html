@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load core_extras static %}
+{% block breadcrumb_label %}Financeiro · Contas a Pagar{% endblock %}
+{% block page_title %}Provisões e previsões{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/payables-priority.css' %}?v=11-divida">
+<section class="payables-page">
+  <div class="panel-header"><a class="btn btn-outline-secondary" href="{{ voltar }}">← Contas vencidas</a>
+    <a class="btn btn-primary" href="{{ link }}&amp;export=xlsx">Exportar provisões</a></div>
+  <div class="alert alert-info">Fora do saldo a pagar e dos acordos. Os itens “A validar” somam R$ {{ p.revisao|br_currency }} e já estão incluídos no total abaixo. Confira o documento definitivo antes de decidir se há dívida. Aplicam-se os filtros de empresa, fornecedor, classificação e período da consulta.</div>
+  <div class="payables-kpis provision-cards">
+    <article class="is-filterable"><a class="payables-kpi-link" href="{{ base }}" aria-label="Todas"></a><small>Todas</small><strong>R$ {{ p.total|br_currency }}</strong><span>{{ p.quantidade }} parcelas</span></article>
+    <article class="is-filterable is-alert"><a class="payables-kpi-link" href="{{ base }}&amp;prazo=anterior" aria-label="Data passada"></a><small>Data passada</small><strong>R$ {{ p.anterior|br_currency }}</strong><span>Revisar com compras</span></article>
+    <article class="is-filterable is-upcoming"><a class="payables-kpi-link" href="{{ base }}&amp;prazo=futuro" aria-label="Hoje e futuras"></a><small>Hoje e futuras</small><strong>R$ {{ p.futuro|br_currency }}</strong><span>Planejamento</span></article>
+    {% if p.sem_data != "0.00" %}<article class="is-filterable"><a class="payables-kpi-link" href="{{ base }}&amp;prazo=sem_data" aria-label="Sem data"></a><small>Sem data</small><strong>R$ {{ p.sem_data|br_currency }}</strong></article>{% endif %}
+  </div>
+  <section class="panel payables-list-panel">
+  <div class="panel-header"><strong>{{ prazo }} · {{ pagina.paginator.count }} parcelas · R$ {{ total|br_currency }}</strong><span>Posição de {{ corte }}</span></div>
+  <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Fornecedor</th><th>Empresa</th><th>Título / Parc.</th><th>Documento</th><th>OC</th><th>Vencimento</th><th>Grupo</th><th class="text-end">Saldo previsto</th></tr></thead>
+  <tbody>{% for r in pagina %}<tr><td>{{ r.fornecedor|default:"Sem fornecedor" }}<br><small class="text-muted">{{ r.descricao|default:"" }}</small></td><td>{{ r.empresa }}</td><td>{{ r.titulo }} / {{ r.numero }}</td><td>{{ r.documento|default:"—" }}</td><td>{{ r.oc|default:"—" }}</td><td>{% if r.vencimento %}{{ r.vencimento|slice:"8:10" }}/{{ r.vencimento|slice:"5:7" }}/{{ r.vencimento|slice:":4" }}{% else %}—{% endif %}</td><td>{{ r.grupo }}</td><td class="text-end text-nowrap">R$ {{ r.saldo|br_currency }}</td></tr>{% empty %}<tr><td colspan="8">Nenhuma previsão neste filtro.</td></tr>{% endfor %}</tbody></table></div>
+  <nav class="payables-pagination">{% if pagina.has_previous %}<a class="btn btn-outline-secondary" href="{{ link }}&amp;page={{ pagina.previous_page_number }}">Anterior</a>{% endif %} Página {{ pagina.number }} de {{ pagina.paginator.num_pages }} {% if pagina.has_next %}<a class="btn btn-outline-secondary" href="{{ link }}&amp;page={{ pagina.next_page_number }}">Próxima</a>{% endif %}</nav>
+  </section>
+</section>
+{% endblock %}

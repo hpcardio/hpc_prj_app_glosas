@@ -180,7 +180,8 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, "CLINICA BETA")
         self.assertNotContains(response, "ENERGIA GAMA")
         self.assertContains(response, "<span>Títulos</span><strong>2</strong>", html=False)
-        self.assertContains(response, "todo o saldo em atraso")
+        # Situação padrão: só saldos em aberto, inclusive atrasados.
+        self.assertContains(response, "Somente saldos em aberto, inclusive atrasados")
         response, _ = self._get({"data": HOJE, "vencimento": "do_dia"})
         self.assertNotContains(response, "LAVANDERIA ALFA")
         self.assertContains(response, "ENERGIA GAMA")
@@ -190,7 +191,7 @@ class DecisoesPagamentoTests(TestCase):
         dados["itens"] = dados["itens"][3:]
         response, _ = self._get({"data": "2026-12-24"}, dados)
         self.assertNotContains(response, "Em atraso na pauta")
-        self.assertContains(response, "somente o que vence, foi decidido ou foi pago neste dia")
+        self.assertContains(response, "Somente saldos em aberto. Para consultar quitados")
 
     def test_aviso_quando_centro_de_custo_indisponivel(self):
         dados = payload()
@@ -224,13 +225,13 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, "1-20 de 45 fornecedores exibidos")
         self.assertContains(response, "FORNECEDOR 19")
         self.assertNotContains(response, "FORNECEDOR 20")
-        self.assertContains(response, 'href="?data=2026-12-23&amp;tipo=recorrente&amp;page=2"')
+        self.assertContains(response, 'href="?data=2026-12-23&amp;tipo=recorrente&amp;situacao=aberto&amp;page=2"')
         self.assertContains(response, "<span>Títulos</span><strong>45</strong>", html=False)
         self.assertContains(response, "Página 1 de 3")
         response, _ = self._get({"data": HOJE, "tipo": "recorrente", "page": "3"}, dados)
         self.assertContains(response, "41-45 de 45 fornecedores exibidos")
         self.assertContains(response, "FORNECEDOR 44")
-        self.assertContains(response, 'name="voltar" value="?data=2026-12-23&amp;tipo=recorrente&amp;page=3"')
+        self.assertContains(response, 'name="voltar" value="?data=2026-12-23&amp;tipo=recorrente&amp;situacao=aberto&amp;page=3"')
         response, _ = self._get({"data": HOJE, "page": "99"}, dados)
         self.assertContains(response, "41-45 de 45 fornecedores exibidos")
         response, _ = self._get({"data": HOJE, "page": "abc"}, dados)

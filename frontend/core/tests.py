@@ -10359,15 +10359,22 @@ class ReceitaCertaLayoutTests(TestCase):
             'saldo_negociar': Decimal('90.00'),
         }
         for filtros in ({}, {'data_inicio': '2026-10-01', 'data_fim': '2026-10-27'}):
-            cards = []
             for modo in ('operacao', 'gestao'):
                 with self.subTest(modo=modo, filtros=filtros):
                     html = render_to_string('contas_pagar.html', {
                         'modo': modo, 'filtros': filtros, 'resumo': resumo,
                         'v2': {'vencidos_sem_acordo': '100.00', 'acordos': '55.00'},
                     })
-                    kpis = html.split('<div class="payables-kpis', 1)[1].split('\n  </div>', 1)[0]
-                    cards.append('<div class="payables-kpis' + kpis + '</div>')
+                    # Operação: vencidos e acordos em destaque e os demais
+                    # indicadores em "Outros indicadores"; Gestão: um bloco só.
+                    if modo == 'operacao':
+                        kpis = html.split('<section aria-label="Dívida registrada">', 1)[1].split('</section>', 1)[0]
+                        self.assertIn('ACORDOS VENCIDOS', kpis)
+                        self.assertIn('ACORDOS A VENCER', kpis)
+                        self.assertIn('Outros indicadores e decisões de pagamento', kpis)
+                    else:
+                        kpis = html.split('<div class="payables-kpis', 1)[1].split('\n  </div>', 1)[0]
+                        self.assertNotIn('Dívida registrada', html)
                     self.assertNotIn('999,99', kpis)
                     for label in ('VENCIDOS SEM ACORDOS', 'ACORDOS — VENCIDOS E A VENCER',
                                   'NOVA DIVIDA VENCIDA - 7 DIAS',
@@ -10380,7 +10387,6 @@ class ReceitaCertaLayoutTests(TestCase):
                         self.assertIn('123,45', kpis)
                     else:
                         self.assertNotIn('TOTAL A PAGAR', kpis)
-            self.assertHTMLEqual(cards[0], cards[1])
         html = render_to_string('contas_pagar.html', {
             'modo': 'acompanhamento', 'filtros': {}, 'resumo': resumo,
         })

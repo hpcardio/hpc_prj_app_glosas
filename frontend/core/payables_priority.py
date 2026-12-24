@@ -65,6 +65,8 @@ def extra_filters(query):
 # Operação summary cards that filter the supplier list (API "componente").
 SUMMARY_CARDS = (
     ("vencidos_sem_acordo", "Vencidos sem acordos"),
+    ("acordos_vencidos", "Acordos vencidos"),
+    ("acordos_a_vencer", "Acordos a vencer"),
     ("acordos", "Acordos — vencidos e a vencer"),
     ("demais_a_vencer", "A vencer sem acordo"),
     # Cards anteriores: links salvos continuam filtrando.
@@ -96,6 +98,10 @@ def summary_card_links(filters):
             for name, current in filters.items()
             if current and current != "todos" and name != key
         }
+        if key == "componente" and value in ("acordos_vencidos","acordos_a_vencer"):
+            query.pop("vencidos_dia_anterior", None)
+        if key == "vencidos_dia_anterior" and filters.get("componente") in ("acordos_vencidos","acordos_a_vencer"):
+            query.pop("componente", None)
         if filters.get(key) != value:
             query[key] = value
         # "./" is the page itself, without a dangling "?".
