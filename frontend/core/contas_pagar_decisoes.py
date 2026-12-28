@@ -199,6 +199,44 @@ def _situacao(item, dia):
     return "Quitado", "is-closed"
 
 
+# Filtros que escolhem quais títulos contam nos cards do dia. Situação e
+# Vencimento só escolhem o que aparece na lista: com eles, os cards
+# perderiam o realizado (quitados) ou o decidido de outros vencimentos.
+FILTROS_DOS_CARDS = ("tipo", "essencialidade", "classificacao", "centro_custo", "conta", "q")
+CENTAVO = Decimal("0.01")
+
+
+def resumo_filtrado(itens, dia):
+    """Cards do dia (devido, decidido, realizado) só com os títulos dados."""
+    devido = decidido = decidido_pago = realizado = sem_decisao = Decimal("0")
+    decisoes = 0
+    for item in itens:
+        saldo = _dec(item.get("saldo"))
+        if item.get("data_vencimento") == dia and saldo > 0:
+            devido += saldo
+        pago = _dec(item.get("pago_no_dia"))
+        realizado += pago
+        decisao = item.get("decisao")
+        if decisao and decisao.get("data_pagamento") == dia:
+            decidido += _dec(decisao.get("valor"))
+            decidido_pago += _dec(decisao.get("pago"))
+            decisoes += 1
+        else:
+            sem_decisao += pago
+    valores = {
+        "devido": devido,
+        "decidido": decidido,
+        "decidido_pago": decidido_pago,
+        "realizado": realizado,
+        "pago_sem_decisao": sem_decisao,
+        "decidido_pendente": max(decidido - decidido_pago, Decimal("0")),
+    }
+    return {
+        **{chave: str(valor.quantize(CENTAVO)) for chave, valor in valores.items()},
+        "decisoes": decisoes,
+    }
+
+
 def agrupar(itens, dia):
     """Títulos da pauta agrupados por fornecedor, na ordem da API."""
     grupos = {}
@@ -302,11 +340,7 @@ def _rotulos_dos_filtros(filtros, centros_custo, contas_contabeis):
     return linhas
 
 
-def planilha(grupos, dia, filtros, centros_custo, contas_contabeis):
-    """Excel da pauta com os filtros aplicados (todas as páginas)."""
-    wb = Workbook()
-    titulos_ws = wb.active
-    titulos_ws.title = "Títulos"
+def _aba_de_titulos(titulos_ws, grupos):
     cabecalho = Font(bold=True, color="FFFFFF")
     fundo = PatternFill("solid", fgColor="1F4E78")
     titulos_ws.append([nome for nome, _, _ in COLUNAS_XLSX])
@@ -364,8 +398,24 @@ def planilha(grupos, dia, filtros, centros_custo, contas_contabeis):
     titulos_ws.freeze_panes = "B2"
     if quantidade:
         titulos_ws.auto_filter.ref = titulos_ws.dimensions
+    return quantidade, saldo, decidido, pago
 
-    resumo = wb.create_sheet("Filtros")
+
+def planilha(grupos, dia, filtros, centros_custo, contas_contabeis, vencidos=()):
+    """Excel da pauta com os filtros aplicados (todas as páginas).
+
+    Os vencidos a decidir (só na pauta de hoje) vão numa aba própria.
+    """
+    wb = Workbook()
+    titulos_ws = wb.active
+    titulos_ws.title = "Títulos"
+    quantidade, saldo, decidido, pago = _aba_de_titulos(titulos_ws, grupos)
+    extras = []
+    if vencidos:
+        vencidos_qtd, vencidos_saldo, _, _ = _aba_de_titulos(wb.create_sheet("Vencidos a decidir"), vencidos)
+        extras = [[], ["Vencidos a decidir", vencidos_qtd], ["Saldo vencido a decidir", float(vencidos_saldo)]]
+
+    resumo = wb.create_sheet("Filtros", 1)
     linhas = [
         ["Pauta de", dia.strftime("%d/%m/%Y")],
         *_rotulos_dos_filtros(filtros, centros_custo, contas_contabeis),
@@ -375,6 +425,7 @@ def planilha(grupos, dia, filtros, centros_custo, contas_contabeis):
         ["Saldo em aberto", float(saldo)],
         ["Decidido no dia", float(decidido)],
         ["Pago no dia", float(pago)],
+        *extras,
         [],
         ["Gerado em", datetime.now(FUSO).strftime("%d/%m/%Y %H:%M")],
     ]
@@ -382,23 +433,23 @@ def planilha(grupos, dia, filtros, centros_custo, contas_contabeis):
         resumo.append(linha)
     for linha in resumo.iter_rows(min_col=2, max_col=2):
         for celula in linha:
-            if resumo.cell(row=celula.row, column=1).value in {"Saldo em aberto", "Decidido no dia", "Pago no dia"}:
+            if resumo.cell(row=celula.row, column=1).value in {"Saldo em aberto", "Decidido no dia", "Pago no dia", "Saldo vencido a decidir"}:
                 celula.number_format = MOEDA
     for celula in resumo["A"]:
         celula.font = Font(bold=True)
-    resumo.column_dimensions["A"].width = 22
+    resumo.column_dimensions["A"].width = 24
     resumo.column_dimensions["B"].width = 48
     saida = BytesIO()
     wb.save(saida)
     return saida.getvalue()
 
 
-def _pagina(request):
-    texto = request.GET.get("page") or ""
+def _pagina(request, parametro="page"):
+    texto = request.GET.get(parametro) or ""
     return int(texto) if texto.isdigit() and int(texto) > 0 else 1
 
 
-def paginar(grupos, pagina, query):
+def paginar(grupos, pagina, query, parametro="page"):
     """Fornecedores da página, no formato de paginação da Follow-up."""
     total = len(grupos)
     total_paginas = max(ceil(total / POR_PAGINA), 1)
@@ -407,7 +458,7 @@ def paginar(grupos, pagina, query):
     da_pagina = grupos[inicio:inicio + POR_PAGINA]
 
     def url(numero):
-        return "?" + urlencode({**query, "page": numero})
+        return "?" + urlencode({**query, parametro: numero})
 
     return da_pagina, {
         "page": pagina,
@@ -563,13 +614,27 @@ def contas_pagar_decisoes(request):
     hoje = _data((dados or {}).get("hoje"), hoje_local)
     dia_texto = dia.isoformat()
     todos = [{**i, "tipo": _tipo(i)} for i in (dados or {}).get("itens", [])]
-    centros_custo, contas_contabeis = opcoes_de_filtro(todos)
+    # Vencidos em aberto sem decisão: só na pauta de hoje, fora dos cards.
+    vencidos_todos = [{**i, "tipo": _tipo(i)} for i in (dados or {}).get("vencidos_a_decidir", [])]
+    centros_custo, contas_contabeis = opcoes_de_filtro([*todos, *vencidos_todos])
     itens = [i for i in todos if _passa(i, filtros, dia_texto)]
     grupos = agrupar(itens, dia_texto)
+    vencidos = [i for i in vencidos_todos if _passa(i, filtros, dia_texto)]
+    grupos_vencidos = agrupar(vencidos, dia_texto)
+    cards_filtrados = any(filtros.get(campo) for campo in FILTROS_DOS_CARDS)
+    resumo = (dados or {}).get("resumo", {})
+    if cards_filtrados:
+        resumo = {
+            **resumo,
+            **resumo_filtrado(
+                [i for i in todos if _passa(i, {c: filtros.get(c) for c in FILTROS_DOS_CARDS}, dia_texto)],
+                dia_texto,
+            ),
+        }
     query = {"data": dia_texto, **filtros}
     if dados and request.GET.get("exportar") == "xlsx":
         resposta = HttpResponse(
-            planilha(grupos, dia, filtros, centros_custo, contas_contabeis),
+            planilha(grupos, dia, filtros, centros_custo, contas_contabeis, grupos_vencidos),
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
         agora = datetime.now(FUSO).strftime("%Y%m%d_%H%M")
@@ -577,6 +642,9 @@ def contas_pagar_decisoes(request):
         resposta["Cache-Control"] = "private, no-store"
         return resposta
     grupos_da_pagina, pagination = paginar(grupos, _pagina(request), query)
+    vencidos_da_pagina, vencidos_pagination = paginar(
+        grupos_vencidos, _pagina(request, "vpage"), {**query, "page": pagination["page"]}, "vpage"
+    )
     contexto = {
         "dados": dados,
         "dia": dia,
@@ -587,7 +655,8 @@ def contas_pagar_decisoes(request):
         "data_decisao": max(dia, hoje).isoformat(),
         "calendario": calendario(dados or {}, dia, hoje),
         "atalhos": atalhos(dia, hoje),
-        "resumo": (dados or {}).get("resumo", {}),
+        "resumo": resumo,
+        "cards_filtrados": cards_filtrados,
         "totais_periodo": (dados or {}).get("totais_periodo", {}),
         "grupos": grupos_da_pagina,
         "pagination": pagination,
@@ -596,6 +665,11 @@ def contas_pagar_decisoes(request):
         "decidido_filtrado": sum((g["decidido"] for g in grupos), Decimal("0")),
         "pago_filtrado": sum((g["pago_no_dia"] for g in grupos), Decimal("0")),
         "total_filtrado": sum((_dec(i.get("saldo")) for i in itens), Decimal("0")),
+        "vencidos": vencidos_da_pagina,
+        "vencidos_pagination": vencidos_pagination,
+        "vencidos_abertos": bool(request.GET.get("vpage")),
+        "vencidos_titulos": len(vencidos),
+        "vencidos_saldo": sum((_dec(i.get("saldo")) for i in vencidos), Decimal("0")),
         "filtros": filtros,
         "tipos": TIPOS,
         "essencialidades": ESSENCIALIDADES,
