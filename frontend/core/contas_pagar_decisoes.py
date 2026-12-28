@@ -54,7 +54,6 @@ SITUACOES = (
 )
 VENCIMENTOS = (
     ("do_dia", "Vence no dia"),
-    ("em_atraso", "Em atraso"),
 )
 SITUACAO_DECISAO = {
     "aguardando": ("Pagar · aguardando", "is-waiting"),
@@ -134,8 +133,6 @@ def _passa(item, filtros, dia):
         return False
     vencimento = item.get("data_vencimento") or ""
     if filtros.get("vencimento") == "do_dia" and vencimento != dia:
-        return False
-    if filtros.get("vencimento") == "em_atraso" and not (vencimento and vencimento < dia):
         return False
     centro = filtros.get("centro_custo")
     if centro and centro not in {str(c.get("codigo")) for c in item.get("centros_custo") or []}:
