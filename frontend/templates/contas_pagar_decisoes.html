@@ -134,6 +134,7 @@
         <div class="collapse-actions">
           <button type="button" class="collapse-action" onclick="window.dispatchEvent(new CustomEvent('expand-dp-pauta'))">Expandir</button>
           <button type="button" class="collapse-action" onclick="window.dispatchEvent(new CustomEvent('collapse-dp-pauta'))">Colapsar todos</button>
+          <a class="collapse-action dp-exportar" href="{{ exportar_url }}" title="Todos os títulos da pauta com os filtros aplicados (todas as páginas)">Exportar Excel</a>
         </div>
         {% endif %}
       </div>
