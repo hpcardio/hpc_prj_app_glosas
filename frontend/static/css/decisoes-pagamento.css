@@ -189,3 +189,6 @@
 .dp-vencidos .dp-pauta-lista { min-height: 0; max-height: 60vh; }
 .dp-cards-filtrados { margin: 0 0 -4px; color: #0f5a6e; font-size: .76rem; font-weight: 600; }
 .dp-resumo--filtrado .dp-card { border-style: dashed; }
+.dp-hist-msg--ok { color: #166534; font-weight: 600; }
+.dp-hist-form-login { color: #5e7682; font-weight: 600; text-transform: none; }
+.dp-hist-form-aviso { width: 100%; margin: 0; }

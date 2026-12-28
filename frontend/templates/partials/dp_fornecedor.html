@@ -29,7 +29,7 @@
         <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor original</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th>Decisão</th></tr>
       </thead>
       {% for t in grupo.titulos %}
-      <tbody class="dp-titulo" x-data="dpHistorico('{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}')">
+      <tbody class="dp-titulo" x-data="dpHistorico('{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}', '{{ t.data_vencimento|default:'' }}')">
         <tr class="{% if t.atrasado %}is-overdue{% endif %}">
           {% if pode_decidir %}<td class="dp-col-check">{% if t.selecionavel %}<input type="checkbox" class="form-check-input" name="parcelas" value="{{ t.codigo_parcela }}" aria-label="Pagar o título {{ t.codigo_contas_pagar }}/{{ t.numero_parcela }}">{% endif %}</td>{% endif %}
           <td class="dp-titulo-cel"><strong class="dp-titulo-num">{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}<span>/{{ t.numero_parcela }}</span>{% endif %}</strong>{% if t.empresa %}<small class="dp-titulo-emp" title="{{ t.empresa }}">{{ t.empresa }}</small>{% endif %}</td>
@@ -78,10 +78,15 @@
                   </tbody>
                 </table>
               </template>
-              <template x-if="dados && dados.pode_alterar_vencimento">
+              <p class="dp-hist-msg dp-hist-msg--ok" x-show="sucesso" x-text="sucesso" role="status"></p>
+              <template x-if="dados && dados.pode_alterar_vencimento && !(dados.login_mv && dados.login_mv.pode_gravar)">
+                <p class="dp-aviso">Para alterar o vencimento no MV, entre com o seu login MV (botão “Entrar com login MV” no topo da página).</p>
+              </template>
+              <template x-if="dados && dados.pode_alterar_vencimento && dados.login_mv && dados.login_mv.pode_gravar">
                 <div class="dp-hist-form">
-                  <strong>Alterar vencimento no MV</strong>
-                  <label>Novo vencimento<input type="date" class="form-control form-control-sm" x-model="novo" min="{{ hoje|date:'Y-m-d' }}"></label>
+                  <strong>Alterar vencimento no MV <small class="dp-hist-form-login" x-text="'· grava como ' + dados.login_mv.login"></small></strong>
+                  {% if t.classificacao|upper == 'ACORDO' %}<p class="dp-aviso dp-hist-form-aviso">Classificação ACORDO no MV: depois da alteração, o título passa a contar como Acordo.</p>{% endif %}
+                  <label>Novo vencimento<input type="date" class="form-control form-control-sm" x-model="novo" min="{{ vencimento_minimo|date:'Y-m-d' }}" max="{{ vencimento_maximo|date:'Y-m-d' }}"></label>
                   <label>Motivo<select class="form-select form-select-sm" x-model="motivo"><option value="">Selecione</option><template x-for="m in dados.motivos" :key="m.codigo"><option :value="m.codigo" x-text="m.nome"></option></template></select></label>
                   <label class="dp-hist-form-just">Justificativa<textarea class="form-control form-control-sm" rows="2" maxlength="2000" x-model="justificativa" placeholder="Por que o vencimento muda (mínimo de 10 caracteres)"></textarea></label>
                   <button type="button" class="btn btn-primary btn-sm" :disabled="enviando || !novo || !motivo || justificativa.trim().length < 10" @click="alterar()" x-text="enviando ? 'Gravando...' : 'Alterar vencimento'">Alterar vencimento</button>
