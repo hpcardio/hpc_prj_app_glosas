@@ -47,7 +47,7 @@ def payload(pode_decidir=True):
     return {
         "data": HOJE, "hoje": HOJE, "inicio": "2026-12-21", "fim": "2026-12-27", "pode_decidir": pode_decidir,
         "resumo": {
-            "devido": "50.00", "em_atraso": "130.00", "decidido": "100.00", "decidido_pago": "0.00",
+            "devido": "50.00", "decidido": "100.00", "decidido_pago": "0.00",
             "decidido_pendente": "100.00", "realizado": "30.00", "pago_sem_decisao": "30.00", "decisoes": 1,
         },
         "calendario": [
@@ -106,7 +106,8 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, "⚠ R$ 70,00 não pago")
         self.assertContains(response, "R$ 230,00")
         # Resumo do dia.
-        self.assertContains(response, "Em atraso na pauta")
+        # Cada dia só com os vencimentos do dia: sem card de atraso.
+        self.assertNotContains(response, "Em atraso na pauta")
         self.assertContains(response, "Pago sem decisão")
         # Pauta: fornecedor, essencialidade, tipo e situação da decisão.
         conteudo = response.content.decode()
@@ -175,13 +176,11 @@ class DecisoesPagamentoTests(TestCase):
         api_get.assert_called_once_with(API, {"data": HOJE}, timeout=90)
 
     def test_filtro_de_vencimento_e_pauta_de_outro_dia(self):
+        # "Em atraso" saiu: o valor antigo é ignorado (sem filtro).
         response, _ = self._get({"data": HOJE, "vencimento": "em_atraso"})
-        self.assertContains(response, "LAVANDERIA ALFA")
-        self.assertContains(response, "CLINICA BETA")
-        self.assertNotContains(response, "ENERGIA GAMA")
-        self.assertContains(response, "<span>Títulos</span><strong>2</strong>", html=False)
-        # Situação padrão: só saldos em aberto, inclusive atrasados.
-        self.assertContains(response, "Somente saldos em aberto, inclusive atrasados")
+        self.assertNotContains(response, '<option value="em_atraso"')
+        self.assertContains(response, "ENERGIA GAMA")
+        self.assertContains(response, "Somente saldos em aberto. Para consultar quitados")
         response, _ = self._get({"data": HOJE, "vencimento": "do_dia"})
         self.assertNotContains(response, "LAVANDERIA ALFA")
         self.assertContains(response, "ENERGIA GAMA")
