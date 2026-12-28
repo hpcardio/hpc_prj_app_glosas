@@ -9539,6 +9539,10 @@ def _contas_pagar(request, modo):
         recorrencia = (request.GET.get("recorrencia") or "").strip()
         if recorrencia in dict(RECORRENCIA_ATALHOS):
             filtros["recorrencia"] = recorrencia
+        # Tipo do título com a regra das Decisões de pagamento.
+        tipo = (request.GET.get("tipo") or "").strip()
+        if tipo in dict(TIPOS_TITULO):
+            filtros["tipo"] = tipo
     if modo in {"operacao", "gestao"}:
         for key in ("fornecedores_ids", "quadrante", "ordenar"):
             value = (request.GET.get(key) or "").strip()
@@ -9753,6 +9757,7 @@ def _contas_pagar(request, modo):
             "recorrencia_info": payload.get("recorrencia") or {},
             "dados_mv_em": horario_dados_mv(payload.get("dados_mv_em")),
             "atalhos_recorrencia": recorrencia_links(filtros) if modo == "operacao" else [],
+            "tipos_titulo": TIPOS_TITULO,
             "busca_recorrencia_campos": [
                 (k, v) for k, v in filtros.items() if v and v != "todos" and k not in {"q", "page"}
             ] if filtros.get("recorrencia") else [],
@@ -9766,6 +9771,12 @@ def _contas_pagar(request, modo):
 
 # Atalhos da Operação (classificação versionada do financeiro). "Todas" é a
 # visão inicial e não envia o parâmetro.
+# Filtro Tipo da Operação: mesma regra das Decisões de pagamento.
+TIPOS_TITULO = (
+    ("acordo", "Acordo"),
+    ("recorrente", "Recorrente"),
+)
+
 RECORRENCIA_ATALHOS = (
     ("recorrentes", "Recorrentes"),
     ("cenario_47", "Comparar · 47 integrais"),
