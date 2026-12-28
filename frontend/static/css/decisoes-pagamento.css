@@ -176,3 +176,16 @@
 .dp-hist-form > strong { width: 100%; color: #123f52; font-size: .78rem; }
 .dp-hist-form label { display: grid; gap: 2px; color: #4b6472; font-size: .7rem; font-weight: 700; text-transform: uppercase; }
 .dp-hist-form-just { flex: 1 1 320px; }
+
+/* Vencidos a decidir (só hoje): bloco recolhido, fora dos cards do dia. */
+.dp-vencidos { border: 1px solid #f3c9a8; border-left: 4px solid #c2410c; border-radius: 8px; background: #fffaf5; }
+.dp-vencidos-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; width: 100%; padding: 10px 14px; border: 0; background: transparent; color: #7c2d12; text-align: left; cursor: pointer; }
+.dp-vencidos-cab:focus-visible { outline: 2px solid #c2410c; outline-offset: -2px; }
+.dp-vencidos-titulo { font-size: .82rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+.dp-vencidos-qtd { color: #9a3412; font-size: .8rem; }
+.dp-vencidos-total { margin-left: auto; font-size: .95rem; }
+.dp-vencidos-corpo { display: grid; gap: 8px; padding: 0 12px 12px; }
+.dp-vencidos-dica { margin: 0; color: #9a3412; font-size: .78rem; }
+.dp-vencidos .dp-pauta-lista { min-height: 0; max-height: 60vh; }
+.dp-cards-filtrados { margin: 0 0 -4px; color: #0f5a6e; font-size: .76rem; font-weight: 600; }
+.dp-resumo--filtrado .dp-card { border-style: dashed; }
