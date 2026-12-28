@@ -12,14 +12,18 @@ decidir é a API que diz (``pode_decidir``) e confere de novo ao gravar.
 import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from io import BytesIO
 from math import ceil
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 
 from .services import ApiError, api_get, api_post
 
@@ -240,6 +244,155 @@ def agrupar(itens, dia):
     return list(grupos.values())
 
 
+MOEDA = '"R$" #,##0.00'
+DATA_XLSX = "DD/MM/YYYY"
+DATA_HORA_XLSX = "DD/MM/YYYY HH:MM"
+COLUNAS_XLSX = (
+    ("Fornecedor", 40, None),
+    ("Código fornecedor", 12, None),
+    ("Essencialidade", 16, None),
+    ("Título", 14, None),
+    ("Empresa", 24, None),
+    ("Documento", 16, None),
+    ("Descrição", 40, None),
+    ("Conta contábil", 34, None),
+    ("Classificação", 24, None),
+    ("Centro de custo", 34, None),
+    ("Tipo", 12, None),
+    ("Vencimento", 12, DATA_XLSX),
+    ("Vencimento original", 12, DATA_XLSX),
+    ("Em atraso", 10, None),
+    ("Valor original", 16, MOEDA),
+    ("Saldo", 16, MOEDA),
+    ("Pago no dia", 16, MOEDA),
+    ("Situação", 22, None),
+    ("Valor decidido", 16, MOEDA),
+    ("Decidido por", 24, None),
+    ("Decidido em", 17, DATA_HORA_XLSX),
+    ("Observação da decisão", 40, None),
+)
+
+
+def _data_xlsx(texto):
+    if not texto:
+        return None
+    try:
+        if len(texto) <= 10:
+            return datetime.strptime(texto, "%Y-%m-%d")
+        return datetime.fromisoformat(texto).replace(tzinfo=None)
+    except ValueError:
+        return None
+
+
+def _rotulos_dos_filtros(filtros, centros_custo, contas_contabeis):
+    nomes = {
+        "tipo": ("Tipo", dict(TIPOS)),
+        "essencialidade": ("Essencialidade", dict(ESSENCIALIDADES)),
+        "situacao": ("Situação", dict(SITUACOES)),
+        "vencimento": ("Vencimento", dict(VENCIMENTOS)),
+        "classificacao": ("Classificação", {SEM_CLASSIFICACAO: "Sem classificação"}),
+        "centro_custo": ("Centro de custo", dict(centros_custo)),
+        "conta": ("Conta contábil", dict(contas_contabeis)),
+        "q": ("Busca", {}),
+    }
+    linhas = []
+    for campo, (rotulo, opcoes) in nomes.items():
+        valor = filtros.get(campo)
+        linhas.append([rotulo, opcoes.get(valor, valor) if valor else "Todos"])
+    return linhas
+
+
+def planilha(grupos, dia, filtros, centros_custo, contas_contabeis):
+    """Excel da pauta com os filtros aplicados (todas as páginas)."""
+    wb = Workbook()
+    titulos_ws = wb.active
+    titulos_ws.title = "Títulos"
+    cabecalho = Font(bold=True, color="FFFFFF")
+    fundo = PatternFill("solid", fgColor="1F4E78")
+    titulos_ws.append([nome for nome, _, _ in COLUNAS_XLSX])
+    for celula in titulos_ws[1]:
+        celula.font, celula.fill = cabecalho, fundo
+        celula.alignment = Alignment(wrap_text=True, vertical="center")
+    saldo = decidido = pago = Decimal("0")
+    quantidade = 0
+    for grupo in grupos:
+        for t in grupo["titulos"]:
+            decisao = t.get("decisao") or {}
+            decidido_no_dia = t.get("decidido_no_dia")
+            titulo = str(t.get("codigo_contas_pagar") or "-")
+            if t.get("numero_parcela"):
+                titulo += f"/{t['numero_parcela']}"
+            conta = t.get("codigo_conta_contabil")
+            titulos_ws.append([
+                grupo["nome"],
+                grupo["codigo"],
+                t.get("criticidade_label") or "",
+                titulo,
+                t.get("empresa") or "",
+                t.get("numero_documento") or "",
+                t.get("descricao_conta") or "",
+                f"{conta} · {t.get('conta_contabil') or ''}".strip(" ·") if conta is not None else "",
+                _classificacao(t),
+                "; ".join(
+                    f"{c.get('codigo')} · {c.get('nome') or ''}".strip(" ·")
+                    for c in t.get("centros_custo") or []
+                ),
+                "Acordo" if t.get("tipo") == "acordo" else "Recorrente",
+                _data_xlsx(t.get("data_vencimento")),
+                _data_xlsx(t.get("data_vencimento_original")),
+                "Sim" if t.get("atrasado") else "Não",
+                float(_dec(t.get("valor"))),
+                float(_dec(t.get("saldo"))),
+                float(_dec(t.get("pago_no_dia"))),
+                t.get("situacao_rotulo") or "",
+                float(_dec(decisao.get("valor"))) if decisao else None,
+                decisao.get("decidido_por_nome") or "",
+                _data_xlsx(decisao.get("decidido_em")),
+                decisao.get("observacao") or "",
+            ])
+            quantidade += 1
+            saldo += _dec(t.get("saldo"))
+            pago += _dec(t.get("pago_no_dia"))
+            if decidido_no_dia:
+                decidido += _dec(decisao.get("valor"))
+    for indice, (_, largura, formato) in enumerate(COLUNAS_XLSX, start=1):
+        letra = get_column_letter(indice)
+        titulos_ws.column_dimensions[letra].width = largura
+        if formato:
+            for celula in titulos_ws[letra][1:]:
+                celula.number_format = formato
+    titulos_ws.freeze_panes = "B2"
+    if quantidade:
+        titulos_ws.auto_filter.ref = titulos_ws.dimensions
+
+    resumo = wb.create_sheet("Filtros")
+    linhas = [
+        ["Pauta de", dia.strftime("%d/%m/%Y")],
+        *_rotulos_dos_filtros(filtros, centros_custo, contas_contabeis),
+        [],
+        ["Fornecedores", len(grupos)],
+        ["Títulos", quantidade],
+        ["Saldo em aberto", float(saldo)],
+        ["Decidido no dia", float(decidido)],
+        ["Pago no dia", float(pago)],
+        [],
+        ["Gerado em", datetime.now(FUSO).strftime("%d/%m/%Y %H:%M")],
+    ]
+    for linha in linhas:
+        resumo.append(linha)
+    for linha in resumo.iter_rows(min_col=2, max_col=2):
+        for celula in linha:
+            if resumo.cell(row=celula.row, column=1).value in {"Saldo em aberto", "Decidido no dia", "Pago no dia"}:
+                celula.number_format = MOEDA
+    for celula in resumo["A"]:
+        celula.font = Font(bold=True)
+    resumo.column_dimensions["A"].width = 22
+    resumo.column_dimensions["B"].width = 48
+    saida = BytesIO()
+    wb.save(saida)
+    return saida.getvalue()
+
+
 def _pagina(request):
     texto = request.GET.get("page") or ""
     return int(texto) if texto.isdigit() and int(texto) > 0 else 1
@@ -414,6 +567,15 @@ def contas_pagar_decisoes(request):
     itens = [i for i in todos if _passa(i, filtros, dia_texto)]
     grupos = agrupar(itens, dia_texto)
     query = {"data": dia_texto, **filtros}
+    if dados and request.GET.get("exportar") == "xlsx":
+        resposta = HttpResponse(
+            planilha(grupos, dia, filtros, centros_custo, contas_contabeis),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        agora = datetime.now(FUSO).strftime("%Y%m%d_%H%M")
+        resposta["Content-Disposition"] = f'attachment; filename="decisoes_pagamento_{dia_texto}_{agora}.xlsx"'
+        resposta["Cache-Control"] = "private, no-store"
+        return resposta
     grupos_da_pagina, pagination = paginar(grupos, _pagina(request), query)
     contexto = {
         "dados": dados,
@@ -444,5 +606,6 @@ def contas_pagar_decisoes(request):
         "contas_contabeis": contas_contabeis,
         "centros_custo_indisponiveis": bool((dados or {}).get("centros_custo_indisponiveis")),
         "voltar": "?" + urlencode({**query, "page": pagination["page"]}),
+        "exportar_url": "?" + urlencode({**query, "exportar": "xlsx"}),
     }
     return render(request, "contas_pagar_decisoes.html", contexto)
