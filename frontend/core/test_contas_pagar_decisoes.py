@@ -36,10 +36,12 @@ def _decisao(id_, data, valor, situacao):
     }
 
 
-def _no_dia(devido="0.00", decidido="0.00", realizado="0.00", pago_decidido="0.00"):
-    """Quanto o título soma em cada faixa do dia (como a API envia)."""
-    valor = sum(float(v) for v in (devido, decidido, realizado))
-    return {"valor": f"{valor:.2f}", "devido": devido, "decidido": decidido, "realizado": realizado,
+def _no_dia(valor="0.00", devido="0.00", decidido="0.00", realizado="0.00", pago_decidido="0.00"):
+    """Quanto o título soma em cada faixa do dia (como a API envia).
+
+    Valor: só o título que vence no dia (pelo vencimento).
+    """
+    return {"valor": valor, "devido": devido, "decidido": decidido, "realizado": realizado,
             "pago_decidido": pago_decidido}
 
 
@@ -77,11 +79,11 @@ def payload(pode_decidir=True):
                   centros_custo=[{"codigo": 3, "nome": "CENTRO CIRURGICO"}, {"codigo": 7, "nome": "UTI ADULTO"}]),
             _item(5, 20, "CLINICA BETA", None, "acordo", "2026-12-21", "30.00", pago_no_dia="30.00",
                   no_dia=_no_dia(realizado="30.00")),
-            _item(2, 20, "CLINICA BETA", None, "acordo", HOJE, "50.00", no_dia=_no_dia(devido="50.00"),
+            _item(2, 20, "CLINICA BETA", None, "acordo", HOJE, "50.00", no_dia=_no_dia(valor="50.00", devido="50.00"),
                   codigo_conta_contabil=4200, conta_contabil="SERVICOS MEDICOS",
                   centros_custo=[{"codigo": 7, "nome": "UTI ADULTO"}]),
             _item(3, 30, "ENERGIA GAMA", 1, "recorrente", HOJE, "80.00",
-                  _decisao(8, "2026-12-24", "80.00", "aguardando"), no_dia=_no_dia()),
+                  _decisao(8, "2026-12-24", "80.00", "aguardando"), no_dia=_no_dia(valor="80.00")),
         ],
     }
 
@@ -120,7 +122,7 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, '<small>Valor do dia</small><b>R$ 180,00</b>', html=False)
         self.assertContains(response, '<small>Valor na semana</small><strong>R$ 470,00</strong>', html=False)
         self.assertNotContains(response, "Decidido ainda não pago")
-        # Resumo do dia: valor = devido + decidido + realizado.
+        # Resumo do dia como a API envia; valor = títulos que vencem no dia.
         self.assertContains(response, '<small>Valor do dia</small><strong>R$ 180,00</strong>', html=False)
         self.assertContains(response, '<small>Devido</small><strong>R$ 50,00</strong>', html=False)
         self.assertContains(response, '<small>Decidido</small><strong>R$ 100,00</strong>', html=False)
