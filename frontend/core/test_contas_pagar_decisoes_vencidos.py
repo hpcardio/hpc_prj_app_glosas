@@ -126,15 +126,15 @@ class CardsComFiltrosTests(TestCase):
             _item(2, 10, "A", 5, "normal", HOJE, "0.00", pago_no_dia="25.00", no_dia=_no_dia(valor="25.00", realizado="25.00")),
             # Vence hoje sem decisão.
             _item(4, 10, "A", 5, "normal", HOJE, "15.00", no_dia=_no_dia(valor="15.00", devido="15.00")),
-            # Vence hoje, mas foi decidido para 30/12: aqui só soma no valor.
+            # Vence hoje, mas foi decidido para 30/12: soma lá.
             _item(3, 20, "B", None, "normal", HOJE, "70.00", _decisao(8, "2026-12-30", "70.00", "aguardando"),
-                  no_dia=_no_dia(valor="70.00")),
+                  no_dia=_no_dia()),
             # Venceu em 17/12 e foi pago hoje: só no realizado.
             _item(5, 30, "C", None, "normal", "2026-12-17", "0.00", pago_no_dia="10.00",
                   no_dia=_no_dia(realizado="10.00")),
         ]
         self.assertEqual(resumo_filtrado(itens, HOJE), {
-            "valor": "210.00", "devido": "15.00", "decidido": "60.00", "decidido_pago": "40.00",
+            "valor": "140.00", "devido": "15.00", "decidido": "60.00", "decidido_pago": "40.00",
             "realizado": "75.00", "pago_sem_decisao": "35.00", "decidido_pendente": "60.00", "decisoes": 1,
         })
 
@@ -151,8 +151,9 @@ class CardsFiltramAPautaTests(TestCase):
 
     def test_cada_card_mostra_so_os_titulos_da_faixa(self):
         casos = {
-            # Só os que vencem no dia (o 3 foi decidido para outro dia).
-            "valor": [2, 3],
+            # Devido + decidido + pago dos títulos do dia: o 5 venceu antes
+            # (só realizado) e o 3 foi decidido para outro dia.
+            "valor": [1, 2],
             "devido": [2],
             "decidido": [1],
             "realizado": [5],
@@ -168,7 +169,7 @@ class CardsFiltramAPautaTests(TestCase):
                 # Os valores dos cards continuam os do dia.
                 self.assertContains(response, "<small>Devido</small><strong>R$ 50,00</strong>", html=False)
                 self.assertContains(response, "Filtrada pelo card")
-                self.assertContains(response, "<span>Títulos que vencem no dia</span>", html=False)
+                self.assertContains(response, "<span>Devido + decidido + pago dos títulos do dia</span>", html=False)
 
     def test_card_ativo_desliga_o_filtro_e_mantem_os_outros(self):
         response = self._get({"faixa": "devido", "tipo": "acordo"})
