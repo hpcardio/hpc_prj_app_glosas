@@ -113,7 +113,8 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, '>Ontem</a>')
         self.assertContains(response, 'href="?data=2026-12-22"')
         self.assertContains(response, "Próxima semana ›")
-        self.assertContains(response, "⚠ R$ 70,00 não pago")
+        # Dia passado: o que ficou sem baixa = devido 40 + decidido 70.
+        self.assertContains(response, "⚠ R$ 110,00 não pago")
         self.assertContains(response, "R$ 230,00")
         # Valor do dia em cada dia da semana e o total da semana.
         self.assertContains(response, '<small>Valor do dia</small><b>R$ 180,00</b>', html=False)

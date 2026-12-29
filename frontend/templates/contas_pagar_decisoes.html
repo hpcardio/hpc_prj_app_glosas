@@ -5,7 +5,7 @@
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block topbar_acoes %}{% if mostrar_login_mv %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261229-34">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261229-35">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -40,7 +40,7 @@
         <span class="dp-dia-linha{% if cel.devido|br_currency == '0,00' %} is-zero{% endif %}"><small>Devido</small><b>R$ {{ cel.devido|br_currency }}</b></span>
         <span class="dp-dia-linha dp-decidido{% if cel.decidido|br_currency == '0,00' %} is-zero{% endif %}"><small>Decidido</small><b>R$ {{ cel.decidido|br_currency }}</b></span>
         <span class="dp-dia-linha dp-realizado{% if cel.realizado|br_currency == '0,00' %} is-zero{% endif %}"><small>Realizado</small><b>R$ {{ cel.realizado|br_currency }}</b></span>
-        {% if cel.nao_pago %}<span class="dp-dia-alerta" title="Decidido e não pago">⚠ R$ {{ cel.decidido_pendente|br_currency }} não pago</span>{% endif %}
+        {% if cel.nao_pago %}<span class="dp-dia-alerta" title="Devido + decidido sem baixa no MV">⚠ R$ {{ cel.pendente|br_currency }} não pago</span>{% endif %}
       </a>
       {% endfor %}
     </div>
@@ -54,17 +54,18 @@
 
   {% if cards_filtrados %}<p class="dp-cards-filtrados" role="note">Cards do dia com os filtros aplicados (Tipo, Essencialidade, Classificação, Centro de custo, Conta e Busca). O calendário da semana continua com o total.</p>{% endif %}
   <section class="dp-resumo{% if cards_filtrados %} dp-resumo--filtrado{% endif %}" aria-label="Resumo do dia">
-    <article class="dp-card dp-card--valor"><small>Valor do dia</small><strong>R$ {{ resumo.valor|br_currency }}</strong><span>Devido + decidido + realizado</span></article>
-    <article class="dp-card"><small>Devido</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Ainda sem decisão nem baixa</span></article>
-    <article class="dp-card dp-card--decidido{% if passado and resumo.decidido != '0.00' %} dp-card--erro{% endif %}"><small>{% if passado %}Decidido e não pago{% else %}Decidido{% endif %}</small><strong>R$ {{ resumo.decidido|br_currency }}</strong><span>{{ resumo.decisoes }} título(s) marcado(s) · falta baixar</span></article>
-    <article class="dp-card dp-card--realizado"><small>Realizado (MV)</small><strong>R$ {{ resumo.realizado|br_currency }}</strong><span>Pagamentos baixados</span></article>
-    <article class="dp-card"><small>Pago sem decisão</small><strong>R$ {{ resumo.pago_sem_decisao|br_currency }}</strong><span>Parte do realizado sem decisão</span></article>
+    <a class="dp-card dp-card--valor{% if filtros.faixa == 'valor' %} is-active{% endif %}" href="{{ cards_links.valor }}" @click="loading = true"{% if filtros.faixa == 'valor' %} aria-current="true"{% endif %} title="Mostrar na pauta os títulos que somam no valor do dia"><small>Valor do dia</small><strong>R$ {{ resumo.valor|br_currency }}</strong><span>Devido + decidido + realizado</span></a>
+    <a class="dp-card{% if filtros.faixa == 'devido' %} is-active{% endif %}" href="{{ cards_links.devido }}" @click="loading = true"{% if filtros.faixa == 'devido' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos com devido"><small>Devido</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Ainda sem decisão nem baixa</span></a>
+    <a class="dp-card dp-card--decidido{% if passado and resumo.decidido != '0.00' %} dp-card--erro{% endif %}{% if filtros.faixa == 'decidido' %} is-active{% endif %}" href="{{ cards_links.decidido }}" @click="loading = true"{% if filtros.faixa == 'decidido' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos decididos sem baixa"><small>{% if passado %}Decidido e não pago{% else %}Decidido{% endif %}</small><strong>R$ {{ resumo.decidido|br_currency }}</strong><span>{{ resumo.decisoes }} título(s) marcado(s) · falta baixar</span></a>
+    <a class="dp-card dp-card--realizado{% if filtros.faixa == 'realizado' %} is-active{% endif %}" href="{{ cards_links.realizado }}" @click="loading = true"{% if filtros.faixa == 'realizado' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos com pagamento baixado"><small>Realizado (MV)</small><strong>R$ {{ resumo.realizado|br_currency }}</strong><span>Pagamentos baixados</span></a>
+    <a class="dp-card{% if filtros.faixa == 'sem_decisao' %} is-active{% endif %}" href="{{ cards_links.sem_decisao }}" @click="loading = true"{% if filtros.faixa == 'sem_decisao' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos pagos sem decisão"><small>Pago sem decisão</small><strong>R$ {{ resumo.pago_sem_decisao|br_currency }}</strong><span>Parte do realizado sem decisão</span></a>
   </section>
 
   <section class="panel filter-panel dp-filtros">
     <form method="get" class="remessa-filters" @submit="loading = true">
       <div class="filter-row">
       <input type="hidden" name="data" value="{{ dia|date:'Y-m-d' }}">
+      {% if filtros.faixa %}<input type="hidden" name="faixa" value="{{ filtros.faixa }}">{% endif %}
       <div class="filter-group">
         <label for="dp-tipo">Tipo</label>
         <select id="dp-tipo" name="tipo" class="form-select">
@@ -131,7 +132,7 @@
       <div class="results-heading">
         <div>
           <span class="panel-title">Pauta de {{ dia|date:"d/m/Y" }}</span>
-          <span class="results-subtitle">{% if pagination.total %}{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} fornecedores exibidos · {% endif %}{% if filtros.situacao == "aberto" %}Somente saldos em aberto. Para consultar quitados, escolha “Todas” em Situação.{% else %}Vencimentos, decisões e pagamentos do dia{% endif %}</span>
+          <span class="results-subtitle">{% if pagination.total %}{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} fornecedores exibidos · {% endif %}{% if faixa_rotulo %}Filtrada pelo card “{{ faixa_rotulo }}” (Situação e Vencimento não se aplicam). <a href="{{ faixa_limpar_url }}">Mostrar todos</a>{% elif filtros.situacao == "aberto" %}Somente saldos em aberto. Para consultar quitados, escolha “Todas” em Situação.{% else %}Vencimentos, decisões e pagamentos do dia{% endif %}</span>
         </div>
         {% if grupos %}
         <div class="collapse-actions">
