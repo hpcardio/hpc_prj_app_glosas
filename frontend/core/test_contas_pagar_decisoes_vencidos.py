@@ -123,7 +123,7 @@ class CardsComFiltrosTests(TestCase):
                   {**_decisao(7, HOJE, "100.00", "parcial"), "pago": "40.00"}, pago_no_dia="40.00",
                   no_dia=_no_dia(valor="100.00", decidido="60.00", realizado="40.00", pago_decidido="40.00")),
             # Pago hoje sem decisão.
-            _item(2, 10, "A", 5, "normal", HOJE, "0.00", pago_no_dia="25.00", no_dia=_no_dia(valor="25.00", realizado="25.00")),
+            _item(2, 10, "A", 5, "normal", HOJE, "0.00", pago_no_dia="25.00", no_dia=_no_dia(valor="25.00", realizado="25.00", realizado_no_vencimento="25.00")),
             # Vence hoje sem decisão.
             _item(4, 10, "A", 5, "normal", HOJE, "15.00", no_dia=_no_dia(valor="15.00", devido="15.00")),
             # Vence hoje, mas foi decidido para 30/12: soma lá.
@@ -136,6 +136,7 @@ class CardsComFiltrosTests(TestCase):
         self.assertEqual(resumo_filtrado(itens, HOJE), {
             "valor": "140.00", "devido": "15.00", "decidido": "60.00", "decidido_pago": "40.00",
             "realizado": "75.00", "pago_sem_decisao": "35.00", "decidido_pendente": "60.00", "decisoes": 1,
+            "realizado_no_vencimento": "25.00", "realizado_outros_vencimentos": "50.00",
         })
 
 

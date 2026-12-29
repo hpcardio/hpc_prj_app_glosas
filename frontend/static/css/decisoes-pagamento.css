@@ -243,3 +243,6 @@ a.dp-card { color: inherit; text-decoration: none; cursor: pointer; transition: 
 a.dp-card:hover { box-shadow: 0 2px 8px rgba(16, 54, 74, .12); }
 a.dp-card:focus-visible { outline: 2px solid #1f6f8b; outline-offset: 2px; }
 a.dp-card.is-active { border-color: #1f6f8b; box-shadow: inset 0 0 0 1px #1f6f8b; background: #eef6f9; }
+/* Realizado dividido: vencimento do dia x outros vencimentos. */
+.dp-card .dp-card-estrato { display: flex; justify-content: space-between; gap: 8px; }
+.dp-card .dp-card-estrato b { color: #0f6b5d; font-variant-numeric: tabular-nums; }

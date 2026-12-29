@@ -36,14 +36,15 @@ def _decisao(id_, data, valor, situacao):
     }
 
 
-def _no_dia(valor="0.00", devido="0.00", decidido="0.00", realizado="0.00", pago_decidido="0.00"):
+def _no_dia(valor="0.00", devido="0.00", decidido="0.00", realizado="0.00", pago_decidido="0.00",
+            realizado_no_vencimento="0.00"):
     """Quanto o título soma em cada faixa do dia (como a API envia).
 
     Valor: devido + decidido + o pago do título do dia (vencimento ou
     decisão); a baixa de título de outro dia só soma no realizado.
     """
     return {"valor": valor, "devido": devido, "decidido": decidido, "realizado": realizado,
-            "pago_decidido": pago_decidido}
+            "pago_decidido": pago_decidido, "realizado_no_vencimento": realizado_no_vencimento}
 
 
 def _dia(data, devido="0.00", decidido="0.00", realizado="0.00", pendente="0.00"):
@@ -60,6 +61,7 @@ def payload(pode_decidir=True):
         "resumo": {
             "valor": "180.00", "devido": "50.00", "decidido": "100.00", "decidido_pago": "0.00",
             "decidido_pendente": "100.00", "realizado": "30.00", "pago_sem_decisao": "30.00", "decisoes": 1,
+            "realizado_no_vencimento": "10.00", "realizado_outros_vencimentos": "20.00",
         },
         "calendario": [
             _dia("2026-12-21"),
@@ -128,6 +130,10 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, '<small>Devido</small><strong>R$ 50,00</strong>', html=False)
         self.assertContains(response, '<small>Decidido</small><strong>R$ 100,00</strong>', html=False)
         self.assertContains(response, '<small>Realizado (MV)</small><strong>R$ 30,00</strong>', html=False)
+        # Realizado dividido: vencimento do dia x outros vencimentos.
+        self.assertContains(response, 'Vencimento do dia <b>R$ 10,00</b>', html=False)
+        self.assertContains(response, 'Outros vencimentos <b>R$ 20,00</b>', html=False)
+        self.assertNotContains(response, "<span>Pagamentos baixados</span>", html=False)
         # Cada dia só com os vencimentos do dia: sem card de atraso.
         self.assertNotContains(response, "Em atraso na pauta")
         self.assertContains(response, "Pago sem decisão")
