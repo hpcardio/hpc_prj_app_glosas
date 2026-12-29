@@ -147,7 +147,7 @@ def _passa(item, filtros, dia):
     busca = (filtros.get("q") or "").casefold()
     if busca and not any(
         busca in str(item.get(campo) or "").casefold()
-        for campo in ("nome_fornecedor", "numero_documento", "codigo_contas_pagar", "codigo_parcela")
+        for campo in ("nome_fornecedor", "numero_documento", "codigo_contas_pagar", "codigo_parcela", "processo")
     ):
         return False
     return True
@@ -296,6 +296,7 @@ COLUNAS_XLSX = (
     ("Descrição", 40, None),
     ("Conta contábil", 34, None),
     ("Classificação", 24, None),
+    ("Processo", 30, None),
     ("Centro de custo", 34, None),
     ("Tipo", 12, None),
     ("Vencimento", 12, DATA_XLSX),
@@ -368,6 +369,7 @@ def _aba_de_titulos(titulos_ws, grupos):
                 t.get("descricao_conta") or "",
                 f"{conta} · {t.get('conta_contabil') or ''}".strip(" ·") if conta is not None else "",
                 _classificacao(t),
+                f"{t.get('codigo_processo') or ''} · {t.get('processo') or ''}".strip(" ·"),
                 "; ".join(
                     f"{c.get('codigo')} · {c.get('nome') or ''}".strip(" ·")
                     for c in t.get("centros_custo") or []
