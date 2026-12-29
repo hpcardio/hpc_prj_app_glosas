@@ -5,7 +5,7 @@
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block topbar_acoes %}{% if mostrar_login_mv %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261229-37">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261229-38">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -36,11 +36,11 @@
       {% for cel in calendario %}
       <a class="dp-dia{% if cel.selecionado %} is-selected{% endif %}{% if cel.hoje %} is-today{% endif %}{% if cel.passado %} is-past{% endif %}{% if cel.nao_pago %} has-alert{% endif %}" href="{{ cel.url }}" @click="loading = true"{% if cel.selecionado %} aria-current="date"{% endif %}>
         <span class="dp-dia-cab"><strong>{{ cel.semana }}</strong> {{ cel.dia|date:"d/m" }}{% if cel.hoje %} <em>hoje</em>{% endif %}</span>
-        <span class="dp-dia-linha dp-dia-valor{% if cel.valor|br_currency == '0,00' %} is-zero{% endif %}"><small>Valor do dia</small><b>R$ {{ cel.valor|br_currency }}</b></span>
-        <span class="dp-dia-linha{% if cel.devido|br_currency == '0,00' %} is-zero{% endif %}"><small>Devido</small><b>R$ {{ cel.devido|br_currency }}</b></span>
-        <span class="dp-dia-linha dp-decidido{% if cel.decidido|br_currency == '0,00' %} is-zero{% endif %}"><small>Decidido</small><b>R$ {{ cel.decidido|br_currency }}</b></span>
-        <span class="dp-dia-linha dp-realizado{% if cel.realizado|br_currency == '0,00' %} is-zero{% endif %}"><small>Realizado</small><b>R$ {{ cel.realizado|br_currency }}</b></span>
-        {% if cel.nao_pago %}<span class="dp-dia-alerta" title="Devido + decidido sem baixa no MV">⚠ R$ {{ cel.pendente|br_currency }} não pago</span>{% endif %}
+        <span class="dp-dia-linha dp-dia-valor{% if cel.valor|br_currency == '0,00' %} is-zero{% endif %}"><small>Valor do dia</small><b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b></span>
+        <span class="dp-dia-linha{% if cel.devido|br_currency == '0,00' %} is-zero{% endif %}"><small>Devido</small><b><i class="dp-moeda">R$ </i>{{ cel.devido|br_currency }}</b></span>
+        <span class="dp-dia-linha dp-decidido{% if cel.decidido|br_currency == '0,00' %} is-zero{% endif %}"><small>Decidido</small><b><i class="dp-moeda">R$ </i>{{ cel.decidido|br_currency }}</b></span>
+        <span class="dp-dia-linha dp-realizado{% if cel.realizado|br_currency == '0,00' %} is-zero{% endif %}"><small>Realizado</small><b><i class="dp-moeda">R$ </i>{{ cel.realizado|br_currency }}</b></span>
+        {% if cel.nao_pago %}<span class="dp-dia-alerta" title="Devido + decidido sem baixa no MV">⚠ <i class="dp-moeda">R$ </i>{{ cel.pendente|br_currency }} não pago</span>{% endif %}
       </a>
       {% endfor %}
     </div>

@@ -119,10 +119,10 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, 'href="?data=2026-12-22"')
         self.assertContains(response, "Próxima semana ›")
         # Dia passado: o que ficou sem baixa = devido 40 + decidido 70.
-        self.assertContains(response, "⚠ R$ 110,00 não pago")
+        self.assertContains(response, '⚠ <i class="dp-moeda">R$ </i>110,00 não pago', html=False)
         self.assertContains(response, "R$ 230,00")
         # Valor do dia em cada dia da semana e o total da semana.
-        self.assertContains(response, '<small>Valor do dia</small><b>R$ 180,00</b>', html=False)
+        self.assertContains(response, '<small>Valor do dia</small><b><i class="dp-moeda">R$ </i>180,00</b>', html=False)
         self.assertContains(response, '<small>Valor na semana</small><strong>R$ 470,00</strong>', html=False)
         self.assertNotContains(response, "Decidido ainda não pago")
         # Resumo do dia como a API envia.
@@ -419,7 +419,10 @@ class CalendarioEstreitoTests(TestCase):
 
         css = (Path(settings.BASE_DIR) / "static" / "css" / "decisoes-pagamento.css").read_text()
         self.assertIn(".dp-semana { container-type: inline-size; }", css)
-        self.assertIn("@container (max-width: 1440px) {\n  .dp-dia-linha { display: grid;", css)
+        # Primeiro compacta (sem "R$") na mesma linha; só bem estreito empilha.
+        self.assertIn("@container (max-width: 1440px) {\n  .dp-moeda { display: none; }", css)
+        self.assertIn("@container (max-width: 1080px) {\n  .dp-dia-linha { display: grid;", css)
         self.assertIn(".dp-dia-linha { flex-wrap: wrap;", css)
         template = (Path(settings.BASE_DIR) / "templates" / "contas_pagar_decisoes.html").read_text()
-        self.assertIn("decisoes-pagamento.css' %}?v=20261229-37", template)
+        self.assertIn("decisoes-pagamento.css' %}?v=20261229-38", template)
+        self.assertIn('<b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b>', template)
