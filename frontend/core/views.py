@@ -9935,6 +9935,8 @@ CP_NFSE_PERFIS_GESTAO = {"ti", "administrador"}
 
 CP_NFSE_SITUACOES = (
     ("pendente", "A lançar"),
+    # Entrada lançada no MV pelo setor e ainda sem título: sai de "A lançar".
+    ("entrada_mv", "Lançadas no MV · sem título"),
     ("pronta", "Prontas para o financeiro"),
     ("lancada", "Já lançadas no MV"),
     ("cancelada", "Canceladas no ISS"),
@@ -10406,7 +10408,10 @@ def _cp_nfse_lista(request, sem_setor):
             "valor_total": sum((_cp_nfse_decimal(i.get("valor_liquido") if i.get("valor_liquido") is not None else i.get("valor_servicos")) for i in itens), Decimal("0")),
             "totais": {
                 "prontas": sum(1 for i in itens if i.get("pronta")),
-                "falta_boleto": sum(1 for i in itens if i.get("situacao") == "pendente" and not i.get("boletos")),
+                "falta_boleto": sum(
+                    1 for i in itens if i.get("situacao") == "pendente" and not i.get("boletos") and not i.get("entrada_mv")
+                ),
+                "entrada_mv": sum(1 for i in itens if i.get("entrada_mv")),
                 "devolvidas": sum(1 for i in itens if i.get("devolvida")),
                 "divergencia": sum(1 for i in itens if (i.get("boletos") or {}).get("com_divergencia") and i.get("situacao") == "pendente"),
                 "fora_do_prazo": sum(1 for i in itens if (i.get("boletos") or {}).get("fora_do_prazo")),
