@@ -235,9 +235,9 @@ CENTAVO = Decimal("0.01")
 def resumo_filtrado(itens, dia):
     """Cards do dia só com os títulos dados.
 
-    Cada título traz da API quanto soma no dia (``no_dia``): valor = valor
-    do título que vence no dia (só pelo vencimento); devido, decidido e
-    realizado conforme a decisão e as baixas do MV.
+    Cada título traz da API quanto soma no dia (``no_dia``): valor =
+    devido + decidido + o pago do título do dia (vencimento ou decisão);
+    realizado = baixas feitas no dia.
     """
     faixas = ("valor", "devido", "decidido", "realizado", "pago_decidido")
     totais = dict.fromkeys(faixas, Decimal("0"))
