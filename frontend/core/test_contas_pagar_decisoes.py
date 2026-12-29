@@ -406,3 +406,20 @@ class DecisoesPagamentoTests(TestCase):
             response = self.client.get(URL)
         api_get.assert_not_called()
         self.assertNotEqual(response.status_code, 200)
+
+
+class CalendarioEstreitoTests(TestCase):
+    """Com o menu lateral aberto o calendário fica estreito: os valores do
+    dia descem para baixo do rótulo em vez de vazar do card."""
+
+    def test_css_empilha_rotulo_e_valor_no_calendario_estreito(self):
+        from pathlib import Path
+
+        from django.conf import settings
+
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "decisoes-pagamento.css").read_text()
+        self.assertIn(".dp-semana { container-type: inline-size; }", css)
+        self.assertIn("@container (max-width: 1440px) {\n  .dp-dia-linha { display: grid;", css)
+        self.assertIn(".dp-dia-linha { flex-wrap: wrap;", css)
+        template = (Path(settings.BASE_DIR) / "templates" / "contas_pagar_decisoes.html").read_text()
+        self.assertIn("decisoes-pagamento.css' %}?v=20261229-37", template)
