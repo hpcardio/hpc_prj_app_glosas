@@ -232,3 +232,8 @@ col.dp-col-acao { width: 150px; }
 .dp-modal-resumo strong { color: #123f52; font-size: .88rem; }
 .dp-modal-campo { display: grid; gap: 4px; color: #4b6472; font-size: .74rem; font-weight: 700; text-transform: uppercase; }
 .dp-modal-rodape { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid #e3edf1; }
+
+/* Valor do dia no calendário e nos cards: total sem separação por faixa. */
+.dp-dia-valor { padding-bottom: 3px; margin-bottom: 1px; border-bottom: 1px solid #e3ecf0; }
+.dp-dia-valor small, .dp-dia-valor b { color: #10364a; font-weight: 700; }
+.dp-card--valor { border-left-color: #10364a; }

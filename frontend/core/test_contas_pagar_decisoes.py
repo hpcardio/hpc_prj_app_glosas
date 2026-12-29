@@ -36,10 +36,18 @@ def _decisao(id_, data, valor, situacao):
     }
 
 
+def _no_dia(devido="0.00", decidido="0.00", realizado="0.00", pago_decidido="0.00"):
+    """Quanto o título soma em cada faixa do dia (como a API envia)."""
+    valor = sum(float(v) for v in (devido, decidido, realizado))
+    return {"valor": f"{valor:.2f}", "devido": devido, "decidido": decidido, "realizado": realizado,
+            "pago_decidido": pago_decidido}
+
+
 def _dia(data, devido="0.00", decidido="0.00", realizado="0.00", pendente="0.00"):
+    valor = sum(float(v) for v in (devido, decidido, realizado))
     return {
-        "data": data, "devido": devido, "decidido": decidido, "decidido_pago": "0.00",
-        "decidido_pendente": pendente, "realizado": realizado, "titulos_devidos": 1, "decisoes": 0,
+        "data": data, "valor": f"{valor:.2f}", "devido": devido, "decidido": decidido, "decidido_pago": "0.00",
+        "decidido_pendente": pendente, "realizado": realizado, "titulos": 1, "decisoes": 0,
     }
 
 
@@ -47,7 +55,7 @@ def payload(pode_decidir=True):
     return {
         "data": HOJE, "hoje": HOJE, "inicio": "2026-12-21", "fim": "2026-12-27", "pode_decidir": pode_decidir,
         "resumo": {
-            "devido": "50.00", "decidido": "100.00", "decidido_pago": "0.00",
+            "valor": "180.00", "devido": "50.00", "decidido": "100.00", "decidido_pago": "0.00",
             "decidido_pendente": "100.00", "realizado": "30.00", "pago_sem_decisao": "30.00", "decisoes": 1,
         },
         "calendario": [
@@ -58,21 +66,22 @@ def payload(pode_decidir=True):
             _dia("2026-12-25"), _dia("2026-12-26"), _dia("2026-12-27"),
         ],
         "totais_periodo": {
-            "devido": "230.00", "decidido": "170.00", "decidido_pago": "0.00", "decidido_pendente": "170.00",
-            "realizado": "70.00", "titulos_devidos": 4, "decisoes": 2,
+            "valor": "470.00", "devido": "230.00", "decidido": "170.00", "decidido_pago": "0.00",
+            "decidido_pendente": "170.00", "realizado": "70.00", "titulos": 4, "decisoes": 2,
         },
         "itens": [
             _item(1, 10, "LAVANDERIA ALFA", 5, "normal", "2026-12-20", "100.00",
-                  _decisao(7, HOJE, "100.00", "aguardando"),
+                  _decisao(7, HOJE, "100.00", "aguardando"), no_dia=_no_dia(decidido="100.00"),
                   codigo_conta_contabil=4101, conta_contabil="SERVICOS DE LAVANDERIA",
                   codigo_processo=12, processo="Fornecedores",
                   centros_custo=[{"codigo": 3, "nome": "CENTRO CIRURGICO"}, {"codigo": 7, "nome": "UTI ADULTO"}]),
-            _item(5, 20, "CLINICA BETA", None, "acordo", "2026-12-21", "30.00", pago_no_dia="30.00"),
-            _item(2, 20, "CLINICA BETA", None, "acordo", HOJE, "50.00",
+            _item(5, 20, "CLINICA BETA", None, "acordo", "2026-12-21", "30.00", pago_no_dia="30.00",
+                  no_dia=_no_dia(realizado="30.00")),
+            _item(2, 20, "CLINICA BETA", None, "acordo", HOJE, "50.00", no_dia=_no_dia(devido="50.00"),
                   codigo_conta_contabil=4200, conta_contabil="SERVICOS MEDICOS",
                   centros_custo=[{"codigo": 7, "nome": "UTI ADULTO"}]),
             _item(3, 30, "ENERGIA GAMA", 1, "recorrente", HOJE, "80.00",
-                  _decisao(8, "2026-12-24", "80.00", "aguardando")),
+                  _decisao(8, "2026-12-24", "80.00", "aguardando"), no_dia=_no_dia()),
         ],
     }
 
@@ -106,7 +115,15 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, "Próxima semana ›")
         self.assertContains(response, "⚠ R$ 70,00 não pago")
         self.assertContains(response, "R$ 230,00")
-        # Resumo do dia.
+        # Valor do dia em cada dia da semana e o total da semana.
+        self.assertContains(response, '<small>Valor do dia</small><b>R$ 180,00</b>', html=False)
+        self.assertContains(response, '<small>Valor na semana</small><strong>R$ 470,00</strong>', html=False)
+        self.assertNotContains(response, "Decidido ainda não pago")
+        # Resumo do dia: valor = devido + decidido + realizado.
+        self.assertContains(response, '<small>Valor do dia</small><strong>R$ 180,00</strong>', html=False)
+        self.assertContains(response, '<small>Devido</small><strong>R$ 50,00</strong>', html=False)
+        self.assertContains(response, '<small>Decidido</small><strong>R$ 100,00</strong>', html=False)
+        self.assertContains(response, '<small>Realizado (MV)</small><strong>R$ 30,00</strong>', html=False)
         # Cada dia só com os vencimentos do dia: sem card de atraso.
         self.assertNotContains(response, "Em atraso na pauta")
         self.assertContains(response, "Pago sem decisão")

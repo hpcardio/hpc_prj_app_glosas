@@ -8,7 +8,7 @@ from django.test import TestCase
 from openpyxl import load_workbook
 
 from core.contas_pagar_decisoes import resumo_filtrado
-from core.test_contas_pagar_decisoes import API_GET, HOJE, URL, _decisao, _item, payload
+from core.test_contas_pagar_decisoes import API_GET, HOJE, URL, _decisao, _item, _no_dia, payload
 
 
 def com_vencidos(quantidade=1):
@@ -48,7 +48,7 @@ class VencidosADecidirTests(TestCase):
         self.assertContains(response, 'name="parcelas" value="90"')
         self.assertContains(response, 'aria-controls="dp-vencido-1"')
         # O vencido não entra no Devido do dia (vem da API) nem nos totais da lista.
-        self.assertContains(response, "<small>Devido no dia</small><strong>R$ 50,00</strong>", html=False)
+        self.assertContains(response, "<small>Devido</small><strong>R$ 50,00</strong>", html=False)
         self.assertContains(response, "<span>Títulos</span><strong>4</strong>", html=False)
 
     def test_sem_vencidos_nao_mostra_a_secao(self):
@@ -94,35 +94,42 @@ class CardsComFiltrosTests(TestCase):
     def test_sem_filtros_os_cards_sao_os_da_api(self):
         response = self._get({})
         self.assertNotContains(response, "dp-cards-filtrados")
-        self.assertContains(response, "<small>Decidido pagar</small><strong>R$ 100,00</strong>", html=False)
+        self.assertContains(response, "<small>Decidido</small><strong>R$ 100,00</strong>", html=False)
 
     def test_cards_seguem_os_filtros_de_conteudo(self):
         # Só acordo: devido 50 (o do dia), realizado 30 (pago sem decisão), nada decidido.
         response = self._get({"tipo": "acordo"})
         self.assertContains(response, "dp-cards-filtrados")
-        self.assertContains(response, "<small>Devido no dia</small><strong>R$ 50,00</strong>", html=False)
-        self.assertContains(response, "<small>Decidido pagar</small><strong>R$ 0,00</strong>", html=False)
+        self.assertContains(response, "<small>Devido</small><strong>R$ 50,00</strong>", html=False)
+        self.assertContains(response, "<small>Decidido</small><strong>R$ 0,00</strong>", html=False)
         self.assertContains(response, "<small>Realizado (MV)</small><strong>R$ 30,00</strong>", html=False)
         # Calendário da semana continua com o total.
         self.assertContains(response, "R$ 230,00")
         # Busca pela lavanderia: só a decisão dela.
         response = self._get({"q": "lavanderia"})
-        self.assertContains(response, "<small>Devido no dia</small><strong>R$ 0,00</strong>", html=False)
-        self.assertContains(response, "<small>Decidido pagar</small><strong>R$ 100,00</strong>", html=False)
+        self.assertContains(response, "<small>Devido</small><strong>R$ 0,00</strong>", html=False)
+        self.assertContains(response, "<small>Decidido</small><strong>R$ 100,00</strong>", html=False)
 
     def test_situacao_e_vencimento_nao_mudam_os_cards(self):
         response = self._get({"situacao": "pago", "vencimento": "do_dia"})
         self.assertNotContains(response, "dp-cards-filtrados")
-        self.assertContains(response, "<small>Decidido pagar</small><strong>R$ 100,00</strong>", html=False)
+        self.assertContains(response, "<small>Decidido</small><strong>R$ 100,00</strong>", html=False)
 
-    def test_resumo_filtrado_soma_decidido_pago_e_pendente(self):
+    def test_resumo_filtrado_soma_o_que_cada_titulo_traz_no_dia(self):
         itens = [
-            _item(1, 10, "A", 5, "normal", HOJE, "100.00",
-                  {**_decisao(7, HOJE, "100.00", "parcial"), "pago": "40.00"}, pago_no_dia="40.00"),
-            _item(2, 10, "A", 5, "normal", HOJE, "0.00", pago_no_dia="25.00"),
-            _item(3, 20, "B", None, "normal", "2026-12-30", "70.00", _decisao(8, "2026-12-30", "70.00", "aguardando")),
+            # Decidido hoje: 40 já baixados, 60 aguardando.
+            _item(1, 10, "A", 5, "normal", HOJE, "60.00",
+                  {**_decisao(7, HOJE, "100.00", "parcial"), "pago": "40.00"}, pago_no_dia="40.00",
+                  no_dia=_no_dia(decidido="60.00", realizado="40.00", pago_decidido="40.00")),
+            # Pago hoje sem decisão.
+            _item(2, 10, "A", 5, "normal", HOJE, "0.00", pago_no_dia="25.00", no_dia=_no_dia(realizado="25.00")),
+            # Vence hoje sem decisão.
+            _item(4, 10, "A", 5, "normal", HOJE, "15.00", no_dia=_no_dia(devido="15.00")),
+            # Vence hoje, mas foi decidido para 30/12: soma lá.
+            _item(3, 20, "B", None, "normal", HOJE, "70.00", _decisao(8, "2026-12-30", "70.00", "aguardando"),
+                  no_dia=_no_dia()),
         ]
         self.assertEqual(resumo_filtrado(itens, HOJE), {
-            "devido": "100.00", "decidido": "100.00", "decidido_pago": "40.00", "realizado": "65.00",
-            "pago_sem_decisao": "25.00", "decidido_pendente": "60.00", "decisoes": 1,
+            "valor": "140.00", "devido": "15.00", "decidido": "60.00", "decidido_pago": "40.00",
+            "realizado": "65.00", "pago_sem_decisao": "25.00", "decidido_pendente": "60.00", "decisoes": 1,
         })

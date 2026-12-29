@@ -5,7 +5,7 @@
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block topbar_acoes %}{% if mostrar_login_mv %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261229-33">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261229-34">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -36,6 +36,7 @@
       {% for cel in calendario %}
       <a class="dp-dia{% if cel.selecionado %} is-selected{% endif %}{% if cel.hoje %} is-today{% endif %}{% if cel.passado %} is-past{% endif %}{% if cel.nao_pago %} has-alert{% endif %}" href="{{ cel.url }}" @click="loading = true"{% if cel.selecionado %} aria-current="date"{% endif %}>
         <span class="dp-dia-cab"><strong>{{ cel.semana }}</strong> {{ cel.dia|date:"d/m" }}{% if cel.hoje %} <em>hoje</em>{% endif %}</span>
+        <span class="dp-dia-linha dp-dia-valor{% if cel.valor|br_currency == '0,00' %} is-zero{% endif %}"><small>Valor do dia</small><b>R$ {{ cel.valor|br_currency }}</b></span>
         <span class="dp-dia-linha{% if cel.devido|br_currency == '0,00' %} is-zero{% endif %}"><small>Devido</small><b>R$ {{ cel.devido|br_currency }}</b></span>
         <span class="dp-dia-linha dp-decidido{% if cel.decidido|br_currency == '0,00' %} is-zero{% endif %}"><small>Decidido</small><b>R$ {{ cel.decidido|br_currency }}</b></span>
         <span class="dp-dia-linha dp-realizado{% if cel.realizado|br_currency == '0,00' %} is-zero{% endif %}"><small>Realizado</small><b>R$ {{ cel.realizado|br_currency }}</b></span>
@@ -44,20 +45,20 @@
       {% endfor %}
     </div>
     <div class="dp-semana-totais">
-      <span><small>Devido na semana</small><strong>R$ {{ totais_periodo.devido|br_currency }}</strong></span>
+      <span><small>Valor na semana</small><strong>R$ {{ totais_periodo.valor|br_currency }}</strong></span>
+      <span class="dp-pendente"><small>Devido na semana</small><strong>R$ {{ totais_periodo.devido|br_currency }}</strong></span>
       <span class="dp-decidido"><small>Decidido na semana</small><strong>R$ {{ totais_periodo.decidido|br_currency }}</strong></span>
       <span class="dp-realizado"><small>Realizado na semana</small><strong>R$ {{ totais_periodo.realizado|br_currency }}</strong></span>
-      <span class="dp-pendente"><small>Decidido ainda não pago</small><strong>R$ {{ totais_periodo.decidido_pendente|br_currency }}</strong></span>
     </div>
   </section>
 
   {% if cards_filtrados %}<p class="dp-cards-filtrados" role="note">Cards do dia com os filtros aplicados (Tipo, Essencialidade, Classificação, Centro de custo, Conta e Busca). O calendário da semana continua com o total.</p>{% endif %}
   <section class="dp-resumo{% if cards_filtrados %} dp-resumo--filtrado{% endif %}" aria-label="Resumo do dia">
-    <article class="dp-card"><small>Devido no dia</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Saldo aberto com vencimento em {{ dia|date:"d/m" }}</span></article>
-    <article class="dp-card dp-card--decidido"><small>Decidido pagar</small><strong>R$ {{ resumo.decidido|br_currency }}</strong><span>{{ resumo.decisoes }} título(s) marcado(s)</span></article>
-    <article class="dp-card dp-card--realizado"><small>Realizado (MV)</small><strong>R$ {{ resumo.realizado|br_currency }}</strong><span>Baixas no MV neste dia</span></article>
-    <article class="dp-card{% if passado and resumo.decidido_pendente != '0.00' %} dp-card--erro{% endif %}"><small>{% if passado %}Decidido e não pago{% else %}Decidido aguardando{% endif %}</small><strong>R$ {{ resumo.decidido_pendente|br_currency }}</strong><span>Das decisões deste dia</span></article>
-    <article class="dp-card"><small>Pago sem decisão</small><strong>R$ {{ resumo.pago_sem_decisao|br_currency }}</strong><span>Baixas fora da pauta decidida</span></article>
+    <article class="dp-card dp-card--valor"><small>Valor do dia</small><strong>R$ {{ resumo.valor|br_currency }}</strong><span>Devido + decidido + realizado</span></article>
+    <article class="dp-card"><small>Devido</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Ainda sem decisão nem baixa</span></article>
+    <article class="dp-card dp-card--decidido{% if passado and resumo.decidido != '0.00' %} dp-card--erro{% endif %}"><small>{% if passado %}Decidido e não pago{% else %}Decidido{% endif %}</small><strong>R$ {{ resumo.decidido|br_currency }}</strong><span>{{ resumo.decisoes }} título(s) marcado(s) · falta baixar</span></article>
+    <article class="dp-card dp-card--realizado"><small>Realizado (MV)</small><strong>R$ {{ resumo.realizado|br_currency }}</strong><span>Pagamentos baixados</span></article>
+    <article class="dp-card"><small>Pago sem decisão</small><strong>R$ {{ resumo.pago_sem_decisao|br_currency }}</strong><span>Parte do realizado sem decisão</span></article>
   </section>
 
   <section class="panel filter-panel dp-filtros">
@@ -354,8 +355,8 @@
   </script>
 
   <p class="dp-legenda">
-    <b>Devido</b>: saldo atual em aberto dos títulos com vencimento no dia. Os filtros de Tipo, Criticidade, Classificação, Centro de custo, Conta e Busca também recalculam os cards do dia; Situação e Vencimento afetam só a lista; o calendário da semana é sempre o total. <b>Decidido</b>: títulos marcados pela direção para pagar no dia.
-    <b>Realizado</b>: baixas registradas no MV no dia. Uma decisão conta como paga quando o MV baixa o valor decidido a partir do dia da decisão.
+    <b>Valor do dia</b> = <b>Devido</b> + <b>Decidido</b> + <b>Realizado</b>, sem repetir valores. <b>Devido</b>: saldo em aberto dos títulos que vencem no dia e ainda não têm decisão. <b>Decidido</b>: o que a direção marcou para pagar no dia e o MV ainda não baixou; o título decidido passa para o dia escolhido em "Pagar em" e sai do dia do vencimento. <b>Realizado</b>: pagamentos baixados no MV — o dos títulos decididos conta no dia da decisão; o pagamento sem decisão conta no dia da baixa.
+    Os filtros de Tipo, Criticidade, Classificação, Centro de custo, Conta e Busca também recalculam os cards do dia; Situação e Vencimento afetam só a lista; o calendário da semana é sempre o total.
     Criticidade: nível de criticidade do fornecedor na Operação. Tipo: acordo ou recorrente (todo título que não é acordo).
     Classificação: campo Classificação do título no MV (M_CONPAG_RES).
   </p>
