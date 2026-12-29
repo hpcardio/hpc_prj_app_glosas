@@ -33,7 +33,14 @@ class NfseEntradaNoMvTests(TestCase):
         item = {**NOTA, 'cd_setor': 12, 'nm_setor': 'TI', 'mv': dict(MV), 'entrada_mv': True}
         response = self._abrir(api_get, item)
 
-        self.assertContains(response, 'ns-card--pendente')
+        # Já lançada no MV pelo setor: situação própria, fora de "A lançar".
+        self.assertContains(response, 'ns-card--entrada')
+        self.assertNotContains(response, 'ns-card--pendente')
+        self.assertContains(response, 'Lançada no MV · falta boleto')
+        self.assertNotContains(response, 'A lançar · falta boleto')
+        self.assertContains(response, 'title="Entrada 500 lançada no MV; o financeiro ainda não gerou o título"')
+        self.assertContains(response, '<span>Lançadas no MV s/ título</span><strong>1</strong>', html=False)
+        self.assertContains(response, '<span>Falta boleto</span><strong>0</strong>', html=False)
         self.assertContains(response, 'ns-entrada-mv')
         self.assertContains(response, 'Entrada 500 · sem título')
         self.assertContains(response, 'Setor Fictício · 01/12/2026')
@@ -47,13 +54,24 @@ class NfseEntradaNoMvTests(TestCase):
 
         self.assertContains(response, 'ns-card--pronta')
         self.assertContains(response, 'ns-entrada-mv')
+        self.assertContains(response, 'Lançada no MV · aguardando importação')
 
     @patch('core.views.api_get')
     def test_nota_comum_sem_etiqueta(self, api_get):
         response = self._abrir(api_get, {**NOTA, 'cd_setor': 12, 'nm_setor': 'TI'})
 
-        self.assertNotContains(response, 'ns-entrada-mv')
-        self.assertNotContains(response, 'sem título')
+        self.assertNotContains(response, 'class="ns-entrada-mv"')
+        self.assertNotContains(response, 'Lançadas no MV s/ título</span>')
+        self.assertContains(response, 'A lançar · falta boleto')
+
+    @patch('core.views.api_get')
+    def test_filtro_lancadas_no_mv_sem_titulo(self, api_get):
+        item = {**NOTA, 'cd_setor': 12, 'nm_setor': 'TI', 'mv': dict(MV), 'entrada_mv': True}
+        api_get.return_value = {'desde': '2026-10-01', 'situacao': 'entrada_mv', 'oficinas': [], 'itens': [item]}
+        response = self.client.get('/financeiro/contas-a-pagar/nfse-do-setor/', {'situacao': 'entrada_mv'})
+
+        self.assertContains(response, '<option value="entrada_mv" selected>Lançadas no MV · sem título</option>', html=False)
+        self.assertEqual(api_get.call_args_list[0].args[1]['situacao'], 'entrada_mv')
 
 
 SIMULACAO_ENTRADA = {

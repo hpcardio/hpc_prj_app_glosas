@@ -75,6 +75,7 @@
         {% if not sem_setor %}
         {% if totais.devolvidas %}<span class="result-total ns-total--devolvida"><span>Devolvidas</span><strong>{{ totais.devolvidas }}</strong></span>{% endif %}
         <span class="result-total"><span>Falta boleto</span><strong>{{ totais.falta_boleto }}</strong></span>
+        {% if totais.entrada_mv %}<span class="result-total ns-total--entrada" title="Entrada lançada no MV; o financeiro ainda não gerou o título"><span>Lançadas no MV s/ título</span><strong>{{ totais.entrada_mv }}</strong></span>{% endif %}
         <span class="result-total result-total--treated"><span>Prontas p/ financeiro</span><strong>{{ totais.prontas }}</strong></span>
         <span class="result-total{% if totais.divergencia %} cf-total--pendencia{% endif %}"><span>Com divergência</span><strong>{{ totais.divergencia }}</strong></span>
         {% endif %}
@@ -114,7 +115,7 @@
     {% for item in itens %}
     {% with aberta=nota_aberta.chave|default:''|stringformat:'s' %}
     <article id="nota-{{ item.chave }}"
-             class="follow-up-glosa-card cf-card ns-card--{% if item.situacao == 'pendente' %}{% if item.devolvida %}devolvida{% elif item.pronta %}pronta{% elif item.boletos.com_divergencia %}divergencia{% else %}pendente{% endif %}{% else %}{{ item.situacao }}{% endif %}{% if aberta == item.chave %} is-aberta{% endif %}"
+             class="follow-up-glosa-card cf-card ns-card--{% if item.situacao == 'pendente' %}{% if item.devolvida %}devolvida{% elif item.pronta %}pronta{% elif item.boletos.com_divergencia %}divergencia{% elif item.entrada_mv %}entrada{% else %}pendente{% endif %}{% else %}{{ item.situacao }}{% endif %}{% if aberta == item.chave %} is-aberta{% endif %}"
              x-data="{ open: {% if aberta == item.chave %}true{% else %}false{% endif %} }"
              {% if aberta == item.chave and not simulacao %}x-init="$nextTick(() => $el.scrollIntoView({ block: 'start' }))"{% endif %}
              @cf-expandir.window="open = true" @cf-colapsar.window="open = false">
@@ -135,9 +136,10 @@
             {% elif item.situacao == 'cancelada' %}Cancelada {% if item.origem_nfse == 'nacional' %}no Emissor Nacional{% else %}no ISS{% endif %}
             {% elif item.situacao == 'a_classificar' %}Sem setor
             {% elif item.devolvida %}<span class="ns-devolvida" title="Importação desfeita pelo financeiro: {{ item.importacao_desfeita.motivo }}">Devolvida pelo financeiro</span>
+            {% elif item.entrada_mv %}<span class="ns-entrada-mv" title="Entrada {{ item.mv.cd_ent_serv }} lançada no MV; o financeiro ainda não gerou o título">{% if item.pronta %}Lançada no MV · aguardando importação{% elif item.boletos.com_divergencia %}Lançada no MV · boleto com divergência{% else %}Lançada no MV · falta boleto{% endif %}</span>
             {% elif item.pronta %}Pronta para o financeiro
             {% elif item.boletos.com_divergencia %}Boleto com divergência
-            {% else %}<span class="ns-falta-boleto">A lançar · falta boleto</span>{% endif %}{% if item.entrada_mv %} <em class="cf-dias ns-entrada-mv" title="Entrada {{ item.mv.cd_ent_serv }} já lançada no MV; o financeiro ainda não gerou o título">entrada no MV</em>{% endif %}{% if item.boletos.fora_do_prazo %} <em class="cf-dias cf-dias--proximo" title="Boleto fora do prazo de 3 dias úteis, com justificativa">atraso</em>{% endif %}</strong></span>
+            {% else %}<span class="ns-falta-boleto">A lançar · falta boleto</span>{% endif %}{% if item.boletos.fora_do_prazo %} <em class="cf-dias cf-dias--proximo" title="Boleto fora do prazo de 3 dias úteis, com justificativa">atraso</em>{% endif %}</strong></span>
           <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>VALOR</small><strong>R$ {{ item.valor_servicos|br_currency }}</strong></span>
           <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--treated"><small>LÍQUIDO</small><strong>{% if item.valor_liquido is not None %}R$ {{ item.valor_liquido|br_currency }}{% else %}—{% endif %}</strong></span>
         </div>
