@@ -5,7 +5,7 @@
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block topbar_acoes %}{% if mostrar_login_mv %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261228-31">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261229-32">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -223,50 +223,133 @@
     {% endif %}
   </section>
 
+  {% if pode_alterar_vencimento %}
+  <div class="dp-modal" x-data="dpProrrogar()" @dp-prorrogar.window="abrir($event.detail)" @keydown.escape.window="fechar()" x-show="aberto" x-cloak>
+    <div class="dp-modal-fundo" @click="fechar()"></div>
+    <div class="dp-modal-caixa" role="dialog" aria-modal="true" aria-labelledby="dp-modal-titulo">
+      <header class="dp-modal-cab">
+        <div>
+          <span class="dp-modal-sub">Alterar vencimento no MV</span>
+          <strong id="dp-modal-titulo">Título <span x-text="titulo.titulo"></span></strong>
+          <small x-text="titulo.fornecedor"></small>
+        </div>
+        <button type="button" class="dp-modal-fechar" @click="fechar()" aria-label="Fechar">&times;</button>
+      </header>
+      <div class="dp-modal-corpo">
+        <div class="dp-modal-resumo">
+          <span><small>Vencimento atual</small><strong x-text="data(titulo.vencimento)"></strong></span>
+          <span><small>Saldo</small><strong x-text="'R$ ' + (titulo.saldo || '-')"></strong></span>
+          <span><small>Grava como</small><strong class="dp-mono" x-text="login && login.login ? login.login : '—'"></strong></span>
+        </div>
+        <p class="dp-hist-msg" x-show="carregando" role="status">Consultando o MV...</p>
+        <p class="dp-aviso" x-show="!carregando && login && !login.pode_gravar">Entre com o seu login MV (botão “Entrar com login MV” no topo da página) para alterar o vencimento.</p>
+        <p class="dp-aviso" x-show="titulo.acordo">Classificação ACORDO no MV: depois da alteração, o título passa a contar como Acordo.</p>
+        <label class="dp-modal-campo">Novo vencimento
+          <input type="date" class="form-control" x-ref="novo" x-model="novo" min="{{ vencimento_minimo|date:'Y-m-d' }}" :disabled="enviando">
+        </label>
+        <p class="dp-hist-msg" x-show="novo && novo === titulo.vencimento">O novo vencimento é igual ao atual.</p>
+        <label class="dp-modal-campo">Motivo (MV)
+          <select class="form-select" x-model="motivo" :disabled="enviando">
+            <option value="">Selecione</option>
+            <template x-for="m in motivos" :key="m.codigo"><option :value="String(m.codigo)" x-text="m.nome"></option></template>
+          </select>
+        </label>
+        <label class="dp-modal-campo">Justificativa
+          <textarea class="form-control" rows="3" maxlength="2000" x-model="justificativa" :disabled="enviando" placeholder="Por que o vencimento muda (mínimo de 10 caracteres). Vai como observação no MV."></textarea>
+        </label>
+        <p class="dp-hist-msg dp-hist-msg--erro" x-show="erro" x-text="erro" role="alert"></p>
+        <p class="dp-hist-msg dp-hist-msg--ok" x-show="sucesso" x-text="sucesso" role="status"></p>
+      </div>
+      <footer class="dp-modal-rodape">
+        <button type="button" class="btn btn-outline-secondary" @click="fechar()" :disabled="enviando">Cancelar</button>
+        <button type="button" class="btn btn-primary" :disabled="!pronto || enviando" @click="gravar()" x-text="enviando ? (sucesso ? 'Atualizando a pauta...' : 'Gravando no MV...') : 'Alterar vencimento no MV'">Alterar vencimento no MV</button>
+      </footer>
+    </div>
+  </div>
+  {% endif %}
+
   <script>
-    // Histórico de vencimento de um título: carregado ao expandir.
-    window.dpHistorico = (url, vencimentoAtual) => ({
-      aberto: false, carregando: false, enviando: false, erro: '', sucesso: '', dados: null, vencimentoAtual,
-      novo: '', motivo: '', justificativa: '',
+    const dpData = (valor) => (valor ? valor.slice(0, 10).split('-').reverse().join('/') : '—');
+    const dpDataHora = (valor) => (valor ? `${dpData(valor)} ${valor.slice(11, 16)}`.trim() : '—');
+    const dpDias = (de, ate) => Math.round((Date.parse(ate.slice(0, 10)) - Date.parse(de.slice(0, 10))) / 86400000);
+    async function dpLer(resposta, padrao) {
+      const tipo = resposta.headers.get('Content-Type') || '';
+      if (!tipo.includes('application/json')) throw new Error('Sua sessão expirou. Recarregue a página.');
+      const corpo = await resposta.json();
+      if (!resposta.ok) throw new Error(corpo.detail || padrao);
+      return corpo;
+    }
+
+    // Histórico de vencimento de um título: linha do tempo, carregada ao expandir.
+    window.dpHistorico = (url) => ({
+      aberto: false, carregando: false, erro: '', dados: null,
       async alternar() {
         this.aberto = !this.aberto;
         if (this.aberto && !this.dados) await this.carregar();
       },
-      async ler(resposta) {
-        const tipo = resposta.headers.get('Content-Type') || '';
-        if (!tipo.includes('application/json')) throw new Error('Sua sessão expirou. Recarregue a página.');
-        const corpo = await resposta.json();
-        if (!resposta.ok) throw new Error(corpo.detail || 'Não foi possível consultar o histórico.');
-        return corpo;
-      },
       async carregar() {
         this.carregando = true; this.erro = '';
         try {
-          this.dados = await this.ler(await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } }));
+          this.dados = await dpLer(await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } }), 'Não foi possível consultar o histórico.');
         } catch (e) { this.erro = e.message; } finally { this.carregando = false; }
       },
-      async alterar() {
-        if (!confirm(`Alterar o vencimento no MV para ${this.data(this.novo)}? A alteração é gravada no MV com o seu login MV.`)) return;
-        this.enviando = true; this.erro = ''; this.sucesso = '';
+      // Do vencimento original até o atual: um passo por alteração.
+      passos() {
+        const lista = [...((this.dados && this.dados.historico) || [])].reverse();
+        if (!lista.length) return [];
+        const passos = [{ vencimento: lista[0].vencimento_anterior, dias: null }];
+        lista.forEach((h) => passos.push({
+          ...h, vencimento: h.vencimento_novo,
+          dias: h.vencimento_anterior && h.vencimento_novo ? dpDias(h.vencimento_anterior, h.vencimento_novo) : null,
+        }));
+        passos[passos.length - 1].atual = true;
+        return passos;
+      },
+      data: dpData,
+      dataHora: dpDataHora,
+    });
+
+    // Modal "Alterar vencimento": grava no MV com o login MV do usuário.
+    window.dpProrrogar = () => ({
+      aberto: false, carregando: false, enviando: false, erro: '', sucesso: '',
+      titulo: {}, motivos: [], login: null, novo: '', motivo: '', justificativa: '',
+      async abrir(titulo) {
+        Object.assign(this, { aberto: true, titulo, erro: '', sucesso: '', novo: '', motivo: '', justificativa: '', motivos: [], login: null });
+        this.carregando = true;
+        try {
+          const dados = await dpLer(await fetch(titulo.url, { credentials: 'same-origin', headers: { Accept: 'application/json' } }), 'Não foi possível carregar os motivos do MV.');
+          this.motivos = dados.motivos || [];
+          this.login = dados.login_mv || null;
+          const padrao = this.motivos.find((m) => /ALTERA/i.test(m.nome));
+          if (padrao) this.motivo = String(padrao.codigo);
+          if (!this.motivos.length) this.erro = 'O MV não respondeu com os motivos. Tente de novo em instantes.';
+        } catch (e) { this.erro = e.message; } finally { this.carregando = false; }
+        this.$nextTick(() => this.$refs.novo && this.$refs.novo.focus());
+      },
+      fechar() { if (!this.enviando) this.aberto = false; },
+      get pronto() {
+        return Boolean(this.login && this.login.pode_gravar && this.novo && this.motivo
+          && this.justificativa.trim().length >= 10 && this.novo !== this.titulo.vencimento);
+      },
+      async gravar() {
+        if (!this.pronto || this.enviando) return;
+        this.enviando = true; this.erro = '';
         const corpo = new FormData();
-        corpo.append('vencimento_atual', this.vencimentoAtual || '');
+        corpo.append('vencimento_atual', this.titulo.vencimento || '');
         corpo.append('vencimento_novo', this.novo);
         corpo.append('codigo_motivo', this.motivo);
         corpo.append('justificativa', this.justificativa);
         try {
-          const resposta = await this.ler(await fetch(url, {
+          const resposta = await dpLer(await fetch(this.titulo.url, {
             method: 'POST', credentials: 'same-origin', body: corpo,
             headers: { Accept: 'application/json', 'X-CSRFToken': document.querySelector('.dp-pauta-form [name=csrfmiddlewaretoken]').value },
-          }));
-          // O histórico relê o MV na hora; a pauta (cache de 5 min) mostra a nova data depois.
+          }), 'Não foi possível alterar o vencimento.');
           this.sucesso = [resposta.detail, resposta.aviso].filter(Boolean).join(' ');
-          this.vencimentoAtual = resposta.vencimento_novo || this.vencimentoAtual;
-          this.novo = ''; this.motivo = ''; this.justificativa = '';
-          await this.carregar();
-        } catch (e) { this.erro = e.message; } finally { this.enviando = false; }
+          // A API já levou a nova data à pauta: recarrega e o título muda de dia na hora.
+          setTimeout(() => window.location.reload(), 1200);
+        } catch (e) { this.erro = e.message; this.enviando = false; }
       },
-      data(valor) { return valor ? valor.slice(0, 10).split('-').reverse().join('/') : '—'; },
-      dataHora(valor) { return valor ? `${this.data(valor)} ${valor.slice(11, 16)}`.trim() : '—'; },
+      data: dpData,
     });
   </script>
 

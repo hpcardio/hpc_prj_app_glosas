@@ -29,13 +29,13 @@
         <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor original</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th>Decisão</th></tr>
       </thead>
       {% for t in grupo.titulos %}
-      <tbody class="dp-titulo" x-data="dpHistorico('{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}', '{{ t.data_vencimento|default:'' }}')">
+      <tbody class="dp-titulo" x-data="dpHistorico('{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}')">
         <tr class="{% if t.atrasado %}is-overdue{% endif %}">
           {% if pode_decidir %}<td class="dp-col-check">{% if t.selecionavel %}<input type="checkbox" class="form-check-input" name="parcelas" value="{{ t.codigo_parcela }}" aria-label="Pagar o título {{ t.codigo_contas_pagar }}/{{ t.numero_parcela }}">{% endif %}</td>{% endif %}
           <td class="dp-titulo-cel"><strong class="dp-titulo-num">{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}<span>/{{ t.numero_parcela }}</span>{% endif %}</strong>{% if t.empresa %}<small class="dp-titulo-emp" title="{{ t.empresa }}">{{ t.empresa }}</small>{% endif %}</td>
           <td><strong class="dp-doc-num">{{ t.numero_documento|default:'-' }}</strong>{% if t.descricao_conta %}<small class="dp-doc-desc">{{ t.descricao_conta }}</small>{% endif %}{% if t.codigo_conta_contabil %}<small class="dp-classif" title="Conta contábil">Conta {{ t.codigo_conta_contabil }}{% if t.conta_contabil %} · {{ t.conta_contabil }}{% endif %}</small>{% endif %}{% if t.classificacao %}<small class="dp-classif" title="Classificação no MV (M_CONPAG_RES)">Classif.: {{ t.classificacao }}</small>{% endif %}{% if t.centros_custo %}<small class="dp-classif" title="Centro de custo">C. custo: {% for c in t.centros_custo %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}</td>
           <td><span class="dp-tipo dp-tipo--{{ t.tipo }}">{% if t.tipo == 'acordo' %}Acordo{% else %}Recorrente{% endif %}</span></td>
-          <td>{{ t.data_vencimento|api_date }}{% if t.atrasado %}<small class="dp-atraso">em atraso</small>{% endif %}{% if t.data_vencimento_original %}<small>orig. {{ t.data_vencimento_original|api_date }}</small>{% endif %}<button type="button" class="dp-hist-toggle" :class="{ 'is-open': aberto }" @click="alternar()" :aria-expanded="aberto" aria-controls="dp-hist-{{ t.codigo_parcela }}"><span aria-hidden="true">&#9656;</span> Histórico</button></td>
+          <td>{{ t.data_vencimento|api_date }}{% if t.atrasado %}<small class="dp-atraso">em atraso</small>{% endif %}{% if t.data_vencimento_original %}<small>orig. {{ t.data_vencimento_original|api_date }}</small>{% endif %}<button type="button" class="dp-hist-toggle" :class="{ 'is-open': aberto }" @click="alternar()" :aria-expanded="aberto" aria-controls="dp-hist-{{ t.codigo_parcela }}"><span aria-hidden="true">&#9656;</span> Histórico</button>{% if pode_alterar_vencimento and t.selecionavel %}<button type="button" class="dp-prorrogar-btn" data-url="{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}" data-titulo="{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %}" data-fornecedor="{{ grupo.nome }}" data-vencimento="{{ t.data_vencimento|default:'' }}" data-saldo="{{ t.saldo|br_currency }}" data-acordo="{% if t.classificacao|upper == 'ACORDO' %}1{% endif %}" @click="$dispatch('dp-prorrogar', { ...$el.dataset })">Alterar vencimento</button>{% endif %}</td>
           <td class="dp-num">R$ {{ t.valor|br_currency }}</td>
           <td class="dp-num">R$ {{ t.saldo|br_currency }}</td>
           <td class="dp-num">{% if t.pago_no_dia != '0.00' %}R$ {{ t.pago_no_dia|br_currency }}{% else %}—{% endif %}</td>
@@ -61,36 +61,26 @@
                 <p class="dp-hist-msg">Nenhuma alteração de vencimento registrada para este título.</p>
               </template>
               <template x-if="dados && dados.historico.length">
-                <table class="table dp-hist-tabela">
-                  <thead><tr><th>Data e hora</th><th>Vencimento</th><th>Motivo</th><th>Justificativa</th><th>Matrícula</th><th>Usuário</th><th>Origem</th></tr></thead>
-                  <tbody>
-                    <template x-for="(h, i) in dados.historico" :key="i">
-                      <tr>
-                        <td class="dp-mono" x-text="dataHora(h.alterado_em)"></td>
-                        <td><span x-text="data(h.vencimento_anterior)"></span> <span aria-hidden="true">→</span><span class="visually-hidden"> para </span> <strong x-text="data(h.vencimento_novo)"></strong></td>
-                        <td x-text="h.motivo || '—'"></td>
-                        <td class="dp-hist-just" x-text="h.justificativa || '—'"></td>
-                        <td class="dp-mono" x-text="h.login_mv || '—'"></td>
-                        <td x-text="h.usuario_nome || '—'"></td>
-                        <td><span class="dp-origem" :class="h.origem === 'mv' ? 'dp-origem--mv' : 'dp-origem--rc'" x-text="h.origem === 'mv' ? 'MV' : 'Receita Certa'"></span><small class="dp-hist-situacao" x-show="h.situacao && h.situacao !== 'gravado_mv'" x-text="h.detalhe || h.situacao"></small></td>
-                      </tr>
-                    </template>
-                  </tbody>
-                </table>
-              </template>
-              <p class="dp-hist-msg dp-hist-msg--ok" x-show="sucesso" x-text="sucesso" role="status"></p>
-              <template x-if="dados && dados.pode_alterar_vencimento && !(dados.login_mv && dados.login_mv.pode_gravar)">
-                <p class="dp-aviso">Para alterar o vencimento no MV, entre com o seu login MV (botão “Entrar com login MV” no topo da página).</p>
-              </template>
-              <template x-if="dados && dados.pode_alterar_vencimento && dados.login_mv && dados.login_mv.pode_gravar">
-                <div class="dp-hist-form">
-                  <strong>Alterar vencimento no MV <small class="dp-hist-form-login" x-text="'· grava como ' + dados.login_mv.login"></small></strong>
-                  {% if t.classificacao|upper == 'ACORDO' %}<p class="dp-aviso dp-hist-form-aviso">Classificação ACORDO no MV: depois da alteração, o título passa a contar como Acordo.</p>{% endif %}
-                  <label>Novo vencimento<input type="date" class="form-control form-control-sm" x-model="novo" min="{{ vencimento_minimo|date:'Y-m-d' }}" max="{{ vencimento_maximo|date:'Y-m-d' }}"></label>
-                  <label>Motivo<select class="form-select form-select-sm" x-model="motivo"><option value="">Selecione</option><template x-for="m in dados.motivos" :key="m.codigo"><option :value="m.codigo" x-text="m.nome"></option></template></select></label>
-                  <label class="dp-hist-form-just">Justificativa<textarea class="form-control form-control-sm" rows="2" maxlength="2000" x-model="justificativa" placeholder="Por que o vencimento muda (mínimo de 10 caracteres)"></textarea></label>
-                  <button type="button" class="btn btn-primary btn-sm" :disabled="enviando || !novo || !motivo || justificativa.trim().length < 10" @click="alterar()" x-text="enviando ? 'Gravando...' : 'Alterar vencimento'">Alterar vencimento</button>
-                </div>
+                <ol class="dp-linha-tempo" aria-label="Alterações de vencimento, da mais antiga para a atual">
+                  <template x-for="(p, i) in passos()" :key="i">
+                    <li class="dp-passo" :class="{ 'dp-passo--atual': p.atual, 'dp-passo--origem': !p.alterado_em }" :title="p.justificativa ? 'Justificativa: ' + p.justificativa : ''">
+                      <span class="dp-passo-delta" x-show="p.dias !== null" x-text="(p.dias > 0 ? '+' : '') + p.dias + 'd'"></span>
+                      <div class="dp-passo-caixa">
+                        <small x-text="p.alterado_em ? 'Alteração ' + i : 'Vencimento original'"></small>
+                        <strong><span x-text="data(p.vencimento)"></span><span x-show="p.atual" class="dp-passo-estrela" title="Vencimento atual"> ★</span></strong>
+                        <template x-if="p.alterado_em">
+                          <span class="dp-passo-info">
+                            <span class="dp-origem" :class="p.origem === 'mv' ? 'dp-origem--mv' : 'dp-origem--rc'" x-text="p.origem === 'mv' ? 'MV' : 'RC'"></span>
+                            <span class="dp-mono" x-text="p.login_mv || p.usuario_nome || '—'"></span>
+                            <span class="dp-mono" x-text="dataHora(p.alterado_em)"></span>
+                            <span class="dp-passo-motivo" x-text="p.motivo || '—'"></span>
+                            <span class="dp-hist-situacao" x-show="p.situacao && p.situacao !== 'gravado_mv'" x-text="p.detalhe || p.situacao"></span>
+                          </span>
+                        </template>
+                      </div>
+                    </li>
+                  </template>
+                </ol>
               </template>
             </div>
           </td>

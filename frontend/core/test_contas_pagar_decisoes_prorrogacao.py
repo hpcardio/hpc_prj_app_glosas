@@ -37,9 +37,19 @@ class ProrrogacaoNaTelaTests(TestCase):
         response, mv = self._get(dados, {"cd_usuario_mv": "OPERADOR1", "origem": "cas", "pode_gravar_no_mv": True})
         mv.assert_called_once_with()
         self.assertContains(response, "<strong>OPERADOR1</strong>", html=False)
-        self.assertContains(response, 'min="2026-11-22" max="2027-12-24"')
+        # Modal único na página; sem limite para frente (como no MV).
+        self.assertContains(response, 'x-data="dpProrrogar()"', count=1)
+        self.assertContains(response, 'min="2026-11-22"')
+        self.assertNotContains(response, 'max="2027-12-24"')
+        # Botão por título com saldo, com os dados do título para o modal.
+        self.assertContains(response, 'class="dp-prorrogar-btn"')
+        self.assertContains(
+            response,
+            'data-url="/financeiro/contas-a-pagar/decisoes/vencimentos/9/" data-titulo="1009/1" '
+            'data-fornecedor="FORNECEDOR ACORDO" data-vencimento="2026-12-23" data-saldo="10,00" data-acordo="1"',
+        )
+        self.assertContains(response, 'data-vencimento="2026-12-20" data-saldo="100,00" data-acordo=""')
         self.assertContains(response, "passa a contar como Acordo", count=1)
-        self.assertContains(response, "dpHistorico('/financeiro/contas-a-pagar/decisoes/vencimentos/9/', '2026-12-23')")
         # Legenda atualizada: cards seguem os filtros de conteúdo.
         self.assertContains(response, "também recalculam os cards do dia")
         self.assertNotContains(response, "Os filtros afetam somente a lista")
