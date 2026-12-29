@@ -3,8 +3,9 @@
 {% block breadcrumb_label %}Financeiro · Contas a Pagar{% endblock %}
 {% block page_title %}Decisões de pagamento{% endblock %}
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
+{% block topbar_acoes %}{% if mostrar_login_mv %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261228-30">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261228-31">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -224,8 +225,8 @@
 
   <script>
     // Histórico de vencimento de um título: carregado ao expandir.
-    window.dpHistorico = (url) => ({
-      aberto: false, carregando: false, enviando: false, erro: '', dados: null,
+    window.dpHistorico = (url, vencimentoAtual) => ({
+      aberto: false, carregando: false, enviando: false, erro: '', sucesso: '', dados: null, vencimentoAtual,
       novo: '', motivo: '', justificativa: '',
       async alternar() {
         this.aberto = !this.aberto;
@@ -245,18 +246,24 @@
         } catch (e) { this.erro = e.message; } finally { this.carregando = false; }
       },
       async alterar() {
-        this.enviando = true; this.erro = '';
+        if (!confirm(`Alterar o vencimento no MV para ${this.data(this.novo)}? A alteração é gravada no MV com o seu login MV.`)) return;
+        this.enviando = true; this.erro = ''; this.sucesso = '';
         const corpo = new FormData();
+        corpo.append('vencimento_atual', this.vencimentoAtual || '');
         corpo.append('vencimento_novo', this.novo);
         corpo.append('codigo_motivo', this.motivo);
         corpo.append('justificativa', this.justificativa);
         try {
-          await this.ler(await fetch(url, {
+          const resposta = await this.ler(await fetch(url, {
             method: 'POST', credentials: 'same-origin', body: corpo,
             headers: { Accept: 'application/json', 'X-CSRFToken': document.querySelector('.dp-pauta-form [name=csrfmiddlewaretoken]').value },
           }));
-          window.location.reload();
-        } catch (e) { this.erro = e.message; this.enviando = false; }
+          // O histórico relê o MV na hora; a pauta (cache de 5 min) mostra a nova data depois.
+          this.sucesso = [resposta.detail, resposta.aviso].filter(Boolean).join(' ');
+          this.vencimentoAtual = resposta.vencimento_novo || this.vencimentoAtual;
+          this.novo = ''; this.motivo = ''; this.justificativa = '';
+          await this.carregar();
+        } catch (e) { this.erro = e.message; } finally { this.enviando = false; }
       },
       data(valor) { return valor ? valor.slice(0, 10).split('-').reverse().join('/') : '—'; },
       dataHora(valor) { return valor ? `${this.data(valor)} ${valor.slice(11, 16)}`.trim() : '—'; },
@@ -264,7 +271,7 @@
   </script>
 
   <p class="dp-legenda">
-    <b>Devido</b>: saldo atual em aberto dos títulos com vencimento no dia. Os filtros afetam somente a lista. <b>Decidido</b>: títulos marcados pela direção para pagar no dia.
+    <b>Devido</b>: saldo atual em aberto dos títulos com vencimento no dia. Os filtros de Tipo, Criticidade, Classificação, Centro de custo, Conta e Busca também recalculam os cards do dia; Situação e Vencimento afetam só a lista; o calendário da semana é sempre o total. <b>Decidido</b>: títulos marcados pela direção para pagar no dia.
     <b>Realizado</b>: baixas registradas no MV no dia. Uma decisão conta como paga quando o MV baixa o valor decidido a partir do dia da decisão.
     Criticidade: nível de criticidade do fornecedor na Operação. Tipo: acordo ou recorrente (todo título que não é acordo).
     Classificação: campo Classificação do título no MV (M_CONPAG_RES).

@@ -26,6 +26,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from .services import ApiError, api_get, api_post
+from .views import _mv_vinculo
 
 DECISOES_PATH = "/app_glosas/financeiro/contas-a-pagar/decisoes"
 TIMEOUT = 90
@@ -579,12 +580,14 @@ def contas_pagar_decisoes_vencimento(request, codigo_parcela):
         except ApiError as exc:
             return _erro_json(exc, "O histórico demorou mais que o esperado. Tente de novo em instantes.")
     novo = _data(request.POST.get("vencimento_novo"))
+    atual = _data(request.POST.get("vencimento_atual"))
     motivo = request.POST.get("codigo_motivo", "")
     justificativa = _texto_post(request, "justificativa", 2000)
     if novo is None or not motivo.isdigit() or len(justificativa) < 10:
         return _json({"detail": "Informe o novo vencimento, o motivo e a justificativa (mínimo de 10 caracteres)."}, 422)
     try:
         resposta = api_post(caminho, {
+            "vencimento_atual": atual.isoformat() if atual else None,
             "vencimento_novo": novo.isoformat(),
             "codigo_motivo": int(motivo),
             "justificativa": justificativa,
@@ -642,6 +645,7 @@ def contas_pagar_decisoes(request):
         resposta["Cache-Control"] = "private, no-store"
         return resposta
     grupos_da_pagina, pagination = paginar(grupos, _pagina(request), query)
+    mostrar_login_mv = bool((dados or {}).get("pode_alterar_vencimento"))
     vencidos_da_pagina, vencidos_pagination = paginar(
         grupos_vencidos, _pagina(request, "vpage"), {**query, "page": pagination["page"]}, "vpage"
     )
@@ -681,5 +685,11 @@ def contas_pagar_decisoes(request):
         "centros_custo_indisponiveis": bool((dados or {}).get("centros_custo_indisponiveis")),
         "voltar": "?" + urlencode({**query, "page": pagination["page"]}),
         "exportar_url": "?" + urlencode({**query, "exportar": "xlsx"}),
+        # Alterar vencimento no MV: login MV no topo e limites da data (a API
+        # recusa mais de 31 dias para trás ou mais de um ano à frente).
+        "mostrar_login_mv": mostrar_login_mv,
+        "mv_vinculo": _mv_vinculo() if mostrar_login_mv else None,
+        "vencimento_minimo": hoje - timedelta(days=31),
+        "vencimento_maximo": hoje + timedelta(days=366),
     }
     return render(request, "contas_pagar_decisoes.html", contexto)

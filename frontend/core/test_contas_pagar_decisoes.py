@@ -288,12 +288,15 @@ class DecisoesPagamentoTests(TestCase):
 
     def test_cada_titulo_tem_historico_de_vencimento(self):
         response, _ = self._get({"data": HOJE})
-        self.assertContains(response, "dpHistorico('/financeiro/contas-a-pagar/decisoes/vencimentos/1/')")
+        self.assertContains(response, "dpHistorico('/financeiro/contas-a-pagar/decisoes/vencimentos/1/', '2026-12-20')")
         self.assertContains(response, 'aria-controls="dp-hist-1"')
         self.assertContains(response, 'class="dp-hist-row" id="dp-hist-1" x-show="aberto" x-cloak')
         self.assertContains(response, "<th>Matrícula</th><th>Usuário</th><th>Origem</th>", html=False)
         # A alteração só aparece quando a API permitir (gravação no MV ligada).
-        self.assertContains(response, 'x-if="dados && dados.pode_alterar_vencimento"', html=False)
+        self.assertContains(
+            response, 'x-if="dados && dados.pode_alterar_vencimento && dados.login_mv && dados.login_mv.pode_gravar"',
+            html=False,
+        )
 
     def test_historico_de_vencimento_vem_da_api(self):
         historico = {"codigo_parcela": 1, "historico": [], "historico_mv_indisponivel": False,
@@ -321,7 +324,7 @@ class DecisoesPagamentoTests(TestCase):
                 "justificativa": "  Fornecedor pediu para pagar no fim do mês  ",
             })
         api_post.assert_called_once_with(API + "/vencimentos/1", {
-            "vencimento_novo": "2026-12-30", "codigo_motivo": 3,
+            "vencimento_atual": None, "vencimento_novo": "2026-12-30", "codigo_motivo": 3,
             "justificativa": "Fornecedor pediu para pagar no fim do mês",
         })
         self.assertEqual(response.json(), {"detail": "ok"})
