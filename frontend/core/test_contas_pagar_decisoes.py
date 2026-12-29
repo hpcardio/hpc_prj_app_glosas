@@ -297,6 +297,8 @@ class DecisoesPagamentoTests(TestCase):
         # Com a gravação desligada, nem botão nem modal.
         self.assertNotContains(response, "dp-prorrogar-btn")
         self.assertNotContains(response, 'x-data="dpProrrogar()"')
+        self.assertNotContains(response, "dp-col-acao")
+        self.assertContains(response, '<td colspan="9">')
 
     def test_historico_de_vencimento_vem_da_api(self):
         historico = {"codigo_parcela": 1, "historico": [], "historico_mv_indisponivel": False,
