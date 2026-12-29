@@ -60,6 +60,14 @@ SITUACOES = (
 VENCIMENTOS = (
     ("do_dia", "Vence no dia"),
 )
+# Cards do dia que filtram a pauta: títulos que somam na faixa do dia.
+FAIXAS = (
+    ("valor", "Valor do dia"),
+    ("devido", "Devido"),
+    ("decidido", "Decidido"),
+    ("realizado", "Realizado (MV)"),
+    ("sem_decisao", "Pago sem decisão"),
+)
 SITUACAO_DECISAO = {
     "aguardando": ("Pagar · aguardando", "is-waiting"),
     "pago": ("Pagar · pago", "is-paid"),
@@ -109,7 +117,18 @@ def _filtros(request):
     busca = (request.GET.get("q") or "").strip()[:120]
     if busca:
         filtros["q"] = busca
+    faixa = request.GET.get("faixa", "")
+    if faixa in dict(FAIXAS):
+        filtros["faixa"] = faixa
     return filtros
+
+
+def _na_faixa(item, faixa):
+    """O título soma na faixa do card no dia (``no_dia`` vem da API)."""
+    no_dia = item.get("no_dia") or {}
+    if faixa == "sem_decisao":
+        return _dec(no_dia.get("realizado")) - _dec(no_dia.get("pago_decidido")) > 0
+    return _dec(no_dia.get(faixa)) > 0
 
 
 def _passa(item, filtros, dia):
@@ -127,6 +146,12 @@ def _passa(item, filtros, dia):
             return False
         if essencialidade != "sem" and str(nivel) != essencialidade:
             return False
+    faixa = filtros.get("faixa")
+    if faixa:
+        # O card define o conjunto: Situação e Vencimento não se aplicam.
+        if not _na_faixa(item, faixa):
+            return False
+        filtros = {c: v for c, v in filtros.items() if c not in ("situacao", "vencimento")}
     situacao = filtros.get("situacao")
     if situacao in ("aberto", "sem_decisao") and _dec(item.get("saldo")) <= 0:
         return False
@@ -335,6 +360,7 @@ def _rotulos_dos_filtros(filtros, centros_custo, contas_contabeis):
         "centro_custo": ("Centro de custo", dict(centros_custo)),
         "conta": ("Conta contábil", dict(contas_contabeis)),
         "q": ("Busca", {}),
+        "faixa": ("Card", dict(FAIXAS)),
     }
     linhas = []
     for campo, (rotulo, opcoes) in nomes.items():
@@ -493,7 +519,9 @@ def calendario(dados, dia, hoje):
             "selecionado": data == dia,
             "hoje": data == hoje,
             "passado": data < hoje,
-            "nao_pago": data < hoje and _dec(cel.get("decidido_pendente")) > 0,
+            # Dia passado: o que ficou sem baixa (devido + decidido).
+            "pendente": _dec(cel.get("devido")) + _dec(cel.get("decidido")),
+            "nao_pago": data < hoje and _dec(cel.get("devido")) + _dec(cel.get("decidido")) > 0,
         })
     return dias
 
@@ -648,6 +676,12 @@ def contas_pagar_decisoes(request):
         resposta["Cache-Control"] = "private, no-store"
         return resposta
     grupos_da_pagina, pagination = paginar(grupos, _pagina(request), query)
+    # Cada card liga/desliga o filtro da pauta, mantendo os outros filtros.
+    sem_faixa = {c: v for c, v in query.items() if c != "faixa"}
+    cards_links = {
+        faixa: "?" + urlencode(sem_faixa if filtros.get("faixa") == faixa else {**sem_faixa, "faixa": faixa})
+        for faixa, _ in FAIXAS
+    }
     mostrar_login_mv = bool((dados or {}).get("pode_alterar_vencimento"))
     vencidos_da_pagina, vencidos_pagination = paginar(
         grupos_vencidos, _pagina(request, "vpage"), {**query, "page": pagination["page"]}, "vpage"
@@ -664,6 +698,9 @@ def contas_pagar_decisoes(request):
         "atalhos": atalhos(dia, hoje),
         "resumo": resumo,
         "cards_filtrados": cards_filtrados,
+        "cards_links": cards_links,
+        "faixa_rotulo": dict(FAIXAS).get(filtros.get("faixa")),
+        "faixa_limpar_url": "?" + urlencode(sem_faixa),
         "totais_periodo": (dados or {}).get("totais_periodo", {}),
         "grupos": grupos_da_pagina,
         "pagination": pagination,

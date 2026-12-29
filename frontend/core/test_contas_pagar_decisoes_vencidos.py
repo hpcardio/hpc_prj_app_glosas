@@ -1,5 +1,6 @@
 """Decisões de pagamento · vencidos a decidir e cards com filtros (dados fictícios)."""
 
+import re
 from datetime import date
 from io import BytesIO
 from unittest.mock import patch
@@ -133,3 +134,67 @@ class CardsComFiltrosTests(TestCase):
             "valor": "140.00", "devido": "15.00", "decidido": "60.00", "decidido_pago": "40.00",
             "realizado": "65.00", "pago_sem_decisao": "25.00", "decidido_pendente": "60.00", "decisoes": 1,
         })
+
+
+class CardsFiltramAPautaTests(TestCase):
+    def setUp(self):
+        VencidosADecidirTests.setUp(self)
+
+    def _get(self, params, dados=None):
+        return VencidosADecidirTests._get(self, params, dados or com_vencidos())
+
+    def _parcelas(self, response):
+        return [int(v) for v in re.findall(r'name="parcelas" value="(\d+)"', response.content.decode())]
+
+    def test_cada_card_mostra_so_os_titulos_da_faixa(self):
+        casos = {
+            "valor": [1, 5, 2],
+            "devido": [2],
+            "decidido": [1],
+            "realizado": [5],
+            "sem_decisao": [5],
+        }
+        for faixa, parcelas in casos.items():
+            with self.subTest(faixa=faixa):
+                response = self._get({"faixa": faixa})
+                self.assertEqual(self._parcelas(response), parcelas)
+                self.assertContains(response, f'<span>Títulos</span><strong>{len(parcelas)}</strong>', html=False)
+                # Vencidos a decidir não somam no dia: a seção some.
+                self.assertNotContains(response, 'id="dp-vencidos"')
+                # Os valores dos cards continuam os do dia.
+                self.assertContains(response, "<small>Devido</small><strong>R$ 50,00</strong>", html=False)
+                self.assertContains(response, "Filtrada pelo card")
+
+    def test_card_ativo_desliga_o_filtro_e_mantem_os_outros(self):
+        response = self._get({"faixa": "devido", "tipo": "acordo"})
+        conteudo = response.content.decode()
+        self.assertIn('class="dp-card is-active" href="?data=2026-12-23&amp;tipo=acordo&amp;situacao=aberto"', conteudo)
+        self.assertIn('href="?data=2026-12-23&amp;tipo=acordo&amp;situacao=aberto&amp;faixa=realizado"', conteudo)
+        self.assertIn('<input type="hidden" name="faixa" value="devido">', conteudo)
+        self.assertIn("faixa=devido&amp;exportar=xlsx", conteudo)
+        sem_card = self._get({})
+        self.assertIsNone(re.search(r'class="dp-card[^"]*is-active', sem_card.content.decode()))
+        self.assertNotContains(sem_card, 'name="faixa"')
+        self.assertContains(sem_card, 'href="?data=2026-12-23&amp;situacao=aberto&amp;faixa=devido"')
+
+    def test_card_realizado_mostra_quitado_mesmo_com_situacao_em_aberto(self):
+        dados = com_vencidos()
+        quitado = dados["itens"][1]
+        quitado.update(saldo="0.00", quitado=True)
+        self.assertEqual(quitado["codigo_parcela"], 5)
+        # Sem o card, "Em aberto" esconde o quitado.
+        self.assertNotIn(5, self._parcelas(self._get({}, dados)))
+        response = self._get({"faixa": "realizado"}, dados)
+        self.assertContains(response, "<span>Títulos</span><strong>1</strong>", html=False)
+        self.assertContains(response, "CLINICA BETA")
+        self.assertNotContains(response, "LAVANDERIA ALFA")
+
+    def test_excel_leva_o_card(self):
+        with patch(API_GET, return_value=com_vencidos()):
+            response = self.client.get(URL, {"data": HOJE, "faixa": "decidido", "exportar": "xlsx"})
+        wb = load_workbook(BytesIO(response.content))
+        linhas = list(wb["Títulos"].iter_rows(min_row=2, values_only=True))
+        self.assertEqual([l[3] for l in linhas], ["1001/1"])
+        resumo = {l[0]: l[1] for l in wb["Filtros"].iter_rows(values_only=True) if l and l[0]}
+        self.assertEqual(resumo["Card"], "Decidido")
+        self.assertNotIn("Vencidos a decidir", wb.sheetnames)

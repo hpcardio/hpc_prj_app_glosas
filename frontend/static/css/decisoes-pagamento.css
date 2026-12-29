@@ -237,3 +237,9 @@ col.dp-col-acao { width: 150px; }
 .dp-dia-valor { padding-bottom: 3px; margin-bottom: 1px; border-bottom: 1px solid #e3ecf0; }
 .dp-dia-valor small, .dp-dia-valor b { color: #10364a; font-weight: 700; }
 .dp-card--valor { border-left-color: #10364a; }
+
+/* Cards do dia filtram a pauta. */
+a.dp-card { color: inherit; text-decoration: none; cursor: pointer; transition: box-shadow .15s, border-color .15s; }
+a.dp-card:hover { box-shadow: 0 2px 8px rgba(16, 54, 74, .12); }
+a.dp-card:focus-visible { outline: 2px solid #1f6f8b; outline-offset: 2px; }
+a.dp-card.is-active { border-color: #1f6f8b; box-shadow: inset 0 0 0 1px #1f6f8b; background: #eef6f9; }
