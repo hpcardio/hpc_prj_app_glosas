@@ -208,29 +208,30 @@ CENTAVO = Decimal("0.01")
 
 
 def resumo_filtrado(itens, dia):
-    """Cards do dia (devido, decidido, realizado) só com os títulos dados."""
-    devido = decidido = decidido_pago = realizado = sem_decisao = Decimal("0")
+    """Cards do dia só com os títulos dados.
+
+    Cada título traz da API quanto soma no dia (``no_dia``): valor =
+    realizado + decidido + devido. O título decidido para outro dia soma
+    zero aqui.
+    """
+    faixas = ("valor", "devido", "decidido", "realizado", "pago_decidido")
+    totais = dict.fromkeys(faixas, Decimal("0"))
     decisoes = 0
     for item in itens:
-        saldo = _dec(item.get("saldo"))
-        if item.get("data_vencimento") == dia and saldo > 0:
-            devido += saldo
-        pago = _dec(item.get("pago_no_dia"))
-        realizado += pago
+        no_dia = item.get("no_dia") or {}
+        for faixa in faixas:
+            totais[faixa] += _dec(no_dia.get(faixa))
         decisao = item.get("decisao")
         if decisao and decisao.get("data_pagamento") == dia:
-            decidido += _dec(decisao.get("valor"))
-            decidido_pago += _dec(decisao.get("pago"))
             decisoes += 1
-        else:
-            sem_decisao += pago
     valores = {
-        "devido": devido,
-        "decidido": decidido,
-        "decidido_pago": decidido_pago,
-        "realizado": realizado,
-        "pago_sem_decisao": sem_decisao,
-        "decidido_pendente": max(decidido - decidido_pago, Decimal("0")),
+        "valor": totais["valor"],
+        "devido": totais["devido"],
+        "decidido": totais["decidido"],
+        "decidido_pago": totais["pago_decidido"],
+        "realizado": totais["realizado"],
+        "pago_sem_decisao": max(totais["realizado"] - totais["pago_decidido"], Decimal("0")),
+        "decidido_pendente": totais["decidido"],
     }
     return {
         **{chave: str(valor.quantize(CENTAVO)) for chave, valor in valores.items()},
