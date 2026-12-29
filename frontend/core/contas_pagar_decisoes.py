@@ -237,9 +237,10 @@ def resumo_filtrado(itens, dia):
 
     Cada título traz da API quanto soma no dia (``no_dia``): valor =
     devido + decidido + o pago do título do dia (vencimento ou decisão);
-    realizado = baixas feitas no dia.
+    realizado = baixas feitas no dia, divididas entre as do próprio
+    vencimento (``realizado_no_vencimento``) e as de outros vencimentos.
     """
-    faixas = ("valor", "devido", "decidido", "realizado", "pago_decidido")
+    faixas = ("valor", "devido", "decidido", "realizado", "pago_decidido", "realizado_no_vencimento")
     totais = dict.fromkeys(faixas, Decimal("0"))
     decisoes = 0
     for item in itens:
@@ -257,6 +258,9 @@ def resumo_filtrado(itens, dia):
         "realizado": totais["realizado"],
         "pago_sem_decisao": max(totais["realizado"] - totais["pago_decidido"], Decimal("0")),
         "decidido_pendente": totais["decidido"],
+        # Realizado dividido: baixa no próprio vencimento x outros vencimentos.
+        "realizado_no_vencimento": totais["realizado_no_vencimento"],
+        "realizado_outros_vencimentos": max(totais["realizado"] - totais["realizado_no_vencimento"], Decimal("0")),
     }
     return {
         **{chave: str(valor.quantize(CENTAVO)) for chave, valor in valores.items()},
