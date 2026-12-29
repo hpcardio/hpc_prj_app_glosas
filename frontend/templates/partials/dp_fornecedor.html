@@ -24,9 +24,9 @@
       <strong class="account-group-count">{{ grupo.titulos|length }} título{{ grupo.titulos|length|pluralize }}</strong>
     </header>
     <table class="table dp-titulos">
-      <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:10%"><col style="width:22%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col></colgroup>
+      <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:10%"><col style="width:22%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col>{% if pode_alterar_vencimento %}<col class="dp-col-acao">{% endif %}</colgroup>
       <thead>
-        <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor original</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th>Decisão</th></tr>
+        <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor original</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th>Decisão</th>{% if pode_alterar_vencimento %}<th class="dp-col-acao">Ação</th>{% endif %}</tr>
       </thead>
       {% for t in grupo.titulos %}
       <tbody class="dp-titulo" x-data="dpHistorico('{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}')">
@@ -35,7 +35,7 @@
           <td class="dp-titulo-cel"><strong class="dp-titulo-num">{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}<span>/{{ t.numero_parcela }}</span>{% endif %}</strong>{% if t.empresa %}<small class="dp-titulo-emp" title="{{ t.empresa }}">{{ t.empresa }}</small>{% endif %}</td>
           <td><strong class="dp-doc-num">{{ t.numero_documento|default:'-' }}</strong>{% if t.descricao_conta %}<small class="dp-doc-desc">{{ t.descricao_conta }}</small>{% endif %}{% if t.codigo_conta_contabil %}<small class="dp-classif" title="Conta contábil">Conta {{ t.codigo_conta_contabil }}{% if t.conta_contabil %} · {{ t.conta_contabil }}{% endif %}</small>{% endif %}{% if t.classificacao %}<small class="dp-classif" title="Classificação no MV (M_CONPAG_RES)">Classif.: {{ t.classificacao }}</small>{% endif %}{% if t.centros_custo %}<small class="dp-classif" title="Centro de custo">C. custo: {% for c in t.centros_custo %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}</td>
           <td><span class="dp-tipo dp-tipo--{{ t.tipo }}">{% if t.tipo == 'acordo' %}Acordo{% else %}Recorrente{% endif %}</span></td>
-          <td>{{ t.data_vencimento|api_date }}{% if t.atrasado %}<small class="dp-atraso">em atraso</small>{% endif %}{% if t.data_vencimento_original %}<small>orig. {{ t.data_vencimento_original|api_date }}</small>{% endif %}<button type="button" class="dp-hist-toggle" :class="{ 'is-open': aberto }" @click="alternar()" :aria-expanded="aberto" aria-controls="dp-hist-{{ t.codigo_parcela }}"><span aria-hidden="true">&#9656;</span> Histórico</button>{% if pode_alterar_vencimento and t.selecionavel %}<button type="button" class="dp-prorrogar-btn" data-url="{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}" data-titulo="{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %}" data-fornecedor="{{ grupo.nome }}" data-vencimento="{{ t.data_vencimento|default:'' }}" data-saldo="{{ t.saldo|br_currency }}" data-acordo="{% if t.classificacao|upper == 'ACORDO' %}1{% endif %}" @click="$dispatch('dp-prorrogar', { ...$el.dataset })">Alterar vencimento</button>{% endif %}</td>
+          <td>{{ t.data_vencimento|api_date }}{% if t.atrasado %}<small class="dp-atraso">em atraso</small>{% endif %}{% if t.data_vencimento_original %}<small>orig. {{ t.data_vencimento_original|api_date }}</small>{% endif %}<button type="button" class="dp-hist-toggle" :class="{ 'is-open': aberto }" @click="alternar()" :aria-expanded="aberto" aria-controls="dp-hist-{{ t.codigo_parcela }}"><span aria-hidden="true">&#9656;</span> Histórico</button></td>
           <td class="dp-num">R$ {{ t.valor|br_currency }}</td>
           <td class="dp-num">R$ {{ t.saldo|br_currency }}</td>
           <td class="dp-num">{% if t.pago_no_dia != '0.00' %}R$ {{ t.pago_no_dia|br_currency }}{% else %}—{% endif %}</td>
@@ -46,9 +46,10 @@
             {% if pode_decidir and t.decisao.situacao != 'pago' %}<button class="btn btn-link btn-sm dp-desfazer" name="desfazer_id" value="{{ t.decisao.id }}" formnovalidate @click="if (!confirm('Desfazer a decisão de pagar este título?')) $event.preventDefault()">Desfazer</button>{% endif %}
             {% endif %}
           </td>
+          {% if pode_alterar_vencimento %}<td class="dp-col-acao">{% if t.selecionavel %}<button type="button" class="dp-prorrogar-btn" data-url="{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}" data-titulo="{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %}" data-fornecedor="{{ grupo.nome }}" data-vencimento="{{ t.data_vencimento|default:'' }}" data-saldo="{{ t.saldo|br_currency }}" data-acordo="{% if t.classificacao|upper == 'ACORDO' %}1{% endif %}" @click="$dispatch('dp-prorrogar', { ...$el.dataset })" title="Alterar o vencimento deste título no MV">Alterar vencimento</button>{% endif %}</td>{% endif %}
         </tr>
         <tr class="dp-hist-row" id="dp-hist-{{ t.codigo_parcela }}" x-show="aberto" x-cloak>
-          <td colspan="{% if pode_decidir %}9{% else %}8{% endif %}">
+          <td colspan="{% if pode_decidir %}{% if pode_alterar_vencimento %}10{% else %}9{% endif %}{% elif pode_alterar_vencimento %}9{% else %}8{% endif %}">
             <div class="dp-hist">
               <div class="dp-hist-cab">
                 <strong>Histórico de vencimento · título {{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %}</strong>

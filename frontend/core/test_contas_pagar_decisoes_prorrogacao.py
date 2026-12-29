@@ -50,6 +50,10 @@ class ProrrogacaoNaTelaTests(TestCase):
         )
         self.assertContains(response, 'data-vencimento="2026-12-20" data-saldo="100,00" data-acordo=""')
         self.assertContains(response, "passa a contar como Acordo", count=1)
+        # O botão fica numa coluna própria ("Ação"), no fim da linha do título.
+        self.assertContains(response, '<th class="dp-col-acao">Ação</th>')
+        self.assertContains(response, '<td class="dp-col-acao"><button type="button" class="dp-prorrogar-btn"')
+        self.assertContains(response, '<td colspan="10">')
         # Legenda atualizada: cards seguem os filtros de conteúdo.
         self.assertContains(response, "também recalculam os cards do dia")
         self.assertNotContains(response, "Os filtros afetam somente a lista")
