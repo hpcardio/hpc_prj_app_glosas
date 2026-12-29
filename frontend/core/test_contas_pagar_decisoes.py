@@ -65,6 +65,7 @@ def payload(pode_decidir=True):
             _item(1, 10, "LAVANDERIA ALFA", 5, "normal", "2026-12-20", "100.00",
                   _decisao(7, HOJE, "100.00", "aguardando"),
                   codigo_conta_contabil=4101, conta_contabil="SERVICOS DE LAVANDERIA",
+                  codigo_processo=12, processo="Fornecedores",
                   centros_custo=[{"codigo": 3, "nome": "CENTRO CIRURGICO"}, {"codigo": 7, "nome": "UTI ADULTO"}]),
             _item(5, 20, "CLINICA BETA", None, "acordo", "2026-12-21", "30.00", pago_no_dia="30.00"),
             _item(2, 20, "CLINICA BETA", None, "acordo", HOJE, "50.00",
@@ -160,6 +161,11 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, '<option value="4101" >4101 · SERVICOS DE LAVANDERIA</option>', html=False)
         self.assertContains(response, "Conta 4101 · SERVICOS DE LAVANDERIA")
         self.assertContains(response, "C. custo: CENTRO CIRURGICO, UTI ADULTO")
+        self.assertContains(response, "Processo: 12 · Fornecedores")
+        self.assertContains(response, "Processo:", count=1)
+        response, _ = self._get({"data": HOJE, "q": "fornecedores"})
+        self.assertContains(response, "LAVANDERIA ALFA")
+        self.assertNotContains(response, "CLINICA BETA")
         response, _ = self._get({"data": HOJE, "centro_custo": "7"})
         self.assertContains(response, "LAVANDERIA ALFA")
         self.assertContains(response, "CLINICA BETA")

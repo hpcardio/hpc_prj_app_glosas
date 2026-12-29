@@ -41,7 +41,7 @@ class DecisoesExcelTests(TestCase):
     def test_planilha_so_com_os_titulos_filtrados(self):
         titulos, filtros = self._exportar({"tipo": "acordo"})
         linhas = list(titulos.iter_rows(min_row=2, values_only=True))
-        self.assertEqual([(l[0], l[3], l[10]) for l in linhas],
+        self.assertEqual([(l[0], l[3], l[11]) for l in linhas],
                          [("CLINICA BETA", "1005/1", "Acordo"), ("CLINICA BETA", "1002/1", "Acordo")])
         cabecalho = [c.value for c in titulos[1]]
         saldo = cabecalho.index("Saldo")
@@ -63,6 +63,7 @@ class DecisoesExcelTests(TestCase):
         self.assertEqual(dados["Fornecedor"], "LAVANDERIA ALFA")
         self.assertEqual(dados["Centro de custo"], "3 · CENTRO CIRURGICO; 7 · UTI ADULTO")
         self.assertEqual(dados["Conta contábil"], "4101 · SERVICOS DE LAVANDERIA")
+        self.assertEqual(dados["Processo"], "12 · Fornecedores")
         self.assertEqual((dados["Valor decidido"], dados["Decidido por"]), (100.0, "Diretora Financeira"))
         self.assertEqual(dados["Decidido em"], datetime(2026, 12, 23, 9, 10))
         self.assertEqual(dados["Em atraso"], "Sim")
