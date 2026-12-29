@@ -246,3 +246,13 @@ a.dp-card.is-active { border-color: #1f6f8b; box-shadow: inset 0 0 0 1px #1f6f8b
 /* Realizado dividido: vencimento do dia x outros vencimentos. */
 .dp-card .dp-card-estrato { display: flex; justify-content: space-between; gap: 8px; }
 .dp-card .dp-card-estrato b { color: #0f6b5d; font-variant-numeric: tabular-nums; }
+/* Calendário estreito (menu lateral aberto, zoom): o valor desce para a
+   linha de baixo, alinhado à direita, em vez de vazar do card do dia. */
+.dp-semana { container-type: inline-size; }
+.dp-dia-linha { flex-wrap: wrap; column-gap: 6px; row-gap: 0; }
+.dp-dia-linha b { margin-left: auto; }
+.dp-dia-alerta { overflow-wrap: anywhere; }
+@container (max-width: 1440px) {
+  .dp-dia-linha { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .dp-dia-linha b { justify-self: end; margin-left: 0; }
+}
