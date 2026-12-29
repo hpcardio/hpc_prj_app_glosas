@@ -685,11 +685,11 @@ def contas_pagar_decisoes(request):
         "centros_custo_indisponiveis": bool((dados or {}).get("centros_custo_indisponiveis")),
         "voltar": "?" + urlencode({**query, "page": pagination["page"]}),
         "exportar_url": "?" + urlencode({**query, "exportar": "xlsx"}),
-        # Alterar vencimento no MV: login MV no topo e limites da data (a API
-        # recusa mais de 31 dias para trás ou mais de um ano à frente).
+        # Alterar vencimento no MV (modal): login MV no topo; a API recusa
+        # mais de 31 dias para trás (para frente não há limite, como no MV).
         "mostrar_login_mv": mostrar_login_mv,
+        "pode_alterar_vencimento": mostrar_login_mv,
         "mv_vinculo": _mv_vinculo() if mostrar_login_mv else None,
         "vencimento_minimo": hoje - timedelta(days=31),
-        "vencimento_maximo": hoje + timedelta(days=366),
     }
     return render(request, "contas_pagar_decisoes.html", contexto)

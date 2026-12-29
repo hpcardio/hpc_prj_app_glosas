@@ -288,15 +288,15 @@ class DecisoesPagamentoTests(TestCase):
 
     def test_cada_titulo_tem_historico_de_vencimento(self):
         response, _ = self._get({"data": HOJE})
-        self.assertContains(response, "dpHistorico('/financeiro/contas-a-pagar/decisoes/vencimentos/1/', '2026-12-20')")
+        self.assertContains(response, "dpHistorico('/financeiro/contas-a-pagar/decisoes/vencimentos/1/')")
         self.assertContains(response, 'aria-controls="dp-hist-1"')
         self.assertContains(response, 'class="dp-hist-row" id="dp-hist-1" x-show="aberto" x-cloak')
-        self.assertContains(response, "<th>Matrícula</th><th>Usuário</th><th>Origem</th>", html=False)
-        # A alteração só aparece quando a API permitir (gravação no MV ligada).
-        self.assertContains(
-            response, 'x-if="dados && dados.pode_alterar_vencimento && dados.login_mv && dados.login_mv.pode_gravar"',
-            html=False,
-        )
+        # Histórico em linha do tempo compacta; sem formulário de alteração.
+        self.assertContains(response, 'class="dp-linha-tempo"')
+        self.assertNotContains(response, "dp-hist-form")
+        # Com a gravação desligada, nem botão nem modal.
+        self.assertNotContains(response, "dp-prorrogar-btn")
+        self.assertNotContains(response, 'x-data="dpProrrogar()"')
 
     def test_historico_de_vencimento_vem_da_api(self):
         historico = {"codigo_parcela": 1, "historico": [], "historico_mv_indisponivel": False,
