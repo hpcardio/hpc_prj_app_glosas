@@ -425,7 +425,7 @@ class CalendarioEstreitoTests(TestCase):
         self.assertIn("@container (max-width: 1080px) {\n  .dp-dia-linha { display: grid;", css)
         self.assertIn(".dp-dia-linha { flex-wrap: wrap;", css)
         template = (Path(settings.BASE_DIR) / "templates" / "contas_pagar_decisoes.html").read_text()
-        self.assertIn("decisoes-pagamento.css' %}?v=20261230-41", template)
+        self.assertIn("decisoes-pagamento.css' %}?v=20261230-42", template)
         self.assertIn('<b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b>', template)
 
 
@@ -537,6 +537,9 @@ class PagoEmELinhagemTests(TestCase):
 class ColunaDecisaoTests(TestCase):
     """A coluna Decisão não pode ser encoberta pelo botão da coluna Ação."""
 
+    def setUp(self):
+        DicasDosCardsTests.setUp(self)
+
     def test_colunas_fixas_deixam_espaco_para_decisao_e_acao(self):
         import re
         from pathlib import Path
@@ -546,13 +549,25 @@ class ColunaDecisaoTests(TestCase):
         base = Path(settings.BASE_DIR)
         parcial = (base / "templates" / "partials" / "dp_fornecedor.html").read_text(encoding="utf-8")
         css = (base / "static" / "css" / "decisoes-pagamento.css").read_text(encoding="utf-8")
-        larguras = [int(v) for v in re.findall(r'<col style="width:(\d+)%">', parcial)]
-        self.assertEqual(len(larguras), 8)
-        self.assertLessEqual(sum(larguras), 73)
-        self.assertIn('<col class="dp-col-decisao">', parcial)
-        self.assertIn("col.dp-col-acao { width: 136px; }", css)
-        # Tela estreita rola na horizontal em vez de sobrepor as colunas.
-        self.assertIn('<div class="dp-titulos-rolagem">\n    <table class="table dp-titulos">', parcial)
-        self.assertIn(".dp-titulos-rolagem { overflow-x: auto; }", css)
-        self.assertIn("table-layout: fixed; width: 100%; min-width: 1280px;", css)
+        self.assertIn('<col class="dp-c-titulo"><col class="dp-c-doc">', parcial)
+        self.assertNotIn('<col style="width:', parcial)
+        self.assertIn("col.dp-col-acao { width: 130px; }", css)
+        self.assertIn("  col.dp-c-doc { width: auto; }", css)
+        # Sem rolagem horizontal: a tabela se acomoda e compacta no card estreito.
+        self.assertNotIn("dp-titulos-rolagem", parcial)
+        self.assertNotIn("min-width: 1280px", css)
+        self.assertIn(".dp-titulos-secao { container-type: inline-size; }", css)
+        self.assertIn("@container (max-width: 1240px) {\n  .dp-titulos { font-size: .76rem; }", css)
+        self.assertIn("  .dp-titulos .dp-rs { display: none; }", css)
         self.assertIn("white-space: normal; text-align: center; cursor: pointer; }", css)
+
+    def test_decisao_mostra_so_o_selo_sem_valor_e_data(self):
+        dados = payload()
+        with patch(API_GET, return_value=dados), patch("core.contas_pagar_decisoes.datetime") as relogio:
+            relogio.now.return_value.date.return_value = date(2026, 12, 23)
+            response = self.client.get(URL, {"data": HOJE})
+        html = response.content.decode()
+        self.assertNotIn("<small title=", html)
+        self.assertIn("· Diretora Financeira em 23/12/2026 09:10", html)  # só no title do selo
+        self.assertIn("(detalhes no Histórico)", html)
+        self.assertIn('<td class="dp-num"><span class="dp-rs">R$ </span>', html)
