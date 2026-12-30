@@ -268,6 +268,16 @@ def resumo_filtrado(itens, dia):
     }
 
 
+def aderencia(resumo):
+    """Percentual do realizado do dia que teve decisão "Pagar" no Receita
+    Certa (ex.: "8,6%"); None quando nada foi baixado no dia."""
+    realizado = _dec(resumo.get("realizado"))
+    if realizado <= 0:
+        return None
+    percentual = (_dec(resumo.get("decidido_pago")) * 100 / realizado).quantize(Decimal("0.1"))
+    return f"{percentual}".replace(".", ",") + "%"
+
+
 def agrupar(itens, dia):
     """Títulos da pauta agrupados por fornecedor, na ordem da API."""
     grupos = {}
@@ -701,6 +711,7 @@ def contas_pagar_decisoes(request):
         "calendario": calendario(dados or {}, dia, hoje),
         "atalhos": atalhos(dia, hoje),
         "resumo": resumo,
+        "aderencia": aderencia(resumo),
         "cards_filtrados": cards_filtrados,
         "cards_links": cards_links,
         "faixa_rotulo": dict(FAIXAS).get(filtros.get("faixa")),

@@ -424,5 +424,49 @@ class CalendarioEstreitoTests(TestCase):
         self.assertIn("@container (max-width: 1080px) {\n  .dp-dia-linha { display: grid;", css)
         self.assertIn(".dp-dia-linha { flex-wrap: wrap;", css)
         template = (Path(settings.BASE_DIR) / "templates" / "contas_pagar_decisoes.html").read_text()
-        self.assertIn("decisoes-pagamento.css' %}?v=20261229-38", template)
+        self.assertIn("decisoes-pagamento.css' %}?v=20261230-39", template)
         self.assertIn('<b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b>', template)
+
+
+class DicasDosCardsTests(TestCase):
+    """"!" no canto dos cards Realizado (MV) e Pago sem decisão."""
+
+    def setUp(self):
+        session = self.client.session
+        session["api_access_token"] = "token"
+        session["api_user"] = {"id": 4, "nome": "Direção", "perfil": "usuario",
+                               "telas_permitidas": ["contas_pagar_operacao"]}
+        session.save()
+
+    def _get(self, dados):
+        with patch(API_GET, return_value=dados), patch("core.contas_pagar_decisoes.datetime") as relogio:
+            relogio.now.return_value.date.return_value = date(2026, 12, 23)
+            return self.client.get(URL, {"data": HOJE})
+
+    def test_cards_tem_o_icone_com_a_explicacao(self):
+        dados = payload()
+        dados["resumo"].update(realizado="200.00", decidido_pago="50.00", pago_sem_decisao="150.00")
+        conteudo = self._get(dados).content.decode()
+        self.assertEqual(conteudo.count('class="dp-card-info"'), 2)
+        self.assertIn("sem uma decisão “Pagar” registrada no Receita Certa", conteudo)
+        self.assertIn("Mostra a aderência às decisões da reunião", conteudo)
+        self.assertIn("Aderência do dia: 25,0% do realizado teve decisão no Receita Certa.", conteudo)
+        self.assertIn("Vencimento do dia: baixas de títulos que vencem neste dia.", conteudo)
+        self.assertIn("Outros vencimentos: baixas neste dia de títulos com outro vencimento", conteudo)
+        # O clique no "!" não aciona o filtro do card.
+        self.assertIn('@click.prevent.stop="aberta = !aberta"', conteudo)
+
+    def test_sem_baixa_no_dia_nao_mostra_aderencia(self):
+        dados = payload()
+        dados["resumo"].update(realizado="0.00", decidido_pago="0.00")
+        self.assertNotContains(self._get(dados), "Aderência do dia")
+
+
+class AderenciaTests(TestCase):
+    def test_percentual_do_realizado_com_decisao(self):
+        from core.contas_pagar_decisoes import aderencia
+
+        self.assertEqual(aderencia({"realizado": "674100.12", "decidido_pago": "57922.11"}), "8,6%")
+        self.assertEqual(aderencia({"realizado": "100.00", "decidido_pago": "100.00"}), "100,0%")
+        self.assertIsNone(aderencia({"realizado": "0.00", "decidido_pago": "0.00"}))
+        self.assertIsNone(aderencia({}))
