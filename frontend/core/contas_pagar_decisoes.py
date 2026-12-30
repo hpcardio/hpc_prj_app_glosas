@@ -131,6 +131,16 @@ def _na_faixa(item, faixa):
     return _dec(no_dia.get(faixa)) > 0
 
 
+def valor_decidido(decisao):
+    """O que a decisão cobre: o valor gravado + encargos lançados depois.
+
+    A API soma em ``valor_atual`` os juros/multas que o MV acrescentou ao
+    título depois da decisão (a decisão é do título, não de um valor).
+    """
+    decisao = decisao or {}
+    return _dec(decisao.get("valor_atual") or decisao.get("valor"))
+
+
 def _passa(item, filtros, dia):
     decisao = item.get("decisao")
     decidido_no_dia = bool(decisao and decisao.get("data_pagamento") == dia)
@@ -314,7 +324,7 @@ def agrupar(itens, dia):
         grupo["saldo"] += _dec(item.get("saldo"))
         grupo["pago_no_dia"] += _dec(item.get("pago_no_dia"))
         if item["decidido_no_dia"]:
-            grupo["decidido"] += _dec(decisao.get("valor"))
+            grupo["decidido"] += valor_decidido(decisao)
         vencimento = item.get("data_vencimento")
         if vencimento and (grupo["vencimento"] is None or vencimento < grupo["vencimento"]):
             grupo["vencimento"] = vencimento
@@ -343,11 +353,13 @@ COLUNAS_XLSX = (
     ("Vencimento original", 12, DATA_XLSX),
     ("Em atraso", 10, None),
     ("Valor original", 16, MOEDA),
+    ("Encargos no MV", 16, MOEDA),
     ("Saldo", 16, MOEDA),
     ("Pago no dia", 16, MOEDA),
     ("Pago em (baixa)", 22, None),
     ("Situação", 22, None),
     ("Valor decidido", 16, MOEDA),
+    ("Encargos após a decisão", 16, MOEDA),
     ("Decidido por", 24, None),
     ("Decidido em", 17, DATA_HORA_XLSX),
     ("Observação da decisão", 40, None),
@@ -426,11 +438,13 @@ def _aba_de_titulos(titulos_ws, grupos):
                 _data_xlsx(t.get("data_vencimento_original")),
                 "Sim" if t.get("atrasado") else "Não",
                 float(_dec(t.get("valor"))),
+                float(_dec((t.get("encargos") or {}).get("valor"))) if t.get("encargos") else None,
                 float(_dec(t.get("saldo"))),
                 float(_dec(t.get("pago_no_dia"))),
                 "; ".join(_data_br(p.get("data")) for p in t.get("pagamentos") or [] if p.get("data")),
                 t.get("situacao_rotulo") or "",
-                float(_dec(decisao.get("valor"))) if decisao else None,
+                float(valor_decidido(decisao)) if decisao else None,
+                float(_dec(decisao.get("acrescimo_apos_decisao"))) if _dec(decisao.get("acrescimo_apos_decisao")) else None,
                 decisao.get("decidido_por_nome") or "",
                 _data_xlsx(decisao.get("decidido_em")),
                 decisao.get("observacao") or "",
@@ -439,7 +453,7 @@ def _aba_de_titulos(titulos_ws, grupos):
             saldo += _dec(t.get("saldo"))
             pago += _dec(t.get("pago_no_dia"))
             if decidido_no_dia:
-                decidido += _dec(decisao.get("valor"))
+                decidido += valor_decidido(decisao)
     for indice, (_, largura, formato) in enumerate(COLUNAS_XLSX, start=1):
         letra = get_column_letter(indice)
         titulos_ws.column_dimensions[letra].width = largura
@@ -763,6 +777,7 @@ def contas_pagar_decisoes(request):
         "centros_custo": centros_custo,
         "contas_contabeis": contas_contabeis,
         "centros_custo_indisponiveis": bool((dados or {}).get("centros_custo_indisponiveis")),
+        "encargos_indisponiveis": bool((dados or {}).get("encargos_indisponiveis")),
         "voltar": "?" + urlencode({**query, "page": pagination["page"]}),
         "exportar_url": "?" + urlencode({**query, "exportar": "xlsx"}),
         # Alterar vencimento no MV (modal): login MV no topo; a API recusa
