@@ -171,9 +171,10 @@ class CardsFiltramAPautaTests(TestCase):
                 titulos = [t for t in self._titulos(response) if t < 90]
                 self.assertEqual(titulos, parcelas)
                 self.assertContains(response, f'<span>Títulos</span><strong>{len(parcelas)}</strong>', html=False)
-                # Só Devido e Decidido decidem; os outros cards só consultam.
+                # Só o Devido marca para pagar; os outros cards só consultam
+                # (no Decidido, só desfazer).
                 editaveis = [p for p in self._parcelas(response) if p < 90]
-                self.assertEqual(editaveis, parcelas if faixa in ("devido", "decidido") else [])
+                self.assertEqual(editaveis, parcelas if faixa == "devido" else [])
                 # Vencidos a decidir não somam no dia: a seção só aparece no
                 # Devido, para a direção decidir.
                 if faixa == "devido":

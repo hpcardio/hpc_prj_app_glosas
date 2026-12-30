@@ -166,10 +166,10 @@
       </div>
     </div>
 
-    <form method="post" class="dp-pauta-form" x-data="dpPauta({{ acoes_decisao|yesno:'true,false' }} && '{{ filtros.faixa|default:'' }}' === 'devido', '{{ dia|date:'Y-m-d' }}')" @change="contar()" @submit="enviar($event)">
+    <form method="post" class="dp-pauta-form" x-data="dpPauta({{ pode_marcar|yesno:'true,false' }}, '{{ dia|date:'Y-m-d' }}')" @change="contar()" @submit="enviar($event)">
       {% csrf_token %}
       <input type="hidden" name="voltar" value="{{ voltar }}">
-      {% if acoes_decisao %}
+      {% if pode_marcar %}
       <div class="dp-decidir">
         <label for="dp-data-decisao">Pagar em</label>
         <input id="dp-data-decisao" class="form-control" type="date" name="data_decisao" value="{{ data_decisao }}" min="{{ hoje|date:'Y-m-d' }}">
@@ -179,8 +179,10 @@
         <span class="dp-decidir-status" x-show="aviso" x-text="aviso" role="status" x-cloak></span>
         <span class="dp-decidir-erro" x-show="erro" x-text="erro" role="alert" x-cloak></span>
       </div>
+      {% elif pode_desfazer %}
+      <p class="dp-somente-leitura">Títulos já autorizados: aqui só é possível desfazer a decisão (o título volta ao <a href="{{ card_devido_url }}" @click="loading = true">Devido</a>) ou alterar o vencimento. Para pagar em outro dia, desfaça e marque de novo no Devido.</p>
       {% elif pode_decidir %}
-      <p class="dp-somente-leitura">Visão só para consulta: os títulos com a caixa marcada já foram decididos. Para marcar para pagar, use o card <a href="{{ card_devido_url }}" @click="loading = true">Devido</a>; para desfazer ou trocar o dia, use o card Decidido.</p>
+      <p class="dp-somente-leitura">Visão só para consulta: os títulos com a caixa marcada já foram decididos. Para marcar para pagar, use o card <a href="{{ card_devido_url }}" @click="loading = true">Devido</a>; para desfazer, use o card Decidido.</p>
       {% elif not passado %}
       <p class="dp-somente-leitura">Somente a direção financeira registra decisões. Aqui você acompanha o que foi decidido.</p>
       {% endif %}

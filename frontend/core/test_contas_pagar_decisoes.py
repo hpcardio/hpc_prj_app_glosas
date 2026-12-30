@@ -156,10 +156,16 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, 'name="parcelas" value="2" data-saldo="50.00"')
         self.assertContains(response, 'name="data_decisao" value="2026-12-23"')
         self.assertContains(response, 'name="marcar"')
-        # Desfazer: na visão do card Decidido.
+        # Decidido: título já autorizado, só desfazer (ou alterar o
+        # vencimento); marcar de novo seria uma segunda autorização.
         response, _ = self._get({"data": HOJE, "faixa": "decidido"})
-        self.assertContains(response, 'name="parcelas" value="1"')
         self.assertContains(response, 'name="desfazer_id" value="7"')
+        self.assertNotContains(response, 'name="parcelas"')
+        self.assertNotContains(response, 'name="data_decisao"')
+        self.assertNotContains(response, 'name="marcar"')
+        self.assertNotContains(response, 'class="dp-todos"')
+        self.assertContains(response, "Títulos já autorizados")
+        self.assertRegex(response.content.decode(), r'dp-check-leitura" disabled checked title="Já decidido')
 
     def test_fora_de_devido_e_decidido_a_pauta_e_so_consulta(self):
         for params in ({}, {"faixa": "valor"}, {"faixa": "realizado"}):
