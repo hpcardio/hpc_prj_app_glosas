@@ -574,34 +574,39 @@ def _mensagem_de_erro(exc, padrao):
     return extract_api_error_message(exc)
 
 
+# Gravar a decisão confere todos os títulos no MV (~30 s): espera mais que o
+# API_TIMEOUT padrão para não avisar erro de algo que a API acabou gravando.
+TIMEOUT_REGISTRO = TIMEOUT
+# A pauta só decide nas visões do card Devido (marcar) e Decidido (desfazer
+# ou trocar o dia); nas outras os títulos aparecem só para consulta.
+FAIXAS_DE_DECISAO = ("devido", "decidido")
+
+
 def _registrar(request):
+    """Grava a decisão (ou o desfazer); devolve ``(ok, mensagem)``."""
     desfazer = request.POST.get("desfazer_id", "")
     try:
         if desfazer:
             if not desfazer.isdigit():
-                messages.error(request, "Decisão inválida.")
-                return
-            resposta = api_post(f"{DECISOES_PATH}/cancelar", {"ids": [int(desfazer)]})
+                return False, "Decisão inválida."
+            resposta = api_post(f"{DECISOES_PATH}/cancelar", {"ids": [int(desfazer)]}, timeout=TIMEOUT_REGISTRO)
         else:
             parcelas = [int(p) for p in request.POST.getlist("parcelas") if p.isdigit()]
             data = _data(request.POST.get("data_decisao"))
             if not parcelas:
-                messages.error(request, "Selecione ao menos um título para marcar como pagar.")
-                return
+                return False, "Selecione ao menos um título para marcar como pagar."
             if data is None:
-                messages.error(request, "Informe o dia do pagamento.")
-                return
+                return False, "Informe o dia do pagamento."
             resposta = api_post(DECISOES_PATH, {
                 "data": data.isoformat(),
                 "parcelas": parcelas,
                 "observacao": (request.POST.get("observacao") or "").strip()[:500] or None,
-            })
+            }, timeout=TIMEOUT_REGISTRO)
     except ApiError as exc:
-        messages.error(request, "Não foi possível registrar: " + _mensagem_de_erro(
+        return False, "Não foi possível registrar: " + _mensagem_de_erro(
             exc, "a API não respondeu a tempo. Confira a tela antes de repetir."
-        ))
-        return
-    messages.success(request, resposta.get("detail") or "Decisão registrada.")
+        )
+    return True, (resposta or {}).get("detail") or "Decisão registrada."
 
 
 def _json(dados, status=200):
@@ -652,7 +657,11 @@ def contas_pagar_decisoes_vencimento(request, codigo_parcela):
 @require_http_methods(["GET", "POST"])
 def contas_pagar_decisoes(request):
     if request.method == "POST":
-        _registrar(request)
+        ok, mensagem = _registrar(request)
+        # A pauta do card Devido grava por fetch e move os títulos na hora.
+        if "application/json" in request.headers.get("Accept", ""):
+            return _json({"detail": mensagem}, status=200 if ok else 422)
+        (messages.success if ok else messages.error)(request, mensagem)
         return redirect(request.path + _voltar(request))
 
     hoje_local = datetime.now(FUSO).date()
@@ -674,7 +683,11 @@ def contas_pagar_decisoes(request):
     centros_custo, contas_contabeis = opcoes_de_filtro([*todos, *vencidos_todos])
     itens = [i for i in todos if _passa(i, filtros, dia_texto)]
     grupos = agrupar(itens, dia_texto)
-    vencidos = [i for i in vencidos_todos if _passa(i, filtros, dia_texto)]
+    # Vencidos ficam fora dos cards: na visão do Devido aparecem para decidir.
+    filtros_vencidos = filtros
+    if filtros.get("faixa") == "devido":
+        filtros_vencidos = {c: v for c, v in filtros.items() if c != "faixa"}
+    vencidos = [i for i in vencidos_todos if _passa(i, filtros_vencidos, dia_texto)]
     grupos_vencidos = agrupar(vencidos, dia_texto)
     cards_filtrados = any(filtros.get(campo) for campo in FILTROS_DOS_CARDS)
     resumo = (dados or {}).get("resumo", {})
@@ -704,6 +717,7 @@ def contas_pagar_decisoes(request):
         for faixa, _ in FAIXAS
     }
     mostrar_login_mv = bool((dados or {}).get("pode_alterar_vencimento"))
+    pode_decidir = bool((dados or {}).get("pode_decidir")) and dia >= hoje
     vencidos_da_pagina, vencidos_pagination = paginar(
         grupos_vencidos, _pagina(request, "vpage"), {**query, "page": pagination["page"]}, "vpage"
     )
@@ -713,7 +727,9 @@ def contas_pagar_decisoes(request):
         "dia_semana": DIAS_SEMANA[dia.weekday()],
         "hoje": hoje,
         "passado": dia < hoje,
-        "pode_decidir": bool((dados or {}).get("pode_decidir")) and dia >= hoje,
+        "pode_decidir": pode_decidir,
+        "acoes_decisao": pode_decidir and filtros.get("faixa") in FAIXAS_DE_DECISAO,
+        "card_devido_url": "?" + urlencode({**sem_faixa, "faixa": "devido"}),
         "data_decisao": max(dia, hoje).isoformat(),
         "calendario": calendario(dados or {}, dia, hoje),
         "atalhos": atalhos(dia, hoje),

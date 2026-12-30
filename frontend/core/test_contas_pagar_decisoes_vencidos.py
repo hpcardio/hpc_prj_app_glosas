@@ -45,8 +45,10 @@ class VencidosADecidirTests(TestCase):
         self.assertContains(response, "1 título · 1 fornecedor")
         self.assertContains(response, '<strong class="dp-vencidos-total">R$ 200,00</strong>', html=False)
         self.assertContains(response, "FORNECEDOR VENCIDO 00")
-        # A direção marca o vencido no mesmo formulário da pauta.
-        self.assertContains(response, 'name="parcelas" value="90"')
+        # A direção marca o vencido no mesmo formulário da pauta (card Devido).
+        self.assertNotContains(response, 'name="parcelas" value="90"')
+        devido = self._get({"faixa": "devido"})
+        self.assertContains(devido, 'name="parcelas" value="90" data-saldo="200.00" data-vencido="1"')
         self.assertContains(response, 'aria-controls="dp-vencido-1"')
         # O vencido não entra no Devido do dia (vem da API) nem nos totais da lista.
         self.assertContains(response, "<small>Devido</small><strong>R$ 50,00</strong>", html=False)
@@ -150,6 +152,9 @@ class CardsFiltramAPautaTests(TestCase):
     def _parcelas(self, response):
         return [int(v) for v in re.findall(r'name="parcelas" value="(\d+)"', response.content.decode())]
 
+    def _titulos(self, response):
+        return [int(v) for v in re.findall(r'id="dp-hist-(\d+)"', response.content.decode())]
+
     def test_cada_card_mostra_so_os_titulos_da_faixa(self):
         casos = {
             # Devido + decidido + pago dos títulos do dia: o 5 venceu antes
@@ -163,10 +168,18 @@ class CardsFiltramAPautaTests(TestCase):
         for faixa, parcelas in casos.items():
             with self.subTest(faixa=faixa):
                 response = self._get({"faixa": faixa})
-                self.assertEqual(self._parcelas(response), parcelas)
+                titulos = [t for t in self._titulos(response) if t < 90]
+                self.assertEqual(titulos, parcelas)
                 self.assertContains(response, f'<span>Títulos</span><strong>{len(parcelas)}</strong>', html=False)
-                # Vencidos a decidir não somam no dia: a seção some.
-                self.assertNotContains(response, 'id="dp-vencidos"')
+                # Só Devido e Decidido decidem; os outros cards só consultam.
+                editaveis = [p for p in self._parcelas(response) if p < 90]
+                self.assertEqual(editaveis, parcelas if faixa in ("devido", "decidido") else [])
+                # Vencidos a decidir não somam no dia: a seção só aparece no
+                # Devido, para a direção decidir.
+                if faixa == "devido":
+                    self.assertContains(response, 'id="dp-vencidos"')
+                else:
+                    self.assertNotContains(response, 'id="dp-vencidos"')
                 # Os valores dos cards continuam os do dia.
                 self.assertContains(response, "<small>Devido</small><strong>R$ 50,00</strong>", html=False)
                 self.assertContains(response, "Filtrada pelo card")

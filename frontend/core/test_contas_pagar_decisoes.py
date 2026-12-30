@@ -1,5 +1,6 @@
 """Tela Contas a Pagar · Decisões de pagamento, com dados fictícios."""
 
+import re
 from datetime import date
 from unittest.mock import patch
 
@@ -150,10 +151,34 @@ class DecisoesPagamentoTests(TestCase):
         self.assertContains(response, "Somente a direção financeira registra decisões")
 
     def test_direcao_marca_titulos_e_desfaz(self):
-        response, _ = self._get({"data": HOJE})
-        self.assertContains(response, 'name="parcelas" value="1"')
+        # Marcar para pagar: só na visão do card Devido.
+        response, _ = self._get({"data": HOJE, "faixa": "devido"})
+        self.assertContains(response, 'name="parcelas" value="2" data-saldo="50.00"')
         self.assertContains(response, 'name="data_decisao" value="2026-12-23"')
+        self.assertContains(response, 'name="marcar"')
+        # Desfazer: na visão do card Decidido.
+        response, _ = self._get({"data": HOJE, "faixa": "decidido"})
+        self.assertContains(response, 'name="parcelas" value="1"')
         self.assertContains(response, 'name="desfazer_id" value="7"')
+
+    def test_fora_de_devido_e_decidido_a_pauta_e_so_consulta(self):
+        for params in ({}, {"faixa": "valor"}, {"faixa": "realizado"}):
+            with self.subTest(params=params):
+                response, _ = self._get({"data": HOJE, **params})
+                conteudo = response.content.decode()
+                self.assertNotContains(response, 'name="parcelas"')
+                self.assertNotContains(response, 'name="desfazer_id"')
+                self.assertNotContains(response, 'name="data_decisao"')
+                self.assertNotContains(response, 'class="dp-todos"')
+                self.assertContains(response, "Visão só para consulta")
+                self.assertIn("faixa=devido", conteudo)
+                # Decidido aparece marcado e travado; sem decisão, travado.
+                for caixa in re.findall(r'<input type="checkbox" class="form-check-input dp-check-leitura"[^>]*>', conteudo):
+                    self.assertIn(" disabled", caixa)
+        response, _ = self._get({"data": HOJE, "faixa": "valor"})
+        conteudo = response.content.decode()
+        self.assertRegex(conteudo, r'dp-check-leitura" disabled checked title="Já decidido: Pagar · aguardando"')
+        self.assertRegex(conteudo, r'dp-check-leitura" disabled title="Sem decisão')
 
     def test_somente_leitura_quando_a_api_nao_permite(self):
         response, _ = self._get({"data": HOJE}, payload(pode_decidir=False))
@@ -279,8 +304,27 @@ class DecisoesPagamentoTests(TestCase):
                 "parcelas": ["1", "2", "x"], "data_decisao": HOJE, "observacao": " prioridade ",
                 "voltar": "?data=2026-12-23&tipo=acordo",
             })
-        api_post.assert_called_once_with(API, {"data": HOJE, "parcelas": [1, 2], "observacao": "prioridade"})
+        # Gravar confere o MV inteiro: espera os 90 s, não o API_TIMEOUT.
+        api_post.assert_called_once_with(
+            API, {"data": HOJE, "parcelas": [1, 2], "observacao": "prioridade"}, timeout=90
+        )
         self.assertRedirects(response, URL + "?data=2026-12-23&tipo=acordo", fetch_redirect_response=False)
+
+    def test_post_por_fetch_responde_json(self):
+        with patch(API_POST, return_value={"detail": "1 título(s) marcado(s) para pagar em 23/12/2026."}):
+            response = self.client.post(
+                URL, {"parcelas": ["2"], "data_decisao": HOJE}, HTTP_ACCEPT="application/json"
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"detail": "1 título(s) marcado(s) para pagar em 23/12/2026."})
+        with patch(API_POST, side_effect=ApiError("tempo", status_code=None)):
+            response = self.client.post(
+                URL, {"parcelas": ["2"], "data_decisao": HOJE}, HTTP_ACCEPT="application/json"
+            )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("Confira a tela antes de repetir", response.json()["detail"])
+        response = self.client.post(URL, {"data_decisao": HOJE}, HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 422)
 
     def test_tipo_so_acordo_ou_recorrente(self):
         dados = payload()
@@ -383,7 +427,7 @@ class DecisoesPagamentoTests(TestCase):
         with patch(API_POST, side_effect=ApiError("proibido", status_code=403)) as api_post, \
                 patch("core.views.extract_api_error_message", return_value="Só a direção financeira registra decisões de pagamento."):
             response = self.client.post(URL, {"desfazer_id": "7", "voltar": "//externo"}, follow=False)
-        api_post.assert_called_once_with(API + "/cancelar", {"ids": [7]})
+        api_post.assert_called_once_with(API + "/cancelar", {"ids": [7]}, timeout=90)
         self.assertRedirects(response, URL + "?", fetch_redirect_response=False)
 
     def test_post_sem_titulos_nao_chama_a_api(self):
@@ -425,7 +469,7 @@ class CalendarioEstreitoTests(TestCase):
         self.assertIn("@container (max-width: 1080px) {\n  .dp-dia-linha { display: grid;", css)
         self.assertIn(".dp-dia-linha { flex-wrap: wrap;", css)
         template = (Path(settings.BASE_DIR) / "templates" / "contas_pagar_decisoes.html").read_text()
-        self.assertIn("decisoes-pagamento.css' %}?v=20261230-42", template)
+        self.assertIn("decisoes-pagamento.css' %}?v=20261230-43", template)
         self.assertIn('<b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b>', template)
 
 
