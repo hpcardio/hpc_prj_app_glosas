@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load core_extras %}
+{% block breadcrumb_label %}Receita Certa &gt; NÚCLEO GESTOR DE GLOSAS{% endblock %}
+{% block page_title %}Associação Manual{% endblock %}
+{% block content_class %}content--natural-scroll{% endblock %}
+{% block content %}
+{% include "partials/associacao_origem_tabs.html" with origem="ipm_sem_processo" %}
+
+<section class="panel filter-panel">
+  <form class="remessa-filters" method="get">
+    <input type="hidden" name="origem" value="ipm_sem_processo">
+    <div class="filter-row association-filter-row">
+      <div class="filter-group">
+        <label for="sp-nr">Protocolo (NR/TRUE)</label>
+        <input id="sp-nr" name="nr" value="{{ filtros.nr }}" class="form-control" inputmode="numeric" placeholder="Número do protocolo">
+      </div>
+      <div class="filter-group">
+        <label for="sp-competencia">Competência da realização</label>
+        <input id="sp-competencia" name="competencia" value="{{ filtros.competencia }}" class="form-control" inputmode="numeric" placeholder="MM/AAAA">
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-primary">Filtrar</button>
+        <a href="{{ request.path }}?origem=ipm_sem_processo" class="btn btn-outline-secondary">Limpar</a>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="panel results-summary-panel ipm-association-page">
+  <div class="panel-header">
+    <div class="results-heading">
+      <div>
+        <span class="panel-title">Protocolos do IPM sem processo</span>
+        {% if pagination.total %}<span class="results-subtitle">{{ pagination.start }}-{{ pagination.end }} de {{ pagination.total }} protocolos exibidos</span>{% endif %}
+      </div>
+    </div>
+    <p class="ipm-sp-explica">Glosas do demonstrativo do IPM que não chegaram ao Follow-Up porque o processo do protocolo não foi identificado (a cogestão do SPU não foi lida ou o processo ainda tramita). Informe o processo e confirme a remessa do MV sugerida pelas guias; as glosas entram no Follow-Up na próxima atualização do IPM.</p>
+    <div class="results-toolbar">
+      <div class="results-totals">
+        <span class="result-total"><span>Protocolos sem processo</span><strong>{{ resumo.protocolos }}</strong></span>
+        <span class="result-total result-total--treated"><span>Associados (aguardando atualização)</span><strong>{{ resumo.associados }}</strong></span>
+        <span class="result-total"><span>Valor glosado</span><strong>R$ {{ resumo.valor_glosado|br_currency }}</strong></span>
+      </div>
+      {% if pagination.total_pages > 1 %}
+      <div class="pagination-control">
+        {% if pagination.has_previous %}<a class="page-step" href="{{ pagination.previous_url }}">Anterior</a>{% else %}<span class="page-step page-step--disabled">Anterior</span>{% endif %}
+        <span>Página {{ pagination.page }} de {{ pagination.total_pages }}</span>
+        {% if pagination.has_next %}<a class="page-step" href="{{ pagination.next_url }}">Próxima</a>{% else %}<span class="page-step page-step--disabled">Próxima</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if consulta_indisponivel %}
+  <div class="service-unavailable">
+    <div class="service-unavailable-icon" aria-hidden="true">!</div>
+    <div><strong>Consulta temporariamente indisponível</strong><p>Não foi possível consultar os protocolos do IPM sem processo.</p></div>
+  </div>
+  {% elif not protocolos %}
+  <div class="empty-state"><strong>Nenhum protocolo sem processo</strong><p>Todas as glosas do demonstrativo do IPM têm processo identificado.</p></div>
+  {% else %}
+  <div class="ipm-association-list">
+    {% for p in protocolos %}
+    <article class="ipm-process-card" x-data="{ open: {% if forloop.first and not p.associacao %}true{% else %}false{% endif %} }">
+      <button type="button" class="ipm-process-header ipm-sp-header" @click="open = !open" :aria-expanded="open">
+        <span class="follow-up-glosa-chevron" :class="{ 'is-open': open }">&#9654;</span>
+        <span class="follow-up-glosa-card-field"><small>PROTOCOLO (NR)</small><strong>{{ p.nr }}</strong></span>
+        <span class="follow-up-glosa-card-field"><small>COMPETÊNCIA</small><strong>{{ p.competencia_producao }}</strong></span>
+        <span class="follow-up-glosa-card-field"><small>REALIZAÇÃO</small><strong>{{ p.realizacao_inicio_formatada }}{% if p.realizacao_fim_formatada != p.realizacao_inicio_formatada %} a {{ p.realizacao_fim_formatada }}{% endif %}</strong></span>
+        <span class="follow-up-glosa-card-field"><small>GLOSAS · GUIAS</small><strong>{{ p.quantidade_glosas }} · {{ p.quantidade_guias }}</strong></span>
+        <span class="follow-up-glosa-card-field follow-up-glosa-card-value"><small>VALOR DO PROTOCOLO</small><strong>{% if p.valor_protocolo %}R$ {{ p.valor_protocolo|br_currency }}{% else %}-{% endif %}</strong></span>
+        <span class="follow-up-glosa-card-field follow-up-glosa-card-value follow-up-glosa-card-value--danger"><small>GLOSADO</small><strong>R$ {{ p.valor_glosado|br_currency }}</strong></span>
+        {% if p.associacao %}<span class="association-status association-status--linked">{{ p.associacao.numero_processo }} · remessa {{ p.associacao.cd_remessa }}</span>{% else %}<span class="association-status">Aguardando processo</span>{% endif %}
+      </button>
+      <div class="ipm-process-body" x-show="open" x-cloak>
+        {% if p.associacao %}
+        <div class="ipm-sp-associado">
+          <p>Associado ao processo <strong>{{ p.associacao.numero_processo }}</strong>, remessa <strong>#{{ p.associacao.cd_remessa }}</strong>{% if p.associacao.usuario_nome %}, por {{ p.associacao.usuario_nome }}{% endif %} em {{ p.associacao.data_criacao_formatada }}. As glosas entram no Follow-Up na próxima atualização do IPM.</p>
+          <form method="post" onsubmit="return confirm('Excluir a associação do protocolo {{ p.nr }}? Ele voltará a ficar sem processo.')">
+            {% csrf_token %}
+            <input type="hidden" name="origem" value="ipm_sem_processo">
+            <input type="hidden" name="acao" value="excluir">
+            <input type="hidden" name="associacao_id" value="{{ p.associacao.id }}">
+            <input type="hidden" name="nr_filtro" value="{{ filtros.nr }}">
+            <input type="hidden" name="competencia_filtro" value="{{ filtros.competencia }}">
+            <input type="hidden" name="page" value="{{ pagination.page }}">
+            <button class="btn btn-outline-danger btn-sm">Excluir associação</button>
+          </form>
+        </div>
+        {% elif p.remessas_sugeridas %}
+        <form method="post" class="ipm-sp-form">
+          {% csrf_token %}
+          <input type="hidden" name="origem" value="ipm_sem_processo">
+          <input type="hidden" name="acao" value="associar">
+          <input type="hidden" name="nr" value="{{ p.nr }}">
+          <input type="hidden" name="competencia" value="{{ p.competencia_producao }}">
+          <input type="hidden" name="nr_filtro" value="{{ filtros.nr }}">
+          <input type="hidden" name="competencia_filtro" value="{{ filtros.competencia }}">
+          <input type="hidden" name="page" value="{{ pagination.page }}">
+          <div class="ipm-sp-passo">
+            <div class="association-step-heading"><span>1</span><div><strong>Remessa do MV</strong><small>Sugerida pelas guias das glosas do protocolo.</small></div></div>
+            <div class="ipm-sp-remessas">
+              {% for r in p.remessas_sugeridas %}
+              <label class="ipm-sp-remessa">
+                <input type="radio" name="cd_remessa" value="{{ r.cd_remessa }}" required {% if forloop.first %}checked{% endif %}>
+                <span class="ipm-sp-remessa__num">Remessa #{{ r.cd_remessa }}</span>
+                <span><small>COMPETÊNCIA</small><strong>{{ r.competencia|default:"-" }}</strong></span>
+                <span><small>VALOR TOTAL</small><strong>{% if r.valor_total %}R$ {{ r.valor_total|br_currency }}{% else %}-{% endif %}</strong></span>
+                <span><small>GUIAS EM COMUM</small><strong>{{ r.guias_encontradas }} de {{ p.quantidade_guias }}</strong></span>
+                {% if r.valor_igual_protocolo %}<span class="association-status association-status--linked">Valor igual ao do protocolo</span>{% endif %}
+                {% if r.processos %}<span class="ipm-sp-remessa__proc">Já citada em: {{ r.processos|join:", " }}</span>{% endif %}
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="ipm-sp-passo">
+            <div class="association-step-heading"><span>2</span><div><strong>Processo</strong><small>Processo de origem informado pelo IPM (ex.: P389864/2026).</small></div></div>
+            <div class="ipm-sp-processo">
+              <input name="numero_processo" class="form-control" required pattern="[Pp][0-9]{3,7}/[0-9]{4}" placeholder="P000000/AAAA" value="{{ p.processo_sugerido }}" aria-label="Processo do protocolo {{ p.nr }}">
+              <button class="btn btn-primary">Associar protocolo</button>
+            </div>
+          </div>
+        </form>
+        {% else %}
+        <div class="association-no-evidence">Nenhuma remessa do MV tem as guias deste protocolo.</div>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

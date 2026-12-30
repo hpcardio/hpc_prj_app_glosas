@@ -7454,6 +7454,10 @@ def associacoes_remessas_ipm(request):
     origem = request.POST.get("origem") or request.GET.get("origem")
     if origem == ORIGEM_ASSOCIACAO_MAIDA:
         return associacoes_maida(request)
+    if origem == "ipm_sem_processo":
+        from . import associacao_ipm_sem_processo
+
+        return associacao_ipm_sem_processo.view(request)
     if request.method == "POST":
         acao = (request.POST.get("acao") or "associar").strip()
         associacao_id = as_int_or_zero(request.POST.get("associacao_id"))

@@ -16120,3 +16120,23 @@ a.collapse-action { text-decoration: none; }
 .bx-efeitos { margin: 0; padding: 0 14px 10px 32px; color: var(--muted); font-size: 11px; }
 .cf-card--paga .follow-up-glosa-card-header { border-left-color: #1f6f49; }
 .cf-card--paga .cf-etapa { color: #1f6f49; }
+
+/* Associação Manual · IPM sem processo */
+.ipm-sp-explica { margin: 6px 0 10px; color: #4b6472; font-size: .84rem; line-height: 1.45; }
+.ipm-sp-header { grid-template-columns: 18px minmax(110px, .8fr) minmax(90px, .7fr) minmax(200px, 1.4fr) minmax(90px, .7fr) repeat(2, minmax(110px, .9fr)) minmax(170px, auto); }
+.ipm-sp-form { display: grid; gap: 14px; }
+.ipm-sp-passo { display: grid; gap: 8px; }
+.ipm-sp-remessas { display: grid; gap: 8px; }
+.ipm-sp-remessa { display: grid; grid-template-columns: 20px minmax(130px, auto) repeat(3, minmax(110px, 1fr)) minmax(170px, auto); align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #cddce5; border-radius: 7px; background: #fff; cursor: pointer; }
+.ipm-sp-remessa:has(input:checked) { border-color: #0f6b5d; box-shadow: inset 4px 0 0 #0f6b5d; }
+.ipm-sp-remessa small { display: block; color: #6b808b; font-size: .66rem; letter-spacing: .03em; }
+.ipm-sp-remessa__num { font-family: ui-monospace, monospace; font-weight: 700; color: #10364a; }
+.ipm-sp-remessa__proc { grid-column: 2 / -1; color: #5e7682; font-size: .76rem; }
+.ipm-sp-processo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ipm-sp-processo .form-control { max-width: 220px; text-transform: uppercase; }
+.ipm-sp-associado { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.ipm-sp-associado p { margin: 0; }
+@media (max-width: 1100px) {
+  .ipm-sp-header, .ipm-sp-remessa { grid-template-columns: 18px repeat(2, minmax(0, 1fr)); }
+}
+
