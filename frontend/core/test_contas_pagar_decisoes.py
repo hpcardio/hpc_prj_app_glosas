@@ -425,7 +425,7 @@ class CalendarioEstreitoTests(TestCase):
         self.assertIn("@container (max-width: 1080px) {\n  .dp-dia-linha { display: grid;", css)
         self.assertIn(".dp-dia-linha { flex-wrap: wrap;", css)
         template = (Path(settings.BASE_DIR) / "templates" / "contas_pagar_decisoes.html").read_text()
-        self.assertIn("decisoes-pagamento.css' %}?v=20261230-40", template)
+        self.assertIn("decisoes-pagamento.css' %}?v=20261230-41", template)
         self.assertIn('<b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b>', template)
 
 
@@ -532,3 +532,27 @@ class PagoEmELinhagemTests(TestCase):
         self.assertEqual(cabecalho[coluna - 1], "Pago no dia")
         valores = {linha[3]: linha[coluna] for linha in ws.iter_rows(min_row=2, values_only=True)}
         self.assertEqual(valores["1005/1"], "20/12/2026; 23/12/2026")
+
+
+class ColunaDecisaoTests(TestCase):
+    """A coluna Decisão não pode ser encoberta pelo botão da coluna Ação."""
+
+    def test_colunas_fixas_deixam_espaco_para_decisao_e_acao(self):
+        import re
+        from pathlib import Path
+
+        from django.conf import settings
+
+        base = Path(settings.BASE_DIR)
+        parcial = (base / "templates" / "partials" / "dp_fornecedor.html").read_text(encoding="utf-8")
+        css = (base / "static" / "css" / "decisoes-pagamento.css").read_text(encoding="utf-8")
+        larguras = [int(v) for v in re.findall(r'<col style="width:(\d+)%">', parcial)]
+        self.assertEqual(len(larguras), 8)
+        self.assertLessEqual(sum(larguras), 73)
+        self.assertIn('<col class="dp-col-decisao">', parcial)
+        self.assertIn("col.dp-col-acao { width: 136px; }", css)
+        # Tela estreita rola na horizontal em vez de sobrepor as colunas.
+        self.assertIn('<div class="dp-titulos-rolagem">\n    <table class="table dp-titulos">', parcial)
+        self.assertIn(".dp-titulos-rolagem { overflow-x: auto; }", css)
+        self.assertIn("table-layout: fixed; width: 100%; min-width: 1280px;", css)
+        self.assertIn("white-space: normal; text-align: center; cursor: pointer; }", css)

@@ -23,8 +23,9 @@
       <span class="account-group-title">Títulos do fornecedor</span>
       <strong class="account-group-count">{{ grupo.titulos|length }} título{{ grupo.titulos|length|pluralize }}</strong>
     </header>
+    <div class="dp-titulos-rolagem">
     <table class="table dp-titulos">
-      <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:9%"><col style="width:20%"><col style="width:8%"><col style="width:10%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col>{% if pode_alterar_vencimento %}<col class="dp-col-acao">{% endif %}</colgroup>
+      <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:8%"><col style="width:18%"><col style="width:7%"><col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col class="dp-col-decisao">{% if pode_alterar_vencimento %}<col class="dp-col-acao">{% endif %}</colgroup>
       <thead>
         <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor original</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th title="Data de pagamento/baixa no MV">Pago em</th><th>Decisão</th>{% if pode_alterar_vencimento %}<th class="dp-col-acao">Ação</th>{% endif %}</tr>
       </thead>
@@ -113,6 +114,7 @@
       </tbody>
       {% endfor %}
     </table>
+    </div>
     </section>
   </div>
 </article>
