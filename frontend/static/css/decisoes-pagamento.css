@@ -118,7 +118,8 @@
 
 /* Títulos dentro do card: cada registro bem separado (faixas alternadas,
    divisória forte e respiro) e o número do título em destaque. */
-.dp-titulos { margin: 0; font-size: .84rem; table-layout: fixed; width: 100%; border-collapse: separate; border-spacing: 0; }
+.dp-titulos-rolagem { overflow-x: auto; }
+.dp-titulos { margin: 0; font-size: .84rem; table-layout: fixed; width: 100%; min-width: 1280px; border-collapse: separate; border-spacing: 0; }
 .dp-titulos > thead > tr > th { padding: 8px 10px; border-bottom: 2px solid #cddce5; background: #f1f6f8; font-size: .7rem; letter-spacing: .03em; text-transform: uppercase; color: #4b6472; }
 .dp-titulos > tbody > tr > td { padding: 12px 10px; border-bottom: 1px solid #c9d9e1; vertical-align: top; }
 /* Um tbody por título (linha do título + linha do histórico). */
@@ -211,9 +212,9 @@
 
 /* Botão e modal "Alterar vencimento". */
 /* Coluna própria "Ação" no fim da linha do título. */
-col.dp-col-acao { width: 150px; }
+col.dp-col-acao { width: 136px; }
 .dp-titulos th.dp-col-acao, .dp-titulos td.dp-col-acao { text-align: right; white-space: nowrap; }
-.dp-prorrogar-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #0f6b5d; border-radius: 6px; background: #fff; color: #0f6b5d; font-size: .74rem; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+.dp-prorrogar-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #0f6b5d; border-radius: 6px; background: #fff; color: #0f6b5d; font-size: .74rem; font-weight: 700; line-height: 1.2; white-space: normal; text-align: center; cursor: pointer; }
 .dp-prorrogar-btn:hover { background: #0f6b5d; color: #fff; }
 .dp-prorrogar-btn:focus-visible { outline: 2px solid #0f6b5d; outline-offset: 2px; }
 .dp-modal { position: fixed; inset: 0; z-index: 1060; display: grid; place-items: center; padding: 16px; }
