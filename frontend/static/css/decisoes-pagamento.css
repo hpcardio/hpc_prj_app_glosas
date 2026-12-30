@@ -71,6 +71,7 @@
 .dp-decidir input[type=date] { width: 150px; }
 .dp-obs { width: 280px; }
 .dp-decidir-dica { font-size: .78rem; color: #5e7682; }
+.dp-titulos .dp-encargos, .dp-encargos { display: block; margin-top: 2px; font-size: .7rem; font-weight: 700; color: #b3261e; white-space: nowrap; cursor: help; }
 .dp-decidir-status { font-size: .8rem; font-weight: 600; color: #1f6f4a; }
 .dp-decidir-erro { font-size: .8rem; font-weight: 600; color: #b3261e; }
 .dp-check-leitura:disabled { opacity: 1; cursor: not-allowed; }

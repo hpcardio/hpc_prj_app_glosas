@@ -475,7 +475,7 @@ class CalendarioEstreitoTests(TestCase):
         self.assertIn("@container (max-width: 1080px) {\n  .dp-dia-linha { display: grid;", css)
         self.assertIn(".dp-dia-linha { flex-wrap: wrap;", css)
         template = (Path(settings.BASE_DIR) / "templates" / "contas_pagar_decisoes.html").read_text()
-        self.assertIn("decisoes-pagamento.css' %}?v=20261230-43", template)
+        self.assertIn("decisoes-pagamento.css' %}?v=20261230-44", template)
         self.assertIn('<b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b>', template)
 
 

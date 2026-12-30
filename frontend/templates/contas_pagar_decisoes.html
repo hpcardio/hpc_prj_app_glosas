@@ -5,7 +5,7 @@
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block topbar_acoes %}{% if mostrar_login_mv %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261230-43">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261230-44">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -124,6 +124,7 @@
       </div>
       </div>
     </form>
+    {% if encargos_indisponiveis %}<p class="dp-aviso" role="status">O log do MV não respondeu: os encargos (juros/multas lançados no valor do título) não aparecem agora, e um título decidido com encargos lançados depois pode mostrar a diferença no Devido. Tente de novo em instantes.</p>{% endif %}
     {% if centros_custo_indisponiveis %}<p class="dp-aviso" role="status">O MV não respondeu ao consultar os centros de custo. A pauta está completa, mas o filtro por centro de custo ficou indisponível; tente de novo em instantes.</p>{% endif %}
   </section>
 
