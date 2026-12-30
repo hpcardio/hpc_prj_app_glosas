@@ -331,7 +331,8 @@ class DecisoesPagamentoTests(TestCase):
         self.assertNotContains(response, "dp-prorrogar-btn")
         self.assertNotContains(response, 'x-data="dpProrrogar()"')
         self.assertNotContains(response, "dp-col-acao")
-        self.assertContains(response, '<td colspan="9">')
+        # Coluna "Pago em" (data de pagamento/baixa) entra na tabela.
+        self.assertContains(response, '<td colspan="10">')
 
     def test_historico_de_vencimento_vem_da_api(self):
         historico = {"codigo_parcela": 1, "historico": [], "historico_mv_indisponivel": False,
@@ -424,7 +425,7 @@ class CalendarioEstreitoTests(TestCase):
         self.assertIn("@container (max-width: 1080px) {\n  .dp-dia-linha { display: grid;", css)
         self.assertIn(".dp-dia-linha { flex-wrap: wrap;", css)
         template = (Path(settings.BASE_DIR) / "templates" / "contas_pagar_decisoes.html").read_text()
-        self.assertIn("decisoes-pagamento.css' %}?v=20261230-39", template)
+        self.assertIn("decisoes-pagamento.css' %}?v=20261230-40", template)
         self.assertIn('<b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b>', template)
 
 
@@ -470,3 +471,64 @@ class AderenciaTests(TestCase):
         self.assertEqual(aderencia({"realizado": "100.00", "decidido_pago": "100.00"}), "100,0%")
         self.assertIsNone(aderencia({"realizado": "0.00", "decidido_pago": "0.00"}))
         self.assertIsNone(aderencia({}))
+
+
+class PagoEmELinhagemTests(TestCase):
+    """Pauta com a data de pagamento/baixa e histórico com a linhagem."""
+
+    def setUp(self):
+        DicasDosCardsTests.setUp(self)
+
+    def _get(self, dados, params=None):
+        with patch(API_GET, return_value=dados), patch("core.contas_pagar_decisoes.datetime") as relogio:
+            relogio.now.return_value.date.return_value = date(2026, 12, 23)
+            return self.client.get(URL, {"data": HOJE, "situacao": "todas", **(params or {})})
+
+    def test_pauta_mostra_a_data_de_pagamento_baixa(self):
+        dados = payload()
+        item = next(i for i in dados["itens"] if i["codigo_parcela"] == 5)
+        item["pagamentos"] = [{"data": "2026-12-23", "valor": "30.00", "processo": "Débito C/C"}]
+        conteudo = self._get(dados).content.decode()
+        self.assertIn('<th title="Data de pagamento/baixa no MV">Pago em</th>', conteudo)
+        self.assertIn('<span title="Baixa no MV: R$ 30,00 · Débito C/C">23/12/2026</span>', conteudo)
+
+    def test_varias_baixas_mostram_data_e_valor(self):
+        dados = payload()
+        item = next(i for i in dados["itens"] if i["codigo_parcela"] == 5)
+        item["pagamentos"] = [
+            {"data": "2026-12-20", "valor": "10.00", "processo": None},
+            {"data": "2026-12-23", "valor": "20.00", "processo": None},
+        ]
+        conteudo = self._get(dados).content.decode()
+        self.assertIn("20/12/2026 <small>R$ 10,00</small>", conteudo)
+        self.assertIn("23/12/2026 <small>R$ 20,00</small>", conteudo)
+
+    def test_historico_tem_a_linhagem_com_matricula_e_nome(self):
+        conteudo = self._get(payload()).content.decode()
+        self.assertIn('aria-label="Linhagem do título"', conteudo)
+        self.assertIn('x-for="(e, i) in dados.linhagem"', conteudo)
+        self.assertIn('title="Matrícula (login MV)" x-text="e.login_mv', conteudo)
+        self.assertIn("rotulo(tipo)", conteudo)
+        self.assertIn("dados.linhagem_mv_indisponivel", conteudo)
+
+    def test_excel_leva_a_data_da_baixa(self):
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        dados = payload()
+        for item in dados["itens"]:
+            item["pagamentos"] = []
+        item = next(i for i in dados["itens"] if i["codigo_parcela"] == 5)
+        item["pagamentos"] = [
+            {"data": "2026-12-20", "valor": "10.00", "processo": None},
+            {"data": "2026-12-23", "valor": "20.00", "processo": None},
+        ]
+        with patch(API_GET, return_value=dados):
+            response = self.client.get(URL, {"data": HOJE, "situacao": "todas", "exportar": "xlsx"})
+        ws = load_workbook(BytesIO(response.content))["Títulos"]
+        cabecalho = [c.value for c in ws[1]]
+        coluna = cabecalho.index("Pago em (baixa)")
+        self.assertEqual(cabecalho[coluna - 1], "Pago no dia")
+        valores = {linha[3]: linha[coluna] for linha in ws.iter_rows(min_row=2, values_only=True)}
+        self.assertEqual(valores["1005/1"], "20/12/2026; 23/12/2026")

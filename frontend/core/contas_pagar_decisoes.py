@@ -345,12 +345,18 @@ COLUNAS_XLSX = (
     ("Valor original", 16, MOEDA),
     ("Saldo", 16, MOEDA),
     ("Pago no dia", 16, MOEDA),
+    ("Pago em (baixa)", 22, None),
     ("Situação", 22, None),
     ("Valor decidido", 16, MOEDA),
     ("Decidido por", 24, None),
     ("Decidido em", 17, DATA_HORA_XLSX),
     ("Observação da decisão", 40, None),
 )
+
+
+def _data_br(texto):
+    """'2026-12-28' -> '28/12/2026'."""
+    return "/".join(reversed(texto[:10].split("-"))) if texto else ""
 
 
 def _data_xlsx(texto):
@@ -422,6 +428,7 @@ def _aba_de_titulos(titulos_ws, grupos):
                 float(_dec(t.get("valor"))),
                 float(_dec(t.get("saldo"))),
                 float(_dec(t.get("pago_no_dia"))),
+                "; ".join(_data_br(p.get("data")) for p in t.get("pagamentos") or [] if p.get("data")),
                 t.get("situacao_rotulo") or "",
                 float(_dec(decisao.get("valor"))) if decisao else None,
                 decisao.get("decidido_por_nome") or "",

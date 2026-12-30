@@ -272,3 +272,26 @@ a.dp-card.is-active { border-color: #1f6f8b; box-shadow: inset 0 0 0 1px #1f6f8b
 .dp-card .dp-card-info:hover, .dp-card .dp-card-info.is-aberta { border-color: #1f6f8b; background: #eef6f9; }
 .dp-card .dp-card-info::after { content: attr(data-dica); position: absolute; top: calc(100% + 6px); right: -8px; z-index: 30; display: none; width: min(320px, 80vw); padding: 9px 11px; border-radius: 8px; color: #fff; background: #10364a; box-shadow: 0 6px 18px rgba(16, 54, 74, .25); font-size: .74rem; font-weight: 500; line-height: 1.4; text-align: left; white-space: pre-line; }
 .dp-card .dp-card-info:hover::after, .dp-card .dp-card-info.is-aberta::after { display: block; }
+/* Pauta: data de pagamento/baixa de cada título. */
+.dp-pago-em span { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dp-pago-em small { color: #5e7682; font-size: .7rem; }
+/* Histórico do título: linhagem (do lançamento até hoje). */
+.dp-linhagem { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed #cddce5; }
+.dp-linhagem-lista { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; font-size: .78rem; }
+.dp-ev { display: grid; grid-template-columns: 136px 112px 34px minmax(160px, 1.1fr) minmax(0, 2fr); align-items: baseline; gap: 4px 10px; padding: 5px 4px 5px 12px; border-left: 2px solid #cfdfe8; position: relative; }
+.dp-ev::before { content: ""; position: absolute; left: -5px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: #8aa4b1; }
+.dp-ev + .dp-ev { border-top: 1px solid #eef3f6; }
+.dp-ev-tipo { font-weight: 700; color: #123f52; }
+.dp-ev-quem { min-width: 0; overflow-wrap: anywhere; }
+.dp-ev-desc { min-width: 0; color: #4b6472; overflow-wrap: anywhere; }
+.dp-ev--lancamento::before, .dp-ev--importacao::before { background: #0f5a6e; }
+.dp-ev--baixa::before { background: #0f6b5d; }
+.dp-ev--baixa .dp-ev-tipo { color: #0f6b5d; }
+.dp-ev--estorno::before, .dp-ev--decisao_cancelada::before { background: #b91c1c; }
+.dp-ev--estorno .dp-ev-tipo { color: #b91c1c; }
+.dp-ev--decisao::before { background: #1d4ed8; }
+.dp-ev--prorrogacao::before { background: #d98c2b; }
+@container (max-width: 900px) {
+  .dp-ev { grid-template-columns: 136px 1fr; }
+  .dp-ev-quem, .dp-ev-desc { grid-column: 2; }
+}
