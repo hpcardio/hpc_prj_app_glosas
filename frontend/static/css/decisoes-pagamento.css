@@ -265,3 +265,10 @@ a.dp-card.is-active { border-color: #1f6f8b; box-shadow: inset 0 0 0 1px #1f6f8b
   .dp-dia-linha { display: grid; grid-template-columns: minmax(0, 1fr); }
   .dp-dia-linha b { justify-self: end; margin-left: 0; }
 }
+/* "!" no canto do card com a explicação (passar o mouse ou clicar). */
+.dp-card { position: relative; }
+.dp-card:has(.dp-card-info) > small { padding-right: 22px; }
+.dp-card .dp-card-info { overflow: visible; white-space: normal; position: absolute; top: 7px; right: 8px; display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid #8aa4b1; border-radius: 50%; color: #1f6f8b; background: #fff; font-size: .72rem; font-weight: 800; line-height: 1; cursor: help; }
+.dp-card .dp-card-info:hover, .dp-card .dp-card-info.is-aberta { border-color: #1f6f8b; background: #eef6f9; }
+.dp-card .dp-card-info::after { content: attr(data-dica); position: absolute; top: calc(100% + 6px); right: -8px; z-index: 30; display: none; width: min(320px, 80vw); padding: 9px 11px; border-radius: 8px; color: #fff; background: #10364a; box-shadow: 0 6px 18px rgba(16, 54, 74, .25); font-size: .74rem; font-weight: 500; line-height: 1.4; text-align: left; white-space: pre-line; }
+.dp-card .dp-card-info:hover::after, .dp-card .dp-card-info.is-aberta::after { display: block; }
