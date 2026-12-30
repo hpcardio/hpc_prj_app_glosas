@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% load static core_extras %}
+{% load static core_extras l10n %}
 {% block breadcrumb_label %}Financeiro · Contas a Pagar{% endblock %}
 {% block page_title %}Decisões de pagamento{% endblock %}
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block topbar_acoes %}{% if mostrar_login_mv %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261230-42">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261230-43">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -36,27 +36,27 @@
       {% for cel in calendario %}
       <a class="dp-dia{% if cel.selecionado %} is-selected{% endif %}{% if cel.hoje %} is-today{% endif %}{% if cel.passado %} is-past{% endif %}{% if cel.nao_pago %} has-alert{% endif %}" href="{{ cel.url }}" @click="loading = true"{% if cel.selecionado %} aria-current="date"{% endif %}>
         <span class="dp-dia-cab"><strong>{{ cel.semana }}</strong> {{ cel.dia|date:"d/m" }}{% if cel.hoje %} <em>hoje</em>{% endif %}</span>
-        <span class="dp-dia-linha dp-dia-valor{% if cel.valor|br_currency == '0,00' %} is-zero{% endif %}"><small>Valor do dia</small><b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b></span>
-        <span class="dp-dia-linha{% if cel.devido|br_currency == '0,00' %} is-zero{% endif %}"><small>Devido</small><b><i class="dp-moeda">R$ </i>{{ cel.devido|br_currency }}</b></span>
-        <span class="dp-dia-linha dp-decidido{% if cel.decidido|br_currency == '0,00' %} is-zero{% endif %}"><small>Decidido</small><b><i class="dp-moeda">R$ </i>{{ cel.decidido|br_currency }}</b></span>
+        <span class="dp-dia-linha dp-dia-valor{% if cel.valor|br_currency == '0,00' %} is-zero{% endif %}"{% if cel.selecionado %} data-dp-soma="dia-valor" data-valor="{{ cel.valor|unlocalize }}"{% endif %}><small>Valor do dia</small><b><i class="dp-moeda">R$ </i>{{ cel.valor|br_currency }}</b></span>
+        <span class="dp-dia-linha{% if cel.devido|br_currency == '0,00' %} is-zero{% endif %}"{% if cel.selecionado %} data-dp-soma="dia-devido" data-valor="{{ cel.devido|unlocalize }}"{% endif %}><small>Devido</small><b><i class="dp-moeda">R$ </i>{{ cel.devido|br_currency }}</b></span>
+        <span class="dp-dia-linha dp-decidido{% if cel.decidido|br_currency == '0,00' %} is-zero{% endif %}"{% if cel.selecionado %} data-dp-soma="dia-decidido" data-valor="{{ cel.decidido|unlocalize }}"{% endif %}><small>Decidido</small><b><i class="dp-moeda">R$ </i>{{ cel.decidido|br_currency }}</b></span>
         <span class="dp-dia-linha dp-realizado{% if cel.realizado|br_currency == '0,00' %} is-zero{% endif %}"><small>Realizado</small><b><i class="dp-moeda">R$ </i>{{ cel.realizado|br_currency }}</b></span>
         {% if cel.nao_pago %}<span class="dp-dia-alerta" title="Devido + decidido sem baixa no MV">⚠ <i class="dp-moeda">R$ </i>{{ cel.pendente|br_currency }} não pago</span>{% endif %}
       </a>
       {% endfor %}
     </div>
     <div class="dp-semana-totais">
-      <span><small>Valor na semana</small><strong>R$ {{ totais_periodo.valor|br_currency }}</strong></span>
-      <span class="dp-pendente"><small>Devido na semana</small><strong>R$ {{ totais_periodo.devido|br_currency }}</strong></span>
-      <span class="dp-decidido"><small>Decidido na semana</small><strong>R$ {{ totais_periodo.decidido|br_currency }}</strong></span>
+      <span data-dp-soma="semana-valor" data-valor="{{ totais_periodo.valor|unlocalize }}"><small>Valor na semana</small><strong>R$ {{ totais_periodo.valor|br_currency }}</strong></span>
+      <span class="dp-pendente" data-dp-soma="semana-devido" data-valor="{{ totais_periodo.devido|unlocalize }}"><small>Devido na semana</small><strong>R$ {{ totais_periodo.devido|br_currency }}</strong></span>
+      <span class="dp-decidido" data-dp-soma="semana-decidido" data-valor="{{ totais_periodo.decidido|unlocalize }}"><small>Decidido na semana</small><strong>R$ {{ totais_periodo.decidido|br_currency }}</strong></span>
       <span class="dp-realizado"><small>Realizado na semana</small><strong>R$ {{ totais_periodo.realizado|br_currency }}</strong></span>
     </div>
   </section>
 
   {% if cards_filtrados %}<p class="dp-cards-filtrados" role="note">Cards do dia com os filtros aplicados (Tipo, Essencialidade, Classificação, Centro de custo, Conta e Busca). O calendário da semana continua com o total.</p>{% endif %}
   <section class="dp-resumo{% if cards_filtrados %} dp-resumo--filtrado{% endif %}" aria-label="Resumo do dia">
-    <a class="dp-card dp-card--valor{% if filtros.faixa == 'valor' %} is-active{% endif %}" href="{{ cards_links.valor }}" @click="loading = true"{% if filtros.faixa == 'valor' %} aria-current="true"{% endif %} title="Mostrar na pauta os títulos que somam no valor do dia"><small>Valor do dia</small><strong>R$ {{ resumo.valor|br_currency }}</strong><span>Devido + decidido + pago dos títulos do dia</span></a>
-    <a class="dp-card{% if filtros.faixa == 'devido' %} is-active{% endif %}" href="{{ cards_links.devido }}" @click="loading = true"{% if filtros.faixa == 'devido' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos com devido"><small>Devido</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Ainda sem decisão nem baixa</span></a>
-    <a class="dp-card dp-card--decidido{% if passado and resumo.decidido != '0.00' %} dp-card--erro{% endif %}{% if filtros.faixa == 'decidido' %} is-active{% endif %}" href="{{ cards_links.decidido }}" @click="loading = true"{% if filtros.faixa == 'decidido' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos decididos sem baixa"><small>{% if passado %}Decidido e não pago{% else %}Decidido{% endif %}</small><strong>R$ {{ resumo.decidido|br_currency }}</strong><span>{{ resumo.decisoes }} título(s) marcado(s) · falta baixar</span></a>
+    <a class="dp-card dp-card--valor{% if filtros.faixa == 'valor' %} is-active{% endif %}" href="{{ cards_links.valor }}" data-dp-soma="valor" data-valor="{{ resumo.valor|unlocalize }}" @click="loading = true"{% if filtros.faixa == 'valor' %} aria-current="true"{% endif %} title="Mostrar na pauta os títulos que somam no valor do dia"><small>Valor do dia</small><strong>R$ {{ resumo.valor|br_currency }}</strong><span>Devido + decidido + pago dos títulos do dia</span></a>
+    <a class="dp-card{% if filtros.faixa == 'devido' %} is-active{% endif %}" href="{{ cards_links.devido }}" data-dp-soma="devido" data-valor="{{ resumo.devido|unlocalize }}" @click="loading = true"{% if filtros.faixa == 'devido' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos com devido"><small>Devido</small><strong>R$ {{ resumo.devido|br_currency }}</strong><span>Ainda sem decisão nem baixa</span></a>
+    <a class="dp-card dp-card--decidido{% if passado and resumo.decidido != '0.00' %} dp-card--erro{% endif %}{% if filtros.faixa == 'decidido' %} is-active{% endif %}" href="{{ cards_links.decidido }}" data-dp-soma="decidido" data-valor="{{ resumo.decidido|unlocalize }}" data-dp-decisoes="{{ resumo.decisoes|default:0|unlocalize }}" @click="loading = true"{% if filtros.faixa == 'decidido' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos decididos sem baixa"><small>{% if passado %}Decidido e não pago{% else %}Decidido{% endif %}</small><strong>R$ {{ resumo.decidido|br_currency }}</strong><span>{{ resumo.decisoes }} título(s) marcado(s) · falta baixar</span></a>
     <a class="dp-card dp-card--realizado{% if filtros.faixa == 'realizado' %} is-active{% endif %}" href="{{ cards_links.realizado }}" @click="loading = true"{% if filtros.faixa == 'realizado' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos com pagamento baixado"><small>Realizado (MV)</small><strong>R$ {{ resumo.realizado|br_currency }}</strong><span class="dp-card-estrato" title="Baixas de títulos que vencem neste dia">Vencimento do dia <b>R$ {{ resumo.realizado_no_vencimento|br_currency }}</b></span><span class="dp-card-estrato" title="Baixas neste dia de títulos com outro vencimento (atrasados, antecipados ou decididos para o dia)">Outros vencimentos <b>R$ {{ resumo.realizado_outros_vencimentos|br_currency }}</b></span><span class="dp-card-info" x-data="{ aberta: false }" :class="{ 'is-aberta': aberta }" @click.prevent.stop="aberta = !aberta" @mouseleave="aberta = false" title="" role="note" aria-label="Realizado (MV): tudo o que o MV baixou neste dia.&#10;• Vencimento do dia: baixas de títulos que vencem neste dia.&#10;• Outros vencimentos: baixas neste dia de títulos com outro vencimento (atrasados, antecipados ou decididos para este dia).&#10;Vencimento do dia + Outros vencimentos = Realizado." data-dica="Realizado (MV): tudo o que o MV baixou neste dia.&#10;• Vencimento do dia: baixas de títulos que vencem neste dia.&#10;• Outros vencimentos: baixas neste dia de títulos com outro vencimento (atrasados, antecipados ou decididos para este dia).&#10;Vencimento do dia + Outros vencimentos = Realizado.">!</span></a>
     <a class="dp-card{% if filtros.faixa == 'sem_decisao' %} is-active{% endif %}" href="{{ cards_links.sem_decisao }}" @click="loading = true"{% if filtros.faixa == 'sem_decisao' %} aria-current="true"{% endif %} title="Mostrar na pauta só os títulos pagos sem decisão"><small>Pago sem decisão</small><strong>R$ {{ resumo.pago_sem_decisao|br_currency }}</strong><span>Parte do realizado sem decisão</span><span class="dp-card-info" x-data="{ aberta: false }" :class="{ 'is-aberta': aberta }" @click.prevent.stop="aberta = !aberta" @mouseleave="aberta = false" title="" role="note" aria-label="Pago sem decisão: pagamentos baixados no MV neste dia sem uma decisão “Pagar” registrada no Receita Certa.&#10;Mostra a aderência às decisões da reunião: quanto menor este valor, mais os pagamentos seguiram o que foi decidido no Receita Certa.&#10;Realizado = pago com decisão + pago sem decisão.{% if aderencia %}&#10;Aderência do dia: {{ aderencia }} do realizado teve decisão no Receita Certa.{% endif %}" data-dica="Pago sem decisão: pagamentos baixados no MV neste dia sem uma decisão “Pagar” registrada no Receita Certa.&#10;Mostra a aderência às decisões da reunião: quanto menor este valor, mais os pagamentos seguiram o que foi decidido no Receita Certa.&#10;Realizado = pago com decisão + pago sem decisão.{% if aderencia %}&#10;Aderência do dia: {{ aderencia }} do realizado teve decisão no Receita Certa.{% endif %}">!</span></a>
   </section>
@@ -144,8 +144,8 @@
       </div>
       <div class="results-toolbar">
         <div class="results-totals">
-          <span class="result-total"><span>Títulos</span><strong>{{ quantidade_titulos }}</strong></span>
-          <span class="result-total result-total--value"><span>Saldo em aberto</span><strong>R$ {{ total_filtrado|br_currency }}</strong></span>
+          <span class="result-total" data-dp-soma="titulos" data-inteiro="1" data-valor="{{ quantidade_titulos|unlocalize }}"><span>Títulos</span><strong>{{ quantidade_titulos }}</strong></span>
+          <span class="result-total result-total--value" data-dp-soma="saldo" data-valor="{{ total_filtrado|unlocalize }}"><span>Saldo em aberto</span><strong>R$ {{ total_filtrado|br_currency }}</strong></span>
           <span class="result-total result-total--value dp-decidido"><span>Decidido no dia</span><strong>R$ {{ decidido_filtrado|br_currency }}</strong></span>
           <span class="result-total result-total--value dp-realizado"><span>Pago no dia</span><strong>R$ {{ pago_filtrado|br_currency }}</strong></span>
         </div>
@@ -166,24 +166,28 @@
       </div>
     </div>
 
-    <form method="post" class="dp-pauta-form" x-data="{ marcados: 0, contar() { this.marcados = this.$el.querySelectorAll('input[name=parcelas]:checked').length } }" @change="contar()">
+    <form method="post" class="dp-pauta-form" x-data="dpPauta({{ acoes_decisao|yesno:'true,false' }} && '{{ filtros.faixa|default:'' }}' === 'devido', '{{ dia|date:'Y-m-d' }}')" @change="contar()" @submit="enviar($event)">
       {% csrf_token %}
       <input type="hidden" name="voltar" value="{{ voltar }}">
-      {% if pode_decidir %}
+      {% if acoes_decisao %}
       <div class="dp-decidir">
         <label for="dp-data-decisao">Pagar em</label>
         <input id="dp-data-decisao" class="form-control" type="date" name="data_decisao" value="{{ data_decisao }}" min="{{ hoje|date:'Y-m-d' }}">
         <input class="form-control dp-obs" name="observacao" maxlength="500" placeholder="Observação da reunião (opcional)">
-        <button class="btn btn-primary" :disabled="!marcados" x-text="marcados ? `Marcar ${marcados} para pagar` : 'Marcar para pagar'">Marcar para pagar</button>
-        <span class="dp-decidir-dica">Marque títulos em um ou mais fornecedores desta página.</span>
+        <button class="btn btn-primary" name="marcar" value="1" :disabled="!marcados || enviando" x-text="marcados ? `Marcar ${marcados} para pagar` : 'Marcar para pagar'">Marcar para pagar</button>
+        <span class="dp-decidir-dica" x-show="!aviso && !erro">Marque títulos em um ou mais fornecedores desta página.</span>
+        <span class="dp-decidir-status" x-show="aviso" x-text="aviso" role="status" x-cloak></span>
+        <span class="dp-decidir-erro" x-show="erro" x-text="erro" role="alert" x-cloak></span>
       </div>
+      {% elif pode_decidir %}
+      <p class="dp-somente-leitura">Visão só para consulta: os títulos com a caixa marcada já foram decididos. Para marcar para pagar, use o card <a href="{{ card_devido_url }}" @click="loading = true">Devido</a>; para desfazer ou trocar o dia, use o card Decidido.</p>
       {% elif not passado %}
       <p class="dp-somente-leitura">Somente a direção financeira registra decisões. Aqui você acompanha o que foi decidido.</p>
       {% endif %}
 
       {% if vencidos %}
       <section id="dp-vencidos" class="dp-vencidos" x-data="{ aberto: {{ vencidos_abertos|yesno:'true,false' }} }" aria-label="Vencidos a decidir">
-        <button type="button" class="dp-vencidos-cab" @click="aberto = !aberto" :aria-expanded="aberto" aria-controls="dp-vencidos-lista">
+        <button type="button" class="dp-vencidos-cab" data-dp-soma="vencidos" data-valor="{{ vencidos_saldo|unlocalize }}" @click="aberto = !aberto" :aria-expanded="aberto" aria-controls="dp-vencidos-lista">
           <span class="follow-up-glosa-chevron" :class="{ 'is-open': aberto }" aria-hidden="true">&#9654;</span>
           <span class="dp-vencidos-titulo">Vencidos a decidir</span>
           <span class="dp-vencidos-qtd">{{ vencidos_titulos }} título{{ vencidos_titulos|pluralize }} · {{ vencidos_pagination.total }} fornecedor{{ vencidos_pagination.total|pluralize:"es" }}</span>
@@ -282,6 +286,97 @@
       if (!resposta.ok) throw new Error(corpo.detail || padrao);
       return corpo;
     }
+
+    // Pauta: na visão do card Devido, "Marcar para pagar" grava por fetch e
+    // move os títulos na hora (sai do Devido, soma no Decidido). Se a API
+    // recusar, os títulos e os totais voltam como estavam.
+    window.dpPauta = (otimista, dia) => ({
+      marcados: 0, enviando: false, aviso: '', erro: '',
+      contar() { this.marcados = this.$el.querySelectorAll('input[name=parcelas]:checked').length; },
+      ajustar(deltas, sinal = 1) {
+        Object.entries(deltas).forEach(([chave, delta]) => {
+          if (chave === 'decisoes') {
+            document.querySelectorAll('[data-dp-decisoes]').forEach((el) => {
+              const qtd = Number(el.dataset.dpDecisoes || 0) + sinal * delta;
+              el.dataset.dpDecisoes = String(qtd);
+              el.querySelectorAll('span').forEach((s) => {
+                if (/marcado\(s\)/.test(s.textContent)) s.textContent = s.textContent.replace(/^\d+/, String(qtd));
+              });
+            });
+            return;
+          }
+          document.querySelectorAll(`[data-dp-soma="${chave}"]`).forEach((el) => {
+            const valor = Number(el.dataset.valor || 0) + sinal * delta;
+            el.dataset.valor = valor.toFixed(2);
+            const alvo = el.querySelector('b, strong');
+            if (!alvo) return;
+            if (el.dataset.inteiro) { alvo.textContent = String(Math.round(valor)); return; }
+            const texto = `${alvo.querySelector('i') ? '' : 'R$ '}${dpMoeda(valor)}`;
+            if (alvo.lastChild && alvo.lastChild.nodeType === Node.TEXT_NODE) alvo.lastChild.textContent = texto;
+            else alvo.append(texto);
+          });
+        });
+      },
+      async enviar(evento) {
+        const botao = evento.submitter;
+        if (!otimista || !botao || botao.name !== 'marcar') return;
+        evento.preventDefault();
+        const form = this.$el;
+        const marcadas = [...form.querySelectorAll('input[name=parcelas]:checked')];
+        if (this.enviando || !marcadas.length) return;
+        const dados = new FormData(form);
+        dados.delete('marcar');
+        const mesmoDia = dados.get('data_decisao') === dia;
+        let doDia = 0; let vencido = 0; let qtdDia = 0;
+        const retirados = [];
+        const fornecedores = new Set();
+        marcadas.forEach((caixa) => {
+          const saldo = Number(caixa.dataset.saldo || 0);
+          if (caixa.dataset.vencido) { vencido += saldo; } else { doDia += saldo; qtdDia += 1; }
+          const linha = caixa.closest('tbody.dp-titulo');
+          fornecedores.add(linha.closest('.dp-fornecedor'));
+          retirados.push({ no: linha, pai: linha.parentNode, depois: linha.nextSibling });
+        });
+        const deltas = { devido: -doDia, 'dia-devido': -doDia, titulos: -qtdDia, saldo: -doDia, vencidos: -vencido };
+        if (mesmoDia) {
+          Object.assign(deltas, {
+            decidido: doDia + vencido, 'dia-decidido': doDia + vencido, decisoes: marcadas.length,
+            valor: vencido, 'dia-valor': vencido,
+            'semana-devido': -doDia, 'semana-decidido': doDia + vencido, 'semana-valor': vencido,
+          });
+        } else {
+          Object.assign(deltas, { valor: -doDia, 'dia-valor': -doDia });
+        }
+        retirados.forEach((r) => r.no.remove());
+        const vazios = [...fornecedores].filter((card) => !card.querySelector('tbody.dp-titulo'));
+        const cardsRetirados = vazios.map((card) => ({ no: card, pai: card.parentNode, depois: card.nextSibling }));
+        vazios.forEach((card) => card.remove());
+        this.ajustar(deltas);
+        this.contar();
+        this.enviando = true; this.erro = '';
+        this.aviso = `Registrando ${marcadas.length} título(s)...`;
+        try {
+          const resposta = await fetch(window.location.href, {
+            method: 'POST', body: dados, credentials: 'same-origin', headers: { Accept: 'application/json' },
+          });
+          const corpo = await dpLer(resposta, 'Não foi possível registrar a decisão.');
+          this.aviso = corpo.detail || 'Decisão registrada.';
+          const obs = form.querySelector('[name=observacao]');
+          if (obs) obs.value = '';
+        } catch (e) {
+          // Devolve na ordem inversa da retirada: títulos e depois fornecedores.
+          const devolver = (r) => r.pai.insertBefore(r.no, r.depois && r.depois.parentNode === r.pai ? r.depois : null);
+          [...retirados].reverse().forEach(devolver);
+          [...cardsRetirados].reverse().forEach(devolver);
+          this.ajustar(deltas, -1);
+          this.aviso = '';
+          this.erro = e.message;
+        } finally {
+          this.enviando = false;
+          this.contar();
+        }
+      },
+    });
 
     // Histórico de vencimento de um título: linha do tempo, carregada ao expandir.
     window.dpHistorico = (url) => ({

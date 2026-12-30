@@ -71,6 +71,9 @@
 .dp-decidir input[type=date] { width: 150px; }
 .dp-obs { width: 280px; }
 .dp-decidir-dica { font-size: .78rem; color: #5e7682; }
+.dp-decidir-status { font-size: .8rem; font-weight: 600; color: #1f6f4a; }
+.dp-decidir-erro { font-size: .8rem; font-weight: 600; color: #b3261e; }
+.dp-check-leitura:disabled { opacity: 1; cursor: not-allowed; }
 .dp-decidir .btn-primary:disabled { background: #e3eaee; border-color: #cddce5; color: #5e7682; opacity: 1; cursor: not-allowed; }
 .dp-somente-leitura { margin: 0; font-size: .82rem; color: #4b6472; }
 /* Cabeçalho do fornecedor: uma linha quando cabe (também com o menu aberto);

@@ -120,8 +120,8 @@ def api_get_stream(
     )
 
 
-def api_post(path: str, data: dict):
-    response = api_request("POST", path, json=data)
+def api_post(path: str, data: dict, timeout: int | float | None = None):
+    response = api_request("POST", path, timeout=timeout, json=data)
     try:
         return response.json()
     except ValueError as exc:
