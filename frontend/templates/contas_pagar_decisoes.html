@@ -5,7 +5,7 @@
 {% block content_class %}follow-up-compact content--natural-scroll{% endblock %}
 {% block topbar_acoes %}{% if mostrar_login_mv %}{% with mv_login_topo=True %}{% include "partials/mv_login_status.html" %}{% endwith %}{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261230-39">
+<link rel="stylesheet" href="{% static 'css/decisoes-pagamento.css' %}?v=20261230-40">
 
 <section class="dp-page" x-data="{ loading: false }">
   <header class="panel dp-toolbar">
@@ -273,6 +273,7 @@
   <script>
     const dpData = (valor) => (valor ? valor.slice(0, 10).split('-').reverse().join('/') : '—');
     const dpDataHora = (valor) => (valor ? `${dpData(valor)} ${valor.slice(11, 16)}`.trim() : '—');
+    const dpMoeda = (valor) => Number(valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const dpDias = (de, ate) => Math.round((Date.parse(ate.slice(0, 10)) - Date.parse(de.slice(0, 10))) / 86400000);
     async function dpLer(resposta, padrao) {
       const tipo = resposta.headers.get('Content-Type') || '';
@@ -309,6 +310,30 @@
       },
       data: dpData,
       dataHora: dpDataHora,
+      // Linhagem do título (lançamento, alterações, baixas, vencimentos, decisões).
+      rotulo(tipo) {
+        return ({
+          lancamento: 'Lançamento', importacao: 'Importação', alteracao: 'Alteração', baixa: 'Baixa',
+          estorno: 'Estorno', prorrogacao: 'Vencimento', decisao: 'Decisão', decisao_cancelada: 'Decisão desfeita',
+        })[tipo] || 'Evento';
+      },
+      quem(e) {
+        const nome = e.usuario_nome || '';
+        if (e.usuario_rc && e.usuario_rc !== nome) return nome ? `${nome} · RC: ${e.usuario_rc}` : e.usuario_rc;
+        return nome || '—';
+      },
+      descricao(e) {
+        const partes = [e.descricao];
+        if (e.tipo === 'baixa') {
+          if (e.data_pagamento) partes.push(`pago em ${dpData(e.data_pagamento)}`);
+          if (e.valor) partes.push(`R$ ${dpMoeda(e.valor)}`);
+          if (e.desconto) partes.push(`desconto R$ ${dpMoeda(e.desconto)}`);
+          if (e.acrescimo) partes.push(`acréscimo R$ ${dpMoeda(e.acrescimo)}`);
+        }
+        if (e.tipo === 'prorrogacao' && e.vencimento_novo) partes.push(`${dpData(e.vencimento_anterior)} → ${dpData(e.vencimento_novo)}`);
+        if (e.documento) partes.push(`doc. ${e.documento}`);
+        return partes.filter(Boolean).join(' · ');
+      },
     });
 
     // Modal "Alterar vencimento": grava no MV com o login MV do usuário.

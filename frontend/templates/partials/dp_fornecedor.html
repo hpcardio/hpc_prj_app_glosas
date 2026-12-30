@@ -24,9 +24,9 @@
       <strong class="account-group-count">{{ grupo.titulos|length }} título{{ grupo.titulos|length|pluralize }}</strong>
     </header>
     <table class="table dp-titulos">
-      <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:10%"><col style="width:22%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col>{% if pode_alterar_vencimento %}<col class="dp-col-acao">{% endif %}</colgroup>
+      <colgroup>{% if pode_decidir %}<col class="dp-col-check">{% endif %}<col style="width:9%"><col style="width:20%"><col style="width:8%"><col style="width:10%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col>{% if pode_alterar_vencimento %}<col class="dp-col-acao">{% endif %}</colgroup>
       <thead>
-        <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor original</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th>Decisão</th>{% if pode_alterar_vencimento %}<th class="dp-col-acao">Ação</th>{% endif %}</tr>
+        <tr>{% if pode_decidir %}<th class="dp-col-check"></th>{% endif %}<th>Título</th><th>Documento</th><th>Tipo</th><th>Vencimento</th><th class="dp-num">Valor original</th><th class="dp-num">Saldo</th><th class="dp-num">Pago no dia</th><th title="Data de pagamento/baixa no MV">Pago em</th><th>Decisão</th>{% if pode_alterar_vencimento %}<th class="dp-col-acao">Ação</th>{% endif %}</tr>
       </thead>
       {% for t in grupo.titulos %}
       <tbody class="dp-titulo" x-data="dpHistorico('{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}')">
@@ -39,6 +39,7 @@
           <td class="dp-num">R$ {{ t.valor|br_currency }}</td>
           <td class="dp-num">R$ {{ t.saldo|br_currency }}</td>
           <td class="dp-num">{% if t.pago_no_dia != '0.00' %}R$ {{ t.pago_no_dia|br_currency }}{% else %}—{% endif %}</td>
+          <td class="dp-pago-em">{% for p in t.pagamentos %}<span title="Baixa no MV: R$ {{ p.valor|br_currency }}{% if p.processo %} · {{ p.processo }}{% endif %}">{{ p.data|api_date }}{% if t.pagamentos|length > 1 %} <small>R$ {{ p.valor|br_currency }}</small>{% endif %}</span>{% empty %}—{% endfor %}</td>
           <td>
             <span class="dp-situacao {{ t.situacao_classe }}">{{ t.situacao_rotulo }}</span>
             {% if t.decisao %}
@@ -49,10 +50,10 @@
           {% if pode_alterar_vencimento %}<td class="dp-col-acao">{% if t.selecionavel %}<button type="button" class="dp-prorrogar-btn" data-url="{% url 'contas_pagar_decisoes_vencimento' t.codigo_parcela %}" data-titulo="{{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %}" data-fornecedor="{{ grupo.nome }}" data-vencimento="{{ t.data_vencimento|default:'' }}" data-saldo="{{ t.saldo|br_currency }}" data-acordo="{% if t.classificacao|upper == 'ACORDO' %}1{% endif %}" @click="$dispatch('dp-prorrogar', { ...$el.dataset })" title="Alterar o vencimento deste título no MV">Alterar vencimento</button>{% endif %}</td>{% endif %}
         </tr>
         <tr class="dp-hist-row" id="dp-hist-{{ t.codigo_parcela }}" x-show="aberto" x-cloak>
-          <td colspan="{% if pode_decidir %}{% if pode_alterar_vencimento %}10{% else %}9{% endif %}{% elif pode_alterar_vencimento %}9{% else %}8{% endif %}">
+          <td colspan="{% if pode_decidir %}{% if pode_alterar_vencimento %}11{% else %}10{% endif %}{% elif pode_alterar_vencimento %}10{% else %}9{% endif %}">
             <div class="dp-hist">
               <div class="dp-hist-cab">
-                <strong>Histórico de vencimento · título {{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %}</strong>
+                <strong>Histórico do título {{ t.codigo_contas_pagar|default:'-' }}{% if t.numero_parcela %}/{{ t.numero_parcela }}{% endif %} · vencimento</strong>
                 <span class="dp-hist-legenda">Alterações feitas no Receita Certa e prorrogações feitas direto no MV</span>
               </div>
               <p class="dp-hist-msg" x-show="carregando" role="status">Consultando o histórico...</p>
@@ -83,6 +84,29 @@
                   </template>
                 </ol>
               </template>
+              <section class="dp-linhagem" x-show="dados" aria-label="Linhagem do título">
+                <div class="dp-hist-cab">
+                  <strong>Linhagem do título</strong>
+                  <span class="dp-hist-legenda">Lançamento/importação, alterações, baixas, vencimentos e decisões · data/hora, matrícula e nome de quem fez</span>
+                </div>
+                <p class="dp-aviso" x-show="dados && dados.linhagem_mv_indisponivel && !dados.historico_mv_indisponivel">O log do MV não respondeu: aparecem só os vencimentos e o que foi feito no Receita Certa.</p>
+                <template x-if="dados && !(dados.linhagem || []).length">
+                  <p class="dp-hist-msg">Nenhum evento encontrado para este título.</p>
+                </template>
+                <template x-if="dados && (dados.linhagem || []).length">
+                  <ol class="dp-linhagem-lista">
+                    <template x-for="(e, i) in dados.linhagem" :key="i">
+                      <li class="dp-ev" :class="'dp-ev--' + e.tipo">
+                        <span class="dp-ev-quando dp-mono" x-text="e.sem_hora ? data(e.em) : dataHora(e.em)" :title="e.sem_hora ? 'O MV só guarda a data de lançamento deste título (sem hora)' : ''"></span>
+                        <span class="dp-ev-tipo" x-text="rotulo(e.tipo)"></span>
+                        <span class="dp-origem" :class="e.origem === 'receita_certa' ? 'dp-origem--rc' : 'dp-origem--mv'" x-text="e.origem === 'receita_certa' ? 'RC' : 'MV'"></span>
+                        <span class="dp-ev-quem"><span class="dp-mono" title="Matrícula (login MV)" x-text="e.login_mv || '—'"></span> <span x-text="quem(e)"></span></span>
+                        <span class="dp-ev-desc" x-text="descricao(e)" :title="e.justificativa ? 'Justificativa: ' + e.justificativa : (e.observacao || '')"></span>
+                      </li>
+                    </template>
+                  </ol>
+                </template>
+              </section>
             </div>
           </td>
         </tr>
