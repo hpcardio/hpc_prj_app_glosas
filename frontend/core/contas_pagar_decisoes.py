@@ -577,9 +577,10 @@ def _mensagem_de_erro(exc, padrao):
 # Gravar a decisão confere todos os títulos no MV (~30 s): espera mais que o
 # API_TIMEOUT padrão para não avisar erro de algo que a API acabou gravando.
 TIMEOUT_REGISTRO = TIMEOUT
-# A pauta só decide nas visões do card Devido (marcar) e Decidido (desfazer
-# ou trocar o dia); nas outras os títulos aparecem só para consulta.
-FAIXAS_DE_DECISAO = ("devido", "decidido")
+# Marcar para pagar só na visão do card Devido. No Decidido o título já está
+# autorizado: só desfazer (volta ao Devido) ou alterar o vencimento; marcar
+# de novo seria uma segunda autorização. Nas outras visões, só consulta.
+FAIXAS_DE_DESFAZER = ("devido", "decidido")
 
 
 def _registrar(request):
@@ -728,7 +729,8 @@ def contas_pagar_decisoes(request):
         "hoje": hoje,
         "passado": dia < hoje,
         "pode_decidir": pode_decidir,
-        "acoes_decisao": pode_decidir and filtros.get("faixa") in FAIXAS_DE_DECISAO,
+        "pode_marcar": pode_decidir and filtros.get("faixa") == "devido",
+        "pode_desfazer": pode_decidir and filtros.get("faixa") in FAIXAS_DE_DESFAZER,
         "card_devido_url": "?" + urlencode({**sem_faixa, "faixa": "devido"}),
         "data_decisao": max(dia, hoje).isoformat(),
         "calendario": calendario(dados or {}, dia, hoje),
