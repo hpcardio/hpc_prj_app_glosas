@@ -8022,8 +8022,8 @@ class CadastrarNotaTests(TestCase):
             'valor_nfse': '150.00',
             'cnpj_emissor': '00000000000191',
             'razao_social_emissor': 'EMPRESA FICTICIA LTDA',
-            'nfse_externa_row_hash': None,
-            'arquivo_disponivel': False,
+            'nfse_externa_row_hash': 'nacional-1',
+            'arquivo_disponivel': True,
         })
         self.configurar_api_acompanhamento(api_get, payload)
 
@@ -8037,11 +8037,13 @@ class CadastrarNotaTests(TestCase):
         self.assertContains(response, 'Emissor Nacional (nfse.gov.br)')
         self.assertContains(response, chave)
         self.assertContains(response, '1234')
+        self.assertContains(response, '>Visualizar NFS-e do Nacional</a>')
         self.assertContains(
             response,
-            'PDF no Emissor Nacional (o download pede captcha).',
+            '/requisicao/nfse-externas/nacional-1/pdf/?download=true',
         )
         self.assertNotContains(response, 'Baixar PDF do ISS')
+        self.assertNotContains(response, 'o download pede captcha')
         self.assertTrue(response.context['solicitacoes'][0]['nfse_emitida'])
 
     @patch('core.views.api_get')

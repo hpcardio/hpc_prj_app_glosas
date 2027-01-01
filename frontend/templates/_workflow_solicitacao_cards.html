@@ -500,7 +500,19 @@
           href="{% url 'solicitacoes_nota' %}?codigo_atendimento={{ solicitacao.codigo_atendimento }}"
         >Ver solicitação</a>
         {% endif %}
-        {% if solicitacao.arquivo_disponivel and solicitacao.nfse_externa_row_hash %}
+        {% if solicitacao.arquivo_disponivel and solicitacao.nfse_externa_row_hash and solicitacao.nfse_nacional %}
+        <a
+          class="workflow-action workflow-action--view"
+          href="{% url 'nfse_externa_pdf' solicitacao.nfse_externa_row_hash %}?download=false"
+          target="_blank"
+          rel="noopener"
+          title="DANFSe montado com os dados lidos do Emissor Nacional"
+        >Visualizar NFS-e do Nacional</a>
+        <a
+          class="workflow-action workflow-action--download"
+          href="{% url 'nfse_externa_pdf' solicitacao.nfse_externa_row_hash %}?download=true"
+        >Baixar PDF do Nacional</a>
+        {% elif solicitacao.arquivo_disponivel and solicitacao.nfse_externa_row_hash %}
         <a
           class="workflow-action workflow-action--view"
           href="{% url 'nfse_externa_pdf' solicitacao.nfse_externa_row_hash %}?download=false"
@@ -523,7 +535,7 @@
           href="{% url 'emissao_nfse_pdf' solicitacao.emissao_id %}?download=true"
         >Baixar PDF</a>
         {% elif solicitacao.nfse_nacional %}
-        <span class="workflow-emission-file-unavailable">PDF no Emissor Nacional (o download pede captcha).</span>
+        <span class="workflow-emission-file-unavailable">PDF do Nacional ainda não disponível.</span>
         {% elif solicitacao.nfse_externa %}
         <span class="workflow-emission-file-unavailable">PDF não disponível no ISS Fortaleza.</span>
         {% endif %}
