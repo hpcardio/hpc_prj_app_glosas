@@ -104,7 +104,19 @@
             <span class="is-wide"><small>Razão social</small><strong>{{ solicitacao.razao_social_emissor|default:"Não informada" }}</strong></span>
           </div>
         </section>
-        {% if solicitacao.nfse_externa %}
+        {% if solicitacao.nfse_nacional %}
+        <section class="workflow-detail-section workflow-detail-section--external-nfse">
+          <h3>NFS-e emitida no Ambiente Nacional</h3>
+          <div class="workflow-request-details">
+            <span><small>Origem</small><strong>Emissor Nacional (nfse.gov.br)</strong></span>
+            <span><small>CPF cruzado</small><strong>{{ solicitacao.nr_cpf|default:"Não informado" }}</strong></span>
+            <span><small>Número da NFS-e</small><strong>{{ solicitacao.numero_nfse|default:"Não informado" }}</strong></span>
+            <span><small>Valor da NFS-e</small><strong>{{ solicitacao.valor_nfse_formatado }}</strong></span>
+            <span><small>Emitida em</small><strong>{{ solicitacao.emissao_atualizada_em_formatada|default:"Não informado" }}</strong></span>
+            <span class="is-wide"><small>Chave de acesso</small><strong>{{ solicitacao.chave_acesso_nfse|default:"Não informada" }}</strong></span>
+          </div>
+        </section>
+        {% elif solicitacao.nfse_externa %}
         <section class="workflow-detail-section workflow-detail-section--external-nfse">
           <h3>NFS-e emitida diretamente no ISS Fortaleza</h3>
           <div class="workflow-request-details">
@@ -510,6 +522,8 @@
           class="workflow-action workflow-action--download"
           href="{% url 'emissao_nfse_pdf' solicitacao.emissao_id %}?download=true"
         >Baixar PDF</a>
+        {% elif solicitacao.nfse_nacional %}
+        <span class="workflow-emission-file-unavailable">PDF no Emissor Nacional (o download pede captcha).</span>
         {% elif solicitacao.nfse_externa %}
         <span class="workflow-emission-file-unavailable">PDF não disponível no ISS Fortaleza.</span>
         {% endif %}

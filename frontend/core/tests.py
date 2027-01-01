@@ -7815,7 +7815,7 @@ class CadastrarNotaTests(TestCase):
                 'valor_total': '120.00',
             },
             {
-                'status': 'EMITIDA_DIRETAMENTE_ISS',
+                'status': 'EMITIDA_AMBIENTE_NACIONAL',
                 'quantidade': 1,
                 'valor_total': '210.00',
             },
@@ -7865,9 +7865,10 @@ class CadastrarNotaTests(TestCase):
             1,
         )
         self.assertEqual(
-            cards['NFS-e localizada']['detalhe'],
+            cards['NFS-e no Ambiente Nacional']['detalhe'],
             'Valor total: R$ 210,00',
         )
+        self.assertNotIn('NFS-e localizada no ISS', cards)
         self.assertNotIn('NFS-e emitida pelo sistema', cards)
         self.assertNotIn('Sem solicitação', cards)
         self.assertNotIn('Aguardando validação', cards)
@@ -7893,7 +7894,7 @@ class CadastrarNotaTests(TestCase):
         self.assertContains(response, 'Total Particular, Prontorede e Pronto Check Up')
         self.assertContains(response, 'Recebidos sem NFS-e')
         self.assertContains(response, 'Aguardando recebimento no MV')
-        self.assertContains(response, 'NFS-e localizada')
+        self.assertContains(response, 'NFS-e no Ambiente Nacional')
         self.assertNotContains(response, 'Atendimentos validados')
         self.assertContains(response, 'Resumo do dia 29/07/2026')
         self.assertContains(response, 'Emissão de NFS-e')
@@ -8010,6 +8011,40 @@ class CadastrarNotaTests(TestCase):
         self.assertEqual(solicitacoes[1]['recebido_mv'], False)
 
     @patch('core.views.api_get')
+    def test_acompanhamento_exibe_nfse_do_ambiente_nacional(self, api_get):
+        payload = self.acompanhamento_pendencias_payload()
+        chave = '2304400' + '9' * 41 + 'AB'
+        payload['atendimentos'][0].update({
+            'status': 'EMITIDA_AMBIENTE_NACIONAL',
+            'nfse_origem': 'AMBIENTE_NACIONAL',
+            'chave_acesso_nfse': chave,
+            'numero_nfse': '1234',
+            'valor_nfse': '150.00',
+            'cnpj_emissor': '00000000000191',
+            'razao_social_emissor': 'EMPRESA FICTICIA LTDA',
+            'nfse_externa_row_hash': None,
+            'arquivo_disponivel': False,
+        })
+        self.configurar_api_acompanhamento(api_get, payload)
+
+        response = self.client.get(
+            '/requisicao/acompanhamento-particular/'
+            '?data_referencia=2026-07-15&data_selecionada=2026-07-29'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'NFS-e emitida no Ambiente Nacional')
+        self.assertContains(response, 'Emissor Nacional (nfse.gov.br)')
+        self.assertContains(response, chave)
+        self.assertContains(response, '1234')
+        self.assertContains(
+            response,
+            'PDF no Emissor Nacional (o download pede captcha).',
+        )
+        self.assertNotContains(response, 'Baixar PDF do ISS')
+        self.assertTrue(response.context['solicitacoes'][0]['nfse_emitida'])
+
+    @patch('core.views.api_get')
     def test_acompanhamento_filtros_de_convenio_e_status(self, api_get):
         self.configurar_api_acompanhamento(
             api_get,
@@ -8039,6 +8074,7 @@ class CadastrarNotaTests(TestCase):
             [
                 'PENDENTE_EMISSAO',
                 'AGUARDANDO_RECEBIMENTO',
+                'EMITIDA_AMBIENTE_NACIONAL',
                 'EMITIDA_DIRETAMENTE_ISS',
                 'EMITIDA',
             ],

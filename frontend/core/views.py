@@ -317,7 +317,11 @@ STATUS_ACOMPANHAMENTO_PARTICULAR = {
     "PENDENTE_EMISSAO": ("Recebido sem NFS-e", "erro"),
     "PROCESSANDO": ("Em processamento", "processando"),
     "EMITIDA": ("NFS-e emitida", "emitida"),
-    "EMITIDA_DIRETAMENTE_ISS": ("NFS-e localizada", "emitida"),
+    "EMITIDA_DIRETAMENTE_ISS": ("NFS-e localizada no ISS", "emitida"),
+    "EMITIDA_AMBIENTE_NACIONAL": (
+        "NFS-e no Ambiente Nacional",
+        "emitida",
+    ),
     "ERRO_EMISSAO": ("Erro na emissão", "erro"),
     "INATIVA": ("Solicitação inativa", "inativa"),
     "AGUARDANDO_RECEBIMENTO": (
@@ -329,8 +333,14 @@ STATUS_ACOMPANHAMENTO_PARTICULAR = {
 STATUS_FILTRO_ACOMPANHAMENTO_PARTICULAR = (
     "PENDENTE_EMISSAO",
     "AGUARDANDO_RECEBIMENTO",
+    "EMITIDA_AMBIENTE_NACIONAL",
     "EMITIDA_DIRETAMENTE_ISS",
     "EMITIDA",
+)
+STATUS_NFSE_LOCALIZADA_ACOMPANHAMENTO = (
+    "EMITIDA",
+    "EMITIDA_DIRETAMENTE_ISS",
+    "EMITIDA_AMBIENTE_NACIONAL",
 )
 CONVENIOS_ACOMPANHAMENTO_PARTICULAR = {
     "PARTICULAR": "Particular",
@@ -1879,12 +1889,16 @@ def acompanhamento_particular(request):
         solicitacao["pode_solicitar"] = bool(
             not solicitacao["id"] and status == "SEM_SOLICITACAO"
         )
-        solicitacao["nfse_emitida"] = status in {
-            "EMITIDA",
+        solicitacao["nfse_emitida"] = (
+            status in STATUS_NFSE_LOCALIZADA_ACOMPANHAMENTO
+        )
+        solicitacao["nfse_externa"] = status in {
             "EMITIDA_DIRETAMENTE_ISS",
+            "EMITIDA_AMBIENTE_NACIONAL",
         }
-        solicitacao["nfse_externa"] = (
-            status == "EMITIDA_DIRETAMENTE_ISS"
+        solicitacao["nfse_nacional"] = status == "EMITIDA_AMBIENTE_NACIONAL"
+        solicitacao["chave_acesso_nfse"] = atendimento.get(
+            "chave_acesso_nfse"
         )
         solicitacao["emissao_id"] = atendimento.get("emissao_id")
         solicitacao["lote_id"] = atendimento.get("lote_id")
@@ -1994,7 +2008,18 @@ def acompanhamento_particular(request):
             "sem-solicitacao",
             True,
         ),
-        ("EMITIDA_DIRETAMENTE_ISS", "NFS-e localizada", "emitida", True),
+        (
+            "EMITIDA_AMBIENTE_NACIONAL",
+            "NFS-e no Ambiente Nacional",
+            "emitida",
+            True,
+        ),
+        (
+            "EMITIDA_DIRETAMENTE_ISS",
+            "NFS-e localizada no ISS",
+            "emitida",
+            False,
+        ),
         ("EMITIDA", "NFS-e emitida pelo sistema", "emitida", False),
     )
     for status, label, classe, exibir_sem_registros in (
@@ -2010,10 +2035,7 @@ def acompanhamento_particular(request):
             "classe": classe,
         })
 
-    valor_emitido = valor_status(
-        "EMITIDA",
-        "EMITIDA_DIRETAMENTE_ISS",
-    )
+    valor_emitido = valor_status(*STATUS_NFSE_LOCALIZADA_ACOMPANHAMENTO)
     try:
         valor_total_dia_decimal = Decimal(
             str(valor_total_dia_selecionado or "0")
@@ -2025,8 +2047,7 @@ def acompanhamento_particular(request):
         Decimal("0"),
     )
     quantidade_emitida = quantidade_status(
-        "EMITIDA",
-        "EMITIDA_DIRETAMENTE_ISS",
+        *STATUS_NFSE_LOCALIZADA_ACOMPANHAMENTO
     )
     quantidade_nao_emitida = max(
         total_dia_selecionado - quantidade_emitida,
