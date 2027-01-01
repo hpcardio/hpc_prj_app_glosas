@@ -61,10 +61,17 @@
         <strong title="{{ solicitacao.convenio|default:'Não informado' }}">{{ solicitacao.convenio|default:"Não informado" }}</strong>
       </span>
       {% endif %}
+      {% if workflow_mode == "acompanhamento" %}
+      <span class="workflow-request-field workflow-request-field--location workflow-request-field--received">
+        <small>Recebido no MV</small>
+        <strong title="{% if solicitacao.recebido_mv %}{{ solicitacao.recebimento_origem_label }}{% else %}Sem recebimento no MV{% endif %}">{% if solicitacao.recebido_mv %}{{ solicitacao.recebimento_data_formatada }}{% else %}Não{% endif %}</strong>
+      </span>
+      {% else %}
       <span class="workflow-request-field workflow-request-field--location">
         <small>Local</small>
         <strong title="{{ solicitacao.local_label }}">{{ solicitacao.local_label }}</strong>
       </span>
+      {% endif %}
       <span class="workflow-request-field workflow-request-field--value">
         <small>{% if workflow_mode == "acompanhamento" or workflow_mode == "validacao" or workflow_mode == "emissao" %}Valor{% else %}Valor da nota{% endif %}</small>
         <strong title="{{ solicitacao.valor_nota_formatado|default:'Não informado' }}">{{ solicitacao.valor_nota_formatado|default:"Não informado" }}</strong>
@@ -176,6 +183,20 @@
           </div>
         </section>
 
+        <section class="workflow-detail-section workflow-particular-detail-section workflow-particular-receipt-section">
+          <h3>Recebimento no MV</h3>
+          <div class="workflow-request-details workflow-particular-request-details">
+            {% if solicitacao.recebido_mv %}
+            <span class="workflow-request-detail"><small>Origem</small><strong>{{ solicitacao.recebimento_origem_label }}</strong></span>
+            <span class="workflow-request-detail"><small>Recebido em</small><strong>{{ solicitacao.recebimento_data_formatada }}</strong></span>
+            <span class="workflow-request-detail"><small>Valor recebido</small><strong>{{ solicitacao.recebimento_valor_formatado|default:"Não informado" }}</strong></span>
+            {% else %}
+            <span class="workflow-request-detail is-wide"><small>Situação</small><strong>Sem recebimento registrado no MV para este atendimento.</strong></span>
+            {% endif %}
+          </div>
+        </section>
+
+        {% if solicitacao.id %}
         <section class="workflow-detail-section workflow-particular-detail-section workflow-particular-request-section">
           <h3>Dados da solicitação</h3>
           <div class="workflow-request-details workflow-particular-request-details">
@@ -198,6 +219,7 @@
           {% include "_workflow_emitter_form.html" %}
           {% endif %}
         </section>
+        {% endif %}
       </div>
       {% else %}
       <div class="workflow-request-details">

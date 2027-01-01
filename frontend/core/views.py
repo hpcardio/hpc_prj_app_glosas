@@ -314,19 +314,32 @@ STATUS_ACOMPANHAMENTO_PARTICULAR = {
     "PENDENTE_VALIDACAO": ("Aguardando validação", "pendente"),
     "RECUSADA": ("Solicitação recusada", "recusada"),
     "VALIDADA": ("Validada para emissão", "validada"),
-    "PENDENTE_EMISSAO": ("Aguardando emissão", "emissao"),
+    "PENDENTE_EMISSAO": ("Recebido sem NFS-e", "erro"),
     "PROCESSANDO": ("Em processamento", "processando"),
     "EMITIDA": ("NFS-e emitida", "emitida"),
-    "EMITIDA_DIRETAMENTE_ISS": (
-        "Emitida diretamente no ISS",
-        "emitida",
-    ),
+    "EMITIDA_DIRETAMENTE_ISS": ("NFS-e localizada", "emitida"),
     "ERRO_EMISSAO": ("Erro na emissão", "erro"),
     "INATIVA": ("Solicitação inativa", "inativa"),
+    "AGUARDANDO_RECEBIMENTO": (
+        "Aguardando recebimento no MV",
+        "sem-solicitacao",
+    ),
 }
+# Sem o fluxo de solicitação, a tela acompanha só estas situações.
+STATUS_FILTRO_ACOMPANHAMENTO_PARTICULAR = (
+    "PENDENTE_EMISSAO",
+    "AGUARDANDO_RECEBIMENTO",
+    "EMITIDA_DIRETAMENTE_ISS",
+    "EMITIDA",
+)
 CONVENIOS_ACOMPANHAMENTO_PARTICULAR = {
     "PARTICULAR": "Particular",
     "PRONTOREDE": "Prontorede",
+    "PRONTO_CHECKUP": "Pronto Check Up",
+}
+ORIGENS_RECEBIMENTO_MV = {
+    "TESOURARIA": "Tesouraria (contas a receber)",
+    "ADIANTAMENTO": "Contrato de adiantamento",
 }
 
 
@@ -435,7 +448,13 @@ def _procedimento_elegivel_nfse(procedimento):
     if procedimento.get("convenio_elegivel_nfse") is True:
         return True
     convenio = str(procedimento.get("convenio") or "").strip().upper()
-    return convenio in {"PARTICULAR", "PRONTOREDE", "PRONTOCARDIO REDE"}
+    return convenio in {
+        "PARTICULAR",
+        "PRONTOREDE",
+        "PRONTOCARDIO REDE",
+        "PRONTO_CHECKUP",
+        "PRONTO CHECK UP",
+    }
 
 
 def _preparar_procedimentos_atendimento(procedimentos):
@@ -1909,6 +1928,23 @@ def acompanhamento_particular(request):
         solicitacao["data_atendimento_formatada"] = atendimento[
             "data_atendimento_formatada"
         ]
+        solicitacao["convenio"] = CONVENIOS_ACOMPANHAMENTO_PARTICULAR.get(
+            str(solicitacao.get("convenio") or ""),
+            solicitacao.get("convenio"),
+        )
+        solicitacao["recebido_mv"] = bool(atendimento.get("recebido_mv"))
+        solicitacao["recebimento_data_formatada"] = format_api_date(
+            atendimento.get("recebimento_data")
+        )
+        solicitacao["recebimento_valor_formatado"] = format_brl_input(
+            atendimento.get("recebimento_valor")
+        )
+        solicitacao["recebimento_origem_label"] = (
+            ORIGENS_RECEBIMENTO_MV.get(
+                str(atendimento.get("recebimento_origem") or ""),
+                atendimento.get("recebimento_origem") or "",
+            )
+        )
         solicitacoes_acompanhamento.append(solicitacao)
 
     resumo_por_status = {
@@ -1945,27 +1981,21 @@ def acompanhamento_particular(request):
         return f"Valor total: {valor_formatado}"
 
     resumo_cards = [{
-        "label": "Total Particular + Prontorede",
+        "label": "Total Particular, Prontorede e Pronto Check Up",
         "quantidade": total_dia_selecionado,
         "detalhe": detalhe_valor(valor_total_dia_selecionado),
         "classe": "total",
     }]
     configuracao_cards_status = (
-        ("SEM_SOLICITACAO", "Sem solicitação", "sem-solicitacao", True),
-        ("PENDENTE_VALIDACAO", "Aguardando validação", "pendente", False),
-        ("RECUSADA", "Solicitações recusadas", "recusada", False),
-        ("VALIDADA", "Atendimentos validados", "validada", True),
-        ("ERRO_EMISSAO", "Emissões com erro", "erro", True),
-        ("PENDENTE_EMISSAO", "Aguardando emissão", "emissao", False),
-        ("PROCESSANDO", "Em processamento", "emissao", False),
-        ("EMITIDA", "Com nota emitida", "emitida", True),
+        ("PENDENTE_EMISSAO", "Recebidos sem NFS-e", "erro", True),
         (
-            "EMITIDA_DIRETAMENTE_ISS",
-            "Emitidas diretamente no ISS",
-            "emitida",
+            "AGUARDANDO_RECEBIMENTO",
+            "Aguardando recebimento no MV",
+            "sem-solicitacao",
             True,
         ),
-        ("INATIVA", "Solicitações inativas", "inativa", False),
+        ("EMITIDA_DIRETAMENTE_ISS", "NFS-e localizada", "emitida", True),
+        ("EMITIDA", "NFS-e emitida pelo sistema", "emitida", False),
     )
     for status, label, classe, exibir_sem_registros in (
         configuracao_cards_status
@@ -2186,9 +2216,8 @@ def acompanhamento_particular(request):
                 CONVENIOS_ACOMPANHAMENTO_PARTICULAR.items()
             ),
             "status_options": [
-                (status, label)
-                for status, (label, _classe)
-                in STATUS_ACOMPANHAMENTO_PARTICULAR.items()
+                (status, STATUS_ACOMPANHAMENTO_PARTICULAR[status][0])
+                for status in STATUS_FILTRO_ACOMPANHAMENTO_PARTICULAR
             ],
             "resumo_cards": resumo_cards,
             "emissao_dia": emissao_dia,

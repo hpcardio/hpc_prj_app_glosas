@@ -7522,7 +7522,7 @@ class CadastrarNotaTests(TestCase):
         self.assertContains(response, '<h1>Acompanhamento Particular</h1>')
         self.assertContains(
             response,
-            'Painel de emissão Particular e Prontorede',
+            'Painel de emissão Particular, Prontorede e Pronto Check Up',
         )
         self.assertContains(
             response,
@@ -7539,7 +7539,7 @@ class CadastrarNotaTests(TestCase):
         self.assertNotContains(response, 'Posição da emissão')
         self.assertContains(
             response,
-            'Fila de atendimentos Particular e Prontorede',
+            'Fila de atendimentos Particular, Prontorede e Pronto Check Up',
         )
         self.assertContains(response, 'particular-patient-bubble')
         self.assertContains(response, 'particular-patient-bubble--cor-')
@@ -7644,10 +7644,13 @@ class CadastrarNotaTests(TestCase):
         dados_html = html[dados_inicio:dados_fim]
         emitido_html = html[emitido_inicio:emitido_fim]
         self.assertIn('<small>Convênio</small>', cabecalho_html)
-        self.assertIn('<strong title="SEM">SEM</strong>', cabecalho_html)
+        self.assertIn(
+            '<strong title="Sem recebimento no MV">Não</strong>',
+            cabecalho_html,
+        )
         self.assertLess(
             cabecalho_html.index('<small>Convênio</small>'),
-            cabecalho_html.index('<small>Local</small>'),
+            cabecalho_html.index('<small>Recebido no MV</small>'),
         )
         self.assertIn('<small>Convênio</small>', paciente_html)
         self.assertIn('<small>CEP</small>', paciente_html)
@@ -7800,6 +7803,23 @@ class CadastrarNotaTests(TestCase):
         payload_dia = self.acompanhamento_particular_payload()
         payload_dia['total_periodo'] = 3
         payload_dia['valor_total_periodo'] = '715.50'
+        payload_dia['resumo_status'] = [
+            {
+                'status': 'PENDENTE_EMISSAO',
+                'quantidade': 1,
+                'valor_total': '385.50',
+            },
+            {
+                'status': 'AGUARDANDO_RECEBIMENTO',
+                'quantidade': 1,
+                'valor_total': '120.00',
+            },
+            {
+                'status': 'EMITIDA_DIRETAMENTE_ISS',
+                'quantidade': 1,
+                'valor_total': '210.00',
+            },
+        ]
 
         def responder(path, params=None):
             if path.endswith('/empresas-emissoras'):
@@ -7823,63 +7843,41 @@ class CadastrarNotaTests(TestCase):
             card['label']: card for card in response.context['resumo_cards']
         }
         self.assertEqual(
-            cards['Total Particular + Prontorede'],
+            cards['Total Particular, Prontorede e Pronto Check Up'],
             {
-                'label': 'Total Particular + Prontorede',
+                'label': 'Total Particular, Prontorede e Pronto Check Up',
                 'quantidade': 3,
                 'detalhe': 'Valor total: R$ 715,50',
                 'classe': 'total',
             },
         )
         self.assertEqual(
-            cards['Sem solicitação']['quantidade'],
-            0,
-        )
-        self.assertEqual(
-            cards['Sem solicitação']['detalhe'],
-            'Valor total: R$ 0,00',
-        )
-        self.assertEqual(
-            cards['Aguardando validação'],
+            cards['Recebidos sem NFS-e'],
             {
-                'label': 'Aguardando validação',
+                'label': 'Recebidos sem NFS-e',
                 'quantidade': 1,
                 'detalhe': 'Valor total: R$ 385,50',
-                'classe': 'pendente',
-            },
-        )
-        self.assertEqual(
-            cards['Atendimentos validados']['quantidade'],
-            0,
-        )
-        self.assertEqual(
-            cards['Atendimentos validados']['detalhe'],
-            'Valor total: R$ 0,00',
-        )
-        self.assertEqual(
-            cards['Com nota emitida']['quantidade'],
-            1,
-        )
-        self.assertEqual(
-            cards['Com nota emitida']['detalhe'],
-            'Valor total: R$ 210,00',
-        )
-        self.assertEqual(
-            cards['Emissões com erro'],
-            {
-                'label': 'Emissões com erro',
-                'quantidade': 0,
-                'detalhe': 'Valor total: R$ 0,00',
                 'classe': 'erro',
             },
         )
         self.assertEqual(
+            cards['Aguardando recebimento no MV']['quantidade'],
+            1,
+        )
+        self.assertEqual(
+            cards['NFS-e localizada']['detalhe'],
+            'Valor total: R$ 210,00',
+        )
+        self.assertNotIn('NFS-e emitida pelo sistema', cards)
+        self.assertNotIn('Sem solicitação', cards)
+        self.assertNotIn('Aguardando validação', cards)
+        self.assertEqual(
             sum(
                 card['quantidade']
                 for label, card in cards.items()
-                if label != 'Total Particular + Prontorede'
+                if label != 'Total Particular, Prontorede e Pronto Check Up'
             ),
-            cards['Total Particular + Prontorede']['quantidade'],
+            cards['Total Particular, Prontorede e Pronto Check Up']['quantidade'],
         )
         self.assertEqual(
             response.context['emissao_dia'],
@@ -7892,12 +7890,11 @@ class CadastrarNotaTests(TestCase):
                 'quantidade_nao_emitida': 2,
             },
         )
-        self.assertContains(response, 'Total Particular + Prontorede')
-        self.assertContains(response, 'Sem solicitação')
-        self.assertContains(response, 'Aguardando validação')
-        self.assertContains(response, 'Atendimentos validados')
-        self.assertContains(response, 'Emissões com erro')
-        self.assertContains(response, 'Com nota emitida')
+        self.assertContains(response, 'Total Particular, Prontorede e Pronto Check Up')
+        self.assertContains(response, 'Recebidos sem NFS-e')
+        self.assertContains(response, 'Aguardando recebimento no MV')
+        self.assertContains(response, 'NFS-e localizada')
+        self.assertNotContains(response, 'Atendimentos validados')
         self.assertContains(response, 'Resumo do dia 29/07/2026')
         self.assertContains(response, 'Emissão de NFS-e')
         self.assertContains(response, 'Progresso por quantidade no dia')
@@ -7921,8 +7918,8 @@ class CadastrarNotaTests(TestCase):
         self.assertContains(response, 'rotate(60.0 60 58)')
         html = response.content.decode()
         self.assertLess(
-            html.index('Atendimentos validados'),
-            html.index('Emissões com erro'),
+            html.index('<span>Recebidos sem NFS-e</span>'),
+            html.index('<span>Aguardando recebimento no MV</span>'),
         )
         css = Path(finders.find('css/app.css')).read_text()
         self.assertIn(
@@ -7939,6 +7936,126 @@ class CadastrarNotaTests(TestCase):
         self.assertNotContains(
             response,
             'Selecione um dia para atualizar a fila.',
+        )
+
+    def acompanhamento_pendencias_payload(self):
+        payload = self.acompanhamento_particular_payload()
+        base = {
+            'codigo_convenio': 59,
+            'convenio': 'PRONTO_CHECKUP',
+            'tipo_atendimento': 'Externo',
+            'data_atendimento': '2026-07-29T00:00:00',
+            'data_alta': None,
+            'quantidade_lancamentos': 1,
+            'solicitacao_id': None,
+            'solicitacao': None,
+            'arquivo_disponivel': False,
+        }
+        payload['atendimentos'] = [
+            {
+                **base,
+                'codigo_atendimento': 555001,
+                'codigo_paciente': 1,
+                'nome_paciente': 'PACIENTE RECEBIDO FICTICIO',
+                'valor_conta': '150.00',
+                'status': 'PENDENTE_EMISSAO',
+                'recebido_mv': True,
+                'recebimento_origem': 'TESOURARIA',
+                'recebimento_data': '2026-07-29T09:40:00',
+                'recebimento_valor': '150.00',
+            },
+            {
+                **base,
+                'codigo_atendimento': 555002,
+                'codigo_paciente': 2,
+                'nome_paciente': 'PACIENTE SEM RECEBIMENTO FICTICIO',
+                'valor_conta': '80.00',
+                'status': 'AGUARDANDO_RECEBIMENTO',
+                'recebido_mv': False,
+            },
+        ]
+        payload['total'] = 2
+        return payload
+
+    @patch('core.views.api_get')
+    def test_acompanhamento_exibe_recebimento_no_mv(self, api_get):
+        self.configurar_api_acompanhamento(
+            api_get,
+            self.acompanhamento_pendencias_payload(),
+        )
+
+        response = self.client.get(
+            '/requisicao/acompanhamento-particular/'
+            '?data_referencia=2026-07-15&data_selecionada=2026-07-29'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<small>Recebido no MV</small>')
+        self.assertContains(response, 'Recebido sem NFS-e')
+        self.assertContains(response, 'Aguardando recebimento no MV')
+        self.assertContains(response, 'Tesouraria (contas a receber)')
+        self.assertContains(response, 'R$ 150,00')
+        self.assertContains(
+            response,
+            'Sem recebimento registrado no MV para este atendimento.',
+        )
+        self.assertContains(response, 'Pronto Check Up')
+        self.assertNotContains(response, 'Dados da solicitação')
+        self.assertNotContains(response, '>Solicitar nota</a>')
+        solicitacoes = response.context['solicitacoes']
+        self.assertEqual(
+            solicitacoes[0]['recebimento_data_formatada'],
+            '29/07/2026',
+        )
+        self.assertEqual(solicitacoes[1]['recebido_mv'], False)
+
+    @patch('core.views.api_get')
+    def test_acompanhamento_filtros_de_convenio_e_status(self, api_get):
+        self.configurar_api_acompanhamento(
+            api_get,
+            self.acompanhamento_pendencias_payload(),
+        )
+
+        response = self.client.get(
+            '/requisicao/acompanhamento-particular/',
+            {
+                'data_referencia': '2026-07-15',
+                'data_selecionada': '2026-07-29',
+                'convenio': 'PRONTO_CHECKUP',
+                'status': 'AGUARDANDO_RECEBIMENTO',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            '<option value="PRONTO_CHECKUP" selected>'
+            'Pronto Check Up</option>',
+        )
+        self.assertEqual(
+            [status for status, _label in response.context[
+                'status_options'
+            ]],
+            [
+                'PENDENTE_EMISSAO',
+                'AGUARDANDO_RECEBIMENTO',
+                'EMITIDA_DIRETAMENTE_ISS',
+                'EMITIDA',
+            ],
+        )
+        chamadas = [
+            chamada.args[1]
+            for chamada in api_get.call_args_list
+            if chamada.args[0].endswith('/acompanhamento-particular')
+        ]
+        self.assertTrue(chamadas)
+        self.assertTrue(
+            all(
+                params['convenio'] == 'PRONTO_CHECKUP'
+                and params['status'] == 'AGUARDANDO_RECEBIMENTO'
+                for params in chamadas
+                if 'status' in params
+            )
         )
 
     @patch('core.views.api_get')
@@ -7960,7 +8077,7 @@ class CadastrarNotaTests(TestCase):
                 'nome_paciente': 'João',
                 'tipo_atendimento': 'Urgência',
                 'convenio': 'PRONTOREDE',
-                'status': 'PROCESSANDO',
+                'status': 'PENDENTE_EMISSAO',
             },
         )
 
@@ -7968,7 +8085,7 @@ class CadastrarNotaTests(TestCase):
         self.assertContains(response, 'JOÃO EM PROCESSAMENTO')
         self.assertContains(
             response,
-            '<option value="PROCESSANDO" selected>',
+            '<option value="PENDENTE_EMISSAO" selected>',
         )
         self.assertContains(
             response,
@@ -8016,7 +8133,7 @@ class CadastrarNotaTests(TestCase):
                         'nome_paciente': 'João',
                         'tipo_atendimento': 'Urgência',
                         'convenio': 'PRONTOREDE',
-                        'status': 'PROCESSANDO',
+                        'status': 'PENDENTE_EMISSAO',
                         'limit': 1,
                         'offset': 0,
                     },
@@ -8031,7 +8148,7 @@ class CadastrarNotaTests(TestCase):
                         'nome_paciente': 'João',
                         'tipo_atendimento': 'Urgência',
                         'convenio': 'PRONTOREDE',
-                        'status': 'PROCESSANDO',
+                        'status': 'PENDENTE_EMISSAO',
                         'limit': 10,
                         'offset': 0,
                     },
@@ -10268,7 +10385,7 @@ class CadastrarNotaTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Emitida diretamente no ISS')
+        self.assertContains(response, 'NFS-e localizada')
         self.assertContains(
             response,
             'NFS-e emitida diretamente no ISS Fortaleza',
